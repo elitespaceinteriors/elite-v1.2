@@ -122,7 +122,7 @@ class MicrosoftAuthTest extends TestCase
 
         $response->assertRedirect(route('login'));
         $this->assertGuest();
-        $this->assertSessionMissing('private-marker');
+        $this->assertFalse(session()->has('private-marker'));
         $this->assertDatabaseHas('authentication_events', ['event' => 'signout_succeeded', 'user_id' => $user->id]);
     }
 
@@ -146,7 +146,9 @@ class MicrosoftAuthTest extends TestCase
 
     private function fakeMicrosoftIdentity(array $claimOverrides = []): void
     {
-        $private = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => 2048]);
+        $opensslConfig = dirname(PHP_BINARY).DIRECTORY_SEPARATOR.'extras'.DIRECTORY_SEPARATOR.'ssl'.DIRECTORY_SEPARATOR.'openssl.cnf';
+        $private = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => 2048, 'config' => $opensslConfig]);
+        $this->assertNotFalse($private, 'Synthetic JWT key generation requires the PHP distribution OpenSSL configuration.');
         $details = openssl_pkey_get_details($private);
         $claims = array_merge([
             'iss' => 'https://login.microsoftonline.com/'.self::TENANT.'/v2.0',

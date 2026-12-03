@@ -22,7 +22,8 @@ class BootstrapSuperAdministrator extends Command
         $object = strtolower((string) $this->argument('object_id'));
         $allowlist = array_map('strtolower', config('services.microsoft.tenant_ids', []));
 
-        if (! in_array($tenant, $allowlist, true) || ! Str::isUuid($tenant) || ! Str::isUuid($object)) {
+        $guid = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i';
+        if (! in_array($tenant, $allowlist, true) || ! preg_match($guid, $tenant) || ! preg_match($guid, $object)) {
             $this->components->error('The tenant and object IDs must be valid UUIDs and the tenant must be allowlisted.');
             return self::FAILURE;
         }

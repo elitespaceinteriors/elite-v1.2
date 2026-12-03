@@ -21,15 +21,15 @@
             @if(auth()->user()->can('quotations.view_all') || auth()->user()->can('quotations.view_own') || auth()->user()->can('quotations.create') || auth()->user()->can('purchase_orders.view'))
                 <details class="nav-group" open><summary><span class="nav-icon">▤</span><span>Quotations</span><span class="nav-chevron">⌄</span></summary>
                     @can('quotations.create') <a class="nav-sub {{ request()->routeIs('quotations.prepare') ? 'is-active' : '' }}" href="{{ route('quotations.prepare') }}">Prepare quotation</a>@endcan
-                    @if(auth()->user()->can('quotations.view_all') || auth()->user()->can('quotations.view_own')) <a class="nav-sub" href="{{ route('quotations.drafts') }}">Working drafts</a><a class="nav-sub" href="{{ route('quotations.saved') }}">Saved quotations</a>@endif
+                    @if(auth()->user()->can('quotations.access-register')) <a class="nav-sub" href="{{ route('quotations.drafts') }}">Working drafts</a><a class="nav-sub" href="{{ route('quotations.saved') }}">Saved quotations</a>@endif
                     @can('purchase_orders.view') <a class="nav-sub" href="{{ route('purchase-orders') }}">Purchase orders</a>@endcan
                 </details>
             @endif
             @can('clients.view') <a class="nav-link" href="{{ route('clients') }}"><span class="nav-icon">♧</span><span>Clients</span></a>@endcan
             @can('mboq.sources.review') <a class="nav-link" href="{{ route('sources') }}"><span class="nav-icon">⇧</span><span>Source management</span></a>@endcan
-            @if(auth()->user()->can('administration.users.manage') || auth()->user()->can('administration.roles.manage') || auth()->user()->can('administration.system.manage'))
+            @if(auth()->user()->can('administration.users-or-permissions.manage') || auth()->user()->can('administration.roles.manage') || auth()->user()->can('administration.system.manage'))
                 <details class="nav-group" open><summary><span class="nav-icon">⚙</span><span>Administration</span><span class="nav-chevron">⌄</span></summary>
-                    @can('administration.users.manage') <a class="nav-sub {{ request()->routeIs('admin.users') ? 'is-active' : '' }}" href="{{ route('admin.users') }}">Users & permissions</a>@endcan
+                    @can('administration.users-or-permissions.manage') <a class="nav-sub {{ request()->routeIs('admin.users') ? 'is-active' : '' }}" href="{{ route('admin.users') }}">Users & permissions</a>@endcan
                     @can('administration.roles.manage') <a class="nav-sub {{ request()->routeIs('admin.roles') ? 'is-active' : '' }}" href="{{ route('admin.roles') }}">Roles</a>@endcan
                     @can('administration.system.manage') <a class="nav-sub" href="{{ route('admin.settings') }}">System settings</a>@endcan
                 </details>

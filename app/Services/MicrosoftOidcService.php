@@ -78,9 +78,10 @@ final class MicrosoftOidcService
 
         if (($claims['iss'] ?? null) !== $expectedIssuer
             || ! in_array(config('services.microsoft.client_id'), $audiences, true)
+            || (count($audiences) > 1 && ($claims['azp'] ?? null) !== config('services.microsoft.client_id'))
             || ($claims['tid'] ?? null) !== $tenant
             || ! is_string($claims['oid'] ?? null)
-            || ! preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $claims['oid'])
+            || ! preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $claims['oid'])
             || ! is_string($claims['nonce'] ?? null)
             || ! hash_equals($expectedNonce, $claims['nonce'])
             || (isset($claims['iat']) && $claims['iat'] > $now + 60)) {
@@ -94,7 +95,7 @@ final class MicrosoftOidcService
     {
         $tenant = (string) config('services.microsoft.tenant_id');
         $allowlist = config('services.microsoft.tenant_ids', []);
-        if (! preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $tenant)
+        if (! preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $tenant)
             || ! in_array(strtolower($tenant), array_map('strtolower', $allowlist), true)
             || ! filled(config('services.microsoft.client_id'))
             || ! filled(config('services.microsoft.client_secret'))

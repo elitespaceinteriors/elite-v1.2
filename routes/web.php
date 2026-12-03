@@ -26,12 +26,12 @@ Route::middleware(['auth', 'approved'])->group(function (): void {
     Route::get('/mboq/items/preview', PrototypeScreen::class)->defaults('screen', 'item-details')->middleware('can:mboq.items.view')->name('mboq.details');
     Route::get('/mboq/rate-review', PrototypeScreen::class)->defaults('screen', 'rate-review')->middleware('can:mboq.rates.view')->name('mboq.rate-review');
     Route::get('/quotations/prepare', PrototypeScreen::class)->defaults('screen', 'prepare-quote')->middleware('can:quotations.create')->name('quotations.prepare');
-    Route::get('/quotations/drafts', PrototypeScreen::class)->defaults('screen', 'drafts')->middleware('can:quotations.view-own')->name('quotations.drafts');
-    Route::get('/quotations/saved', PrototypeScreen::class)->defaults('screen', 'saved-quotations')->middleware('can:quotations.view-own')->name('quotations.saved');
+    Route::get('/quotations/drafts', PrototypeScreen::class)->defaults('screen', 'drafts')->middleware('can:quotations.access-register')->name('quotations.drafts');
+    Route::get('/quotations/saved', PrototypeScreen::class)->defaults('screen', 'saved-quotations')->middleware('can:quotations.access-register')->name('quotations.saved');
     Route::get('/purchase-orders', PrototypeScreen::class)->defaults('screen', 'purchase-orders')->middleware('can:purchase_orders.view')->name('purchase-orders');
     Route::get('/clients', PrototypeScreen::class)->defaults('screen', 'clients')->middleware('can:clients.view')->name('clients');
     Route::get('/sources', PrototypeScreen::class)->defaults('screen', 'sources')->middleware('can:mboq.sources.review')->name('sources');
-    Route::get('/admin/users', UserManager::class)->middleware('can:administration.users.manage')->name('admin.users');
+    Route::get('/admin/users', UserManager::class)->middleware('can:administration.users-or-permissions.manage')->name('admin.users');
     Route::get('/admin/roles', RoleManager::class)->middleware('can:administration.roles.manage')->name('admin.roles');
     Route::get('/admin/settings', PrototypeScreen::class)->defaults('screen', 'settings')->middleware('can:administration.system.manage')->name('admin.settings');
 

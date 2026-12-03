@@ -53,8 +53,13 @@ class MicrosoftAuthController extends Controller
             $tenant = strtolower($claims['tid']);
             $user = User::query()->firstOrNew(['entra_tenant_id' => $tenant, 'entra_object_id' => strtolower($claims['oid'])]);
             $isNew = ! $user->exists;
+            if (! $isNew && $user->status === 'disabled') {
+                $this->recordEvent($user, 'signin_disabled', $tenant, $correlationId);
+                return redirect()->route('login')->with('auth_status', 'Workspace access is not active for this account.');
+            }
             $user->name = (string) ($claims['name'] ?? 'Microsoft user');
-            $user->email = $claims['preferred_username'] ?? $claims['email'] ?? null;
+            $email = $claims['preferred_username'] ?? $claims['email'] ?? null;
+            $user->email = is_string($email) ? $email : null;
             if ($isNew) {
                 $user->status = 'pending';
             }
@@ -92,15 +97,15 @@ class MicrosoftAuthController extends Controller
     {
         abort_unless(app()->environment('local') && config('app.dev_auth_enabled'), 404);
 
-        $tenant = strtolower((string) config('services.microsoft.tenant_id', '11111111-1111-4111-8111-111111111111'));
+        $tenant = strtolower((string) (config('services.microsoft.tenant_id') ?: '11111111-1111-4111-8111-111111111111'));
         $objectId = '22222222-2222-4222-8222-222222222222';
         $user = User::query()->firstOrCreate(
             ['entra_tenant_id' => $tenant, 'entra_object_id' => $objectId],
             ['name' => 'Demo Workspace Admin', 'email' => 'demo.admin@example.test', 'status' => 'active'],
         );
+        abort_if($user->status === 'disabled', 403, 'The local demonstration account is disabled.');
         $role = \App\Models\Role::query()->where('is_super_admin', true)->firstOrFail();
         $user->roles()->syncWithoutDetaching([$role->id => ['assigned_by' => $user->id]]);
-        $user->forceFill(['status' => 'active'])->save();
 
         Auth::login($user, false);
         $request->session()->regenerate();

@@ -2,6 +2,8 @@
 
 namespace App\Livewire;
 
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Livewire\Component;
 
 class PrototypeScreen extends Component
@@ -15,6 +17,8 @@ class PrototypeScreen extends Component
     public int $pageSize = 10;
     public string $notice = '';
     public string $demoStatus = 'Preview only';
+    public bool $showCatalog = false;
+    public bool $customColumn = false;
     public array $lines = [];
 
     private const ITEMS = [
@@ -107,6 +111,30 @@ class PrototypeScreen extends Component
     {
         $this->demoStatus = 'Preview only — nothing saved';
         $this->notice = 'This screen demonstrates the save experience. Commercial persistence begins after Phase 1 approval.';
+    }
+
+    public function amount(array $line): string
+    {
+        return (string) BigDecimal::of((string) ($line['qty'] ?? '0'))
+            ->multipliedBy((string) ($line['rate'] ?? '0'))
+            ->toScale(2, RoundingMode::HalfUp);
+    }
+
+    public function subtotal(): string
+    {
+        $subtotal = BigDecimal::zero();
+        foreach ($this->lines as $line) $subtotal = $subtotal->plus($this->amount($line));
+        return (string) $subtotal->toScale(2, RoundingMode::HalfUp);
+    }
+
+    public function taxPreview(): string
+    {
+        return (string) BigDecimal::of($this->subtotal())->multipliedBy('0.18')->toScale(2, RoundingMode::HalfUp);
+    }
+
+    public function grandTotalPreview(): string
+    {
+        return (string) BigDecimal::of($this->subtotal())->plus($this->taxPreview())->toScale(2, RoundingMode::HalfUp);
     }
 
     public function render(): mixed

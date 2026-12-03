@@ -31,7 +31,7 @@ class UserManager extends Component
 
     public function selectUser(int $id): void
     {
-        Gate::authorize('administration.users.manage');
+        Gate::authorize('administration.users-or-permissions.manage');
         $this->selectedUserId = User::query()->findOrFail($id)->id;
         $this->loadSelected();
     }
