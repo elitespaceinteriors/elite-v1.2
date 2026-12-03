@@ -19,6 +19,7 @@ class QuotationController extends Controller
 {
     public function index(Request $request): Response
     {
+        $request->validate(['status' => ['nullable', 'in:Prepared,Submitted,Negotiating,PO Received,Other'], 'q' => ['nullable', 'string', 'max:200']]);
         $user = auth()->user();
         abort_unless($user->hasPermission('quotations.view_all') || $user->hasPermission('quotations.view_own'), 403);
         $query = QuotationRevision::query()->with(['family', 'client', 'preparer'])->whereNotNull('committed_at');

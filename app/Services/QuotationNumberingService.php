@@ -66,7 +66,7 @@ final class QuotationNumberingService
     public function updateSeries(User $actor, QuotationNumberSeries $series, string $prefix, int $startSequence, bool $active): QuotationNumberSeries
     {
         $this->assertAdministrator($actor);
-        $data = $this->validateSeries($series->series_name, $prefix, $startSequence);
+        $data = $this->validateSeries($series->series_name, $prefix, $startSequence, false, $series);
 
         return DB::transaction(function () use ($actor, $series, $data, $active): QuotationNumberSeries {
             $locked = QuotationNumberSeries::query()->lockForUpdate()->findOrFail($series->id);
@@ -96,11 +96,13 @@ final class QuotationNumberingService
         if (! $actor->hasPermission('administration.system.manage')) throw new AuthorizationException('You may not manage quotation number series.');
     }
 
-    private function validateSeries(string $name, string $prefix, int $startSequence, bool $creating = false): array
+    private function validateSeries(string $name, string $prefix, int $startSequence, bool $creating = false, ?QuotationNumberSeries $existing = null): array
     {
+        $prefixUnique = Rule::unique('quotation_number_series', 'display_prefix');
+        if ($existing !== null) $prefixUnique->ignore($existing->id);
         $validated = validator(['series_name' => $name, 'display_prefix' => $prefix, 'start_sequence' => $startSequence], [
             'series_name' => array_filter(['required', 'string', 'max:64', 'regex:/^[a-z][a-z0-9-]*$/', $creating ? Rule::unique('quotation_number_series', 'series_name') : null]),
-            'display_prefix' => ['required', 'string', 'max:32', 'regex:/^[A-Z0-9]+(?:-[A-Z0-9]+)*$/'],
+            'display_prefix' => ['required', 'string', 'max:32', 'regex:/^[A-Z0-9]+(?:-[A-Z0-9]+)*$/', $prefixUnique],
             'start_sequence' => ['required', 'integer', 'min:1', 'max:99999999'],
         ])->validate();
         return $validated;

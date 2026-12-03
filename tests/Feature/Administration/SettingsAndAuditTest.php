@@ -11,6 +11,7 @@ use App\Services\RuntimeMailConfiguration;
 use App\Services\RuntimeCacheConfiguration;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Crypt;
 use Tests\TestCase;
 
 class SettingsAndAuditTest extends TestCase
@@ -43,6 +44,37 @@ class SettingsAndAuditTest extends TestCase
         $this->assertSame('commercial.allow_self_approval', $event->metadata['setting_key']);
         $this->assertFalse($event->before_values['value']);
         $this->assertTrue($event->after_values['value']);
+    }
+
+    public function test_decimal_settings_preserve_two_decimal_places_without_floats(): void
+    {
+        Auth::login($this->adminUser());
+        $settings = app(SettingsService::class);
+        $settings->set('commercial.default_tax_percent', '18.25');
+        $this->assertSame('18.25', $settings->get('commercial.default_tax_percent'));
+
+        try {
+            $settings->set('commercial.default_tax_percent', '100.01');
+            $this->fail('A tax percentage above 100 must be rejected.');
+        } catch (\Illuminate\Validation\ValidationException) {
+            $this->assertSame('18.25', $settings->get('commercial.default_tax_percent'));
+        }
+    }
+
+    public function test_reset_removes_only_the_application_override_and_audits_it(): void
+    {
+        $user = $this->adminUser();
+        Auth::login($user);
+        $settings = app(SettingsService::class);
+        $settings->set('commercial.allow_self_approval', true);
+        $settings->reset('commercial.allow_self_approval');
+
+        $this->assertFalse($settings->get('commercial.allow_self_approval'));
+        $this->assertDatabaseMissing('system_settings', ['key' => 'commercial.allow_self_approval']);
+        $event = AuditEvent::query()->where('action', 'system_setting.reset')->firstOrFail();
+        $this->assertSame($user->id, $event->actor_id);
+        $this->assertTrue($event->before_values['value']);
+        $this->assertFalse($event->after_values['value']);
     }
 
     public function test_secret_settings_are_encrypted_and_empty_update_preserves_them(): void
@@ -215,14 +247,19 @@ class SettingsAndAuditTest extends TestCase
         $originalKey = config('app.key');
         $previousMailer = config('mail.default');
         config(['app.key' => 'base64:'.base64_encode(random_bytes(32))]);
-
-        $this->assertTrue($settings->hasStoredSecret('email.password'));
-        $this->assertFalse($settings->hasSecret('email.password'));
-        $this->assertSame('degraded', app(RuntimeMailConfiguration::class)->apply());
-        $this->assertSame('operations-suppressed', config('mail.default'));
-        $this->assertSame('degraded', config('operations.mail_status'));
-
-        config(['app.key' => $originalKey, 'mail.default' => $previousMailer]);
+        app()->forgetInstance('encrypter');
+        Crypt::clearResolvedInstance('encrypter');
+        try {
+            $this->assertTrue($settings->hasStoredSecret('email.password'));
+            $this->assertFalse($settings->hasSecret('email.password'));
+            $this->assertSame('degraded', app(RuntimeMailConfiguration::class)->apply());
+            $this->assertSame('operations-suppressed', config('mail.default'));
+            $this->assertSame('degraded', config('operations.mail_status'));
+        } finally {
+            config(['app.key' => $originalKey, 'mail.default' => $previousMailer]);
+            app()->forgetInstance('encrypter');
+            Crypt::clearResolvedInstance('encrypter');
+        }
     }
 
     private function activeUser(): User

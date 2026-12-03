@@ -8,8 +8,11 @@ use App\Mail\SuppressedMailTransport;
 use App\Models\User;
 use App\Services\RuntimeCacheConfiguration;
 use App\Services\RuntimeMailConfiguration;
+use App\Listeners\RecordRedisCacheFailure;
+use Illuminate\Cache\Events\CacheFailedOver;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -27,6 +30,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Event::listen(CacheFailedOver::class, RecordRedisCacheFailure::class);
         Mail::extend('operations-suppressed', static fn () => new SuppressedMailTransport());
         Mail::extend('operations-smtp-pinned', static fn (array $config) => app(PinnedSmtpTransportFactory::class)->create($config));
         app(RuntimeMailConfiguration::class)->apply();

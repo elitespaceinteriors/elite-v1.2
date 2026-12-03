@@ -131,6 +131,25 @@ final class SettingsService
         });
     }
 
+    public function reset(string $key): void
+    {
+        $definition = SettingsCatalog::definitions()[$key] ?? null;
+        abort_if($definition === null, 404, 'Unknown setting.');
+        $this->authorizeWrite($key);
+        $row = SystemSetting::query()->where('key', $key)->first();
+        if (! $row) {
+            return;
+        }
+
+        $secret = (bool) ($definition['secret'] ?? false);
+        $before = $secret ? ['configured' => $this->hasSecret($key)] : ['value' => $this->get($key)];
+        DB::transaction(function () use ($row, $key, $secret, $before, $definition): void {
+            $row->delete();
+            $after = $secret ? ['configured' => false] : ['value' => $definition['default']];
+            app(AuditLogger::class)->record('system_setting.reset', $row, $before, $after, ['setting_key' => $key]);
+        });
+    }
+
     /** @param array<string,mixed> $definition */
     private function normalize(string $key, mixed $value, array $definition): bool|int|string|null
     {

@@ -197,9 +197,6 @@ final class QuotationWorkflowService
             if ($locked->review_status !== 'submitted') abort(409, 'Only a submitted quotation can be approved.');
             $hasUnapprovedRates = $locked->lines->contains(fn (QuotationLine $line): bool => $line->rate_approval_status !== 'approved');
             $locked->has_unapproved_rates = $hasUnapprovedRates;
-            if ($hasUnapprovedRates && (bool) app(SettingsService::class)->get('commercial.require_approved_rates_for_issue')) {
-                throw ValidationException::withMessages(['review' => 'Approve all catalog rates before approving this quotation.']);
-            }
             $locked->review_status = 'approved';
             $locked->reviewed_by = $user->id;
             $locked->reviewed_at = now();

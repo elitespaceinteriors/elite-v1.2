@@ -34,7 +34,11 @@ final class PurchaseOrderService
             throw ValidationException::withMessages(['attachment' => 'Attach a PDF, JPEG, or PNG copy of the customer-issued PO.']);
         }
 
-        $path = $attachment ? 'private/customer-pos/'.now()->format('Y/m').'/'.bin2hex(random_bytes(16)).'.'.$attachment->getClientOriginalExtension() : null;
+        $extension = $attachment ? match ($attachment->getMimeType()) {
+            'application/pdf' => 'pdf', 'image/jpeg' => 'jpg', 'image/png' => 'png',
+            default => throw ValidationException::withMessages(['attachment' => 'Unsupported customer PO attachment type.']),
+        } : null;
+        $path = $attachment ? 'private/customer-pos/'.now()->format('Y/m').'/'.bin2hex(random_bytes(16)).'.'.$extension : null;
         try {
             if ($attachment && $path && ! Storage::disk('local')->put($path, file_get_contents($attachment->getRealPath()))) {
                 throw ValidationException::withMessages(['attachment' => 'The customer PO attachment could not be stored.']);

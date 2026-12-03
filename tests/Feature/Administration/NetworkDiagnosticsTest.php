@@ -5,6 +5,8 @@ namespace Tests\Feature\Administration;
 use App\Services\RedisConnectionTester;
 use App\Services\SettingsService;
 use App\Services\SmtpConnectionTester;
+use App\Listeners\RecordRedisCacheFailure;
+use Illuminate\Cache\Events\CacheFailedOver;
 use App\Services\HostAddressResolver;
 use App\Models\Role;
 use App\Models\User;
@@ -68,5 +70,15 @@ class NetworkDiagnosticsTest extends TestCase
 
         $this->assertFalse($result['ok']);
         $this->assertStringContainsString('allowlist', $result['message']);
+    }
+
+    public function test_redis_runtime_failure_records_sanitized_circuit_open_state(): void
+    {
+        app(RecordRedisCacheFailure::class)(new CacheFailedOver('redis', new \RuntimeException('secret=do-not-store')));
+
+        $check = \App\Models\OperationalCheck::query()->where('service', 'redis')->firstOrFail();
+        $this->assertSame('failed', $check->outcome);
+        $this->assertStringContainsString('database store', $check->message);
+        $this->assertStringNotContainsString('do-not-store', $check->message);
     }
 }

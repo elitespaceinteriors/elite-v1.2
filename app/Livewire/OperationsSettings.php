@@ -74,6 +74,20 @@ class OperationsSettings extends Component
         $this->loadSection();
     }
 
+    public function restoreDefaults(): void
+    {
+        $this->authorizeSection($this->section);
+        $service = app(SettingsService::class);
+        DB::transaction(function () use ($service): void {
+            foreach ($this->currentDefinitions() as $key => $definition) {
+                $service->reset($key);
+            }
+        });
+        $this->notice = 'Stored overrides were removed. Registered defaults are active for this settings group.';
+        $this->noticeTone = 'success';
+        $this->loadSection();
+    }
+
     public function clearSecret(string $key): void
     {
         $this->authorizeSection($this->section);

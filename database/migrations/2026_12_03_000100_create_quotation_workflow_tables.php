@@ -12,7 +12,7 @@ return new class extends Migration
         Schema::create('quotation_number_series', function (Blueprint $table): void {
             $table->id();
             $table->string('series_name', 64)->unique();
-            $table->string('display_prefix', 32);
+            $table->string('display_prefix', 32)->unique();
             $table->unsignedInteger('start_sequence')->default(1);
             $table->boolean('is_active')->default(true)->index();
             $table->timestamp('first_allocated_at')->nullable();

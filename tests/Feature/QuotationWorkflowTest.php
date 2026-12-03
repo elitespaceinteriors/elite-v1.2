@@ -1,0 +1,154 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\BillingUnit;
+use App\Models\Client;
+use App\Models\MboqCategory;
+use App\Models\MboqItem;
+use App\Models\QuotationDraft;
+use App\Models\QuotationFamily;
+use App\Models\Role;
+use App\Models\User;
+use App\Services\QuotationAccessService;
+use App\Services\QuotationDraftService;
+use App\Services\QuotationWorkflowService;
+use App\Services\SettingsService;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
+use Tests\TestCase;
+
+class QuotationWorkflowTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $creator;
+    private Client $client;
+    private MboqItem $item;
+    private QuotationDraftService $drafts;
+    private QuotationWorkflowService $workflow;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(DatabaseSeeder::class);
+        $superAdminRole = Role::query()->where('slug', 'super-administrator')->firstOrFail();
+        $this->creator = $this->makeUser($superAdminRole);
+        $this->actingAs($this->creator);
+        $this->client = Client::query()->create(['company_name' => 'Synthetic Client Ltd', 'is_active' => true]);
+        $category = MboqCategory::query()->firstOrFail();
+        $unit = BillingUnit::query()->firstOrFail();
+        $this->item = MboqItem::query()->create([
+            'item_code' => 'SYN-001', 'title' => 'Synthetic desk', 'description' => 'Synthetic description',
+            'category_id' => $category->id, 'unit_id' => $unit->id, 'historical_rate' => '100.0000',
+            'reviewed_rate' => null, 'approval_status' => 'pending', 'rate_locked' => false,
+        ]);
+        $this->drafts = app(QuotationDraftService::class);
+        $this->workflow = app(QuotationWorkflowService::class);
+    }
+
+    public function test_it_commits_a_snapshot_and_creates_an_immutable_revision_family(): void
+    {
+        [$draft, $revision] = $this->commitDraft();
+        self::assertNotNull($revision->family->quotation_number);
+        self::assertStringEndsWith('-R0', app(\App\Services\QuotationNumberingService::class)->display($revision->family, $revision->revision_number));
+        self::assertSame('100.0000', (string) $revision->lines()->firstOrFail()->selling_rate);
+        self::assertTrue($revision->has_unapproved_rates);
+        self::assertSame('100.00', (string) $revision->subtotal);
+
+        // Changing the master item later cannot mutate this revision snapshot.
+        $this->item->update(['title' => 'Changed master item', 'historical_rate' => '999.0000']);
+        self::assertSame('Synthetic desk', $revision->fresh()->lines()->firstOrFail()->title);
+        self::assertSame('100.0000', (string) $revision->fresh()->lines()->firstOrFail()->selling_rate);
+        self::assertSame($revision->id, $this->workflow->commitDraft($this->creator, $draft, $draft->lock_version)->id);
+    }
+
+    public function test_revision_copies_a_committed_snapshot_and_keeps_previous_revision(): void
+    {
+        [, $original] = $this->commitDraft();
+        $this->item->update(['title' => 'Changed master item', 'historical_rate' => '999.0000']);
+        $draft = $this->drafts->revise($this->creator, $original, 'Client requested a revision');
+        self::assertSame('Synthetic desk', $draft->payload['lines'][0]['title']);
+        self::assertSame('100.0000', $draft->payload['lines'][0]['selling_rate']);
+
+        $draft = $this->drafts->save($this->creator, $draft, $draft->lock_version, $draft->payload);
+        $revision = $this->workflow->commitDraft($this->creator, $draft, $draft->lock_version);
+
+        self::assertSame(1, $revision->revision_number);
+        self::assertSame($original->id, $revision->source_revision_id);
+        self::assertSame('100.0000', (string) $original->fresh()->lines()->firstOrFail()->selling_rate);
+    }
+
+    public function test_pending_historical_rate_warns_and_policy_controls_issue_not_approval(): void
+    {
+        [, $revision] = $this->commitDraft();
+        $this->workflow->submitForReview($this->creator, $revision);
+
+        try {
+            $this->workflow->approve($this->creator, $revision, null);
+            self::fail('Self-approval must be denied by default.');
+        } catch (\Illuminate\Auth\Access\AuthorizationException) {
+            self::assertTrue(true);
+        }
+
+        $reviewer = $this->makeUser(Role::query()->where('slug', 'super-administrator')->firstOrFail());
+        $approved = $this->workflow->approve($reviewer, $revision, 'Rates warned and accepted under the default policy.');
+        self::assertSame('approved', $approved->review_status);
+        self::assertTrue($approved->has_unapproved_rates);
+        self::assertStringContainsString('Warning', (string) $approved->history()->latest('id')->value('remark'));
+
+        // A configured hard stop is checked at commercial issue, not silently inferred.
+        app(SettingsService::class)->set('commercial.require_approved_rates_for_issue', true);
+        try {
+            $this->workflow->changeCommercialStatus($reviewer, $approved, 'Submitted', null);
+            self::fail('The enabled issue policy must block submission while unapproved rates remain.');
+        } catch (ValidationException) {
+            self::assertTrue(true);
+        }
+        app(SettingsService::class)->set('commercial.require_approved_rates_for_issue', false);
+        $submitted = $this->workflow->changeCommercialStatus($reviewer, $approved, 'Submitted', null);
+        self::assertSame('Submitted', $submitted->commercial_status);
+    }
+
+    public function test_self_approval_can_be_enabled_and_number_series_locks_after_allocation(): void
+    {
+        app(SettingsService::class)->set('commercial.allow_self_approval', true);
+        [, $revision] = $this->commitDraft();
+        $this->workflow->submitForReview($this->creator, $revision);
+        $approved = $this->workflow->approve($this->creator, $revision, 'Self-approval explicitly enabled for this test.');
+        self::assertSame('approved', $approved->review_status);
+
+        $series = $revision->family->numberSeries;
+        self::assertNotNull($series->first_allocated_at);
+        $this->expectException(ValidationException::class);
+        app(\App\Services\QuotationNumberingService::class)->updateSeries($this->creator, $series, 'QT-NEW', 1, true);
+    }
+
+    /** @return array{QuotationDraft, \App\Models\QuotationRevision} */
+    private function commitDraft(): array
+    {
+        $draft = $this->drafts->create($this->creator);
+        $payload = $draft->payload;
+        $payload['client_id'] = $this->client->id;
+        $payload['subject'] = 'Synthetic quotation test';
+        $payload['tax_percent'] = '18.0000';
+        $payload['lines'] = [[
+            'mboq_item_id' => $this->item->id, 'item_code' => $this->item->item_code,
+            'title' => $this->item->title, 'description' => $this->item->description,
+            'quantity' => '1.0000', 'selling_rate' => '100.0000',
+        ]];
+        $draft = $this->drafts->save($this->creator, $draft, $draft->lock_version, $payload);
+        return [$draft, $this->workflow->commitDraft($this->creator, $draft, $draft->lock_version)];
+    }
+
+    private function makeUser(Role $role): User
+    {
+        $user = User::factory()->create([
+            'status' => 'active', 'entra_tenant_id' => '11111111-1111-4111-8111-111111111111',
+            'entra_object_id' => fake()->uuid(),
+        ]);
+        $user->roles()->attach($role->id);
+        return $user;
+    }
+}

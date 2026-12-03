@@ -51,9 +51,9 @@
                         </div>
                     @endforeach
                 </div>
-                <div class="panel-content" style="border-top:1px solid var(--color-border);display:flex;gap:8px;justify-content:space-between;align-items:center">
+                <div class="panel-content" style="border-top:1px solid var(--color-border);display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap">
                     <span class="help-text">@if($section === 'Commercial')Commercial controls are read by the business workflow on each action.@elseif(in_array($section, ['Email / SMTP', 'Redis and caching'], true)){{ collect($saved)->contains(true) ? 'Saved values require application/worker configuration refresh; this page reports actual active configuration separately.' : 'Using deployment defaults until saved.' }}@else{{ collect($saved)->contains(true) ? 'Saved for use by future documents; existing issued snapshots are unchanged.' : 'Using the registered defaults until saved.' }}@endif</span>
-                    <x-ui-button type="submit" variant="primary">Save settings</x-ui-button>
+                    <div style="display:flex;gap:7px"><x-ui-button type="button" variant="quiet" wire:click="restoreDefaults" wire:confirm="Remove stored overrides for this group and use registered defaults?">Restore registered defaults</x-ui-button><x-ui-button type="submit" variant="primary">Save settings</x-ui-button></div>
                 </div>
             </form>
             @elseif($readOnly)

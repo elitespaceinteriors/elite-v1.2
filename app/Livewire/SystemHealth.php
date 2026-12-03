@@ -33,7 +33,9 @@ class SystemHealth extends Component
         };
         $redis = ! $settings->get('redis.enabled')
             ? 'Disabled by configuration'
-            : ($checks->get('redis')?->outcome === 'passed' ? 'Last cache check passed' : 'Enabled, but no successful check recorded');
+            : ($checks->get('redis')?->outcome === 'failed'
+                ? 'Redis failed over to database cache; admin retest required'
+                : ($checks->get('redis')?->outcome === 'passed' ? 'Last cache check passed' : 'Enabled, but no successful check recorded'));
 
         return view('livewire.system-health', [
             'items' => [

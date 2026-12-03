@@ -193,14 +193,14 @@ class QuotationEditor extends Component
     public function uploadCustomImage(int $lineIndex, int $columnIndex): void
     {
         $this->authorizeDraftEdit();
-        $this->validate(['customImage' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120']]);
+        $this->validate(['customImage' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120', 'dimensions:max_width=5000,max_height=5000']]);
         $column = $this->payload['custom_columns'][$columnIndex] ?? null;
         if (($column['value_type'] ?? null) !== 'image' || ! isset($this->payload['lines'][$lineIndex])) {
             throw ValidationException::withMessages(['customImage' => 'Choose an image column and line first.']);
         }
-        $extension = strtolower($this->customImage->getClientOriginalExtension());
-        $path = 'private/quotation-drafts/'.$this->draftId.'/'.Str::uuid()->toString().'.'.$extension;
-        if (! Storage::disk('local')->put($path, file_get_contents($this->customImage->getRealPath()))) {
+        $path = 'private/quotation-drafts/'.$this->draftId.'/'.Str::uuid()->toString().'.jpg';
+        $preparedImage = app(\App\Services\PrivateImagePreparationService::class)->prepare($this->customImage);
+        if (! Storage::disk('local')->put($path, $preparedImage)) {
             throw ValidationException::withMessages(['customImage' => 'The custom image could not be stored.']);
         }
         $this->payload['lines'][$lineIndex]['custom_images'][$columnIndex] = $path;
