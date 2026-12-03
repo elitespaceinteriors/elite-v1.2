@@ -49,10 +49,7 @@ class UserManager extends Component
 
         $updated = DB::transaction(function () use ($user): bool {
             if ($user->isSuperAdministrator() && $this->status !== 'active') {
-                $lastActiveAdmins = User::query()->where('status', 'active')
-                    ->whereHas('roles', fn ($query) => $query->where('is_super_admin', true))
-                    ->lockForUpdate()->count();
-                if ($lastActiveAdmins <= 1) return false;
+                if ($this->lockActiveSuperAdmins()->count() <= 1) return false;
             }
 
             $user->update(['status' => $this->status]);
@@ -85,10 +82,7 @@ class UserManager extends Component
         $role = Role::query()->findOrFail($roleId);
         $removed = DB::transaction(function () use ($user, $role): bool {
             if ($role->is_super_admin && $user->isApproved()) {
-                $lastActiveAdmins = User::query()->where('status', 'active')
-                    ->whereHas('roles', fn ($query) => $query->where('is_super_admin', true))
-                    ->lockForUpdate()->count();
-                if ($lastActiveAdmins <= 1) return false;
+                if ($this->lockActiveSuperAdmins()->count() <= 1) return false;
             }
             $user->roles()->detach($role->id);
             return true;
@@ -169,5 +163,16 @@ class UserManager extends Component
     {
         $user = User::query()->find($this->selectedUserId);
         $this->status = $user?->status ?? 'pending';
+    }
+
+    private function lockActiveSuperAdmins(): \Illuminate\Support\Collection
+    {
+        return User::query()
+            ->select('users.id')
+            ->where('status', 'active')
+            ->whereHas('roles', fn ($query) => $query->where('is_super_admin', true))
+            ->orderBy('users.id')
+            ->lockForUpdate()
+            ->get();
     }
 }
