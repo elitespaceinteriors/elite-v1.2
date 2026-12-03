@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Contracts\Encryption\DecryptException;
 use RuntimeException;
 use PDO;
 
@@ -43,7 +44,19 @@ final class InstallationService
             if ($this->installed()) { abort(404); }
             if (! is_file($this->path('state'))) { $this->prepare(); }
 
-            $state = $this->state(false);
+            $recoveredFromKeyMismatch = false;
+            try {
+                $state = $this->state(false);
+            } catch (DecryptException) {
+                $unreadableState = $this->path('state.unreadable-'.Str::random(12));
+                if (! @rename($this->path('state'), $unreadableState)) {
+                    throw new RuntimeException('Could not safely restart unreadable installer state.');
+                }
+                $this->prepare();
+                $state = $this->state(false);
+                $recoveredFromKeyMismatch = true;
+            }
+
             $authorizedSession = $sessionAuthorization !== ''
                 && hash_equals((string) $state['token_hash'], $sessionAuthorization);
             $claimedFingerprint = $state['web_claim_fingerprint'] ?? null;
@@ -68,6 +81,7 @@ final class InstallationService
             }
 
             if ($changed) { $this->save($state); }
+            if ($recoveredFromKeyMismatch) { $state['_recovered_from_key_mismatch'] = true; }
             return $state;
         });
     }

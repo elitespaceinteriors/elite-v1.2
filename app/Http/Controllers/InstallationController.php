@@ -36,6 +36,9 @@ final class InstallationController extends Controller
             $request->session()->put('installation.authorization', $state['token_hash']);
             $unlocked = true;
         }
+        if ($state['_recovered_from_key_mismatch'] ?? false) {
+            $request->session()->flash('setup_status', 'The previous installer progress could not be decrypted with the current application key, so setup has restarted. No database records were changed. If an earlier database step completed, the installer will require a new empty database.');
+        }
         return view('installation.wizard', ['step' => $unlocked ? $state['step'] : 0, 'requirements' => $unlocked ? $setup->requirements() : [], 'entraTested' => (bool) ($state['entra_tested'] ?? false)]);
     }
 
