@@ -19,7 +19,7 @@
 
 ## Defaults and decisions still needed
 
-- Initial number format is configured as `QT` with financial-year sequencing. The business owner should confirm its preferred prefix, financial-year convention, and whether multiple active series are required before operational use.
+- Proposed default display is `QT-YY-YY-NNN-R#` (for example `QT-26-27-001-R0`), using Indian financial-year boundaries and a three-digit sequence. Number series can be independently named and configured before first use. Confirm prefix, financial-year convention, minimum sequence width/start value and active-series policy before operational use.
 - The application provides an editable default tax percentage. Confirm the applicable rate and any jurisdiction-specific invoice/rounding requirements before launch.
 - Confirm mandatory content and retention period for customer PO attachments, quotation PDFs and audit events.
 - Confirm status-transition vocabulary and exceptional-state rules against the operating team. Current options are in application validation and recorded history.

@@ -10,10 +10,12 @@ use App\Models\QuotationRevision;
 use App\Services\PrivateImagePreparationService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\UploadedFile;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use Tests\TestCase;
 
 class QuotationPdfRenderingTest extends TestCase
 {
+    #[RunInSeparateProcess]
     public function test_short_and_long_quotations_render_as_pdf_with_repeated_headers(): void
     {
         $short = $this->render($this->revisionWithLines(2));
@@ -27,6 +29,7 @@ class QuotationPdfRenderingTest extends TestCase
         self::assertStringContainsString('thead{display:table-header-group}', preg_replace('/\s+/', '', $template));
     }
 
+    #[RunInSeparateProcess]
     public function test_pdf_supports_custom_text_and_private_custom_image_data(): void
     {
         $revision = $this->revisionWithLines(1, true);
@@ -43,6 +46,7 @@ class QuotationPdfRenderingTest extends TestCase
         self::assertStringStartsWith('%PDF-', $this->render($revision));
     }
 
+    #[RunInSeparateProcess]
     public function test_uploaded_custom_image_is_reencoded_and_resized(): void
     {
         self::assertTrue(extension_loaded('gd'), 'GD must be enabled in the configured PHP runtime.');

@@ -33,7 +33,8 @@
 ## D-007 — Quotation numbering
 
 - **Decision:** Allocate a quotation number only on first committed save. Drafts do not consume a number. Lock the numbering series once allocation begins.
-- **State:** Confirmed by user and implemented.
+- **Proposed default format:** `QT-YY-YY-NNN-R#` (for example `QT-26-27-001-R0`) with Indian financial-year sequencing. Series can be named/configured before use.
+- **State:** Allocation timing confirmed by user and implemented; confirm prefix, year convention, sequence width/start and multi-series policy before launch.
 
 ## D-008 — Tax calculation
 

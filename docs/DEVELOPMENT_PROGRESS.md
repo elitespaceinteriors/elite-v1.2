@@ -36,11 +36,11 @@
 
 ## Verification and limits
 
-- Automated suite: **55 tests, 218 assertions passed** on local synthetic SQLite data.
+- Automated suite: **60 tests, 242 assertions passed** on local synthetic SQLite data.
 - Phase 3 focused coverage: 23 tests, 80 assertions; views compiled and admin routes were listed.
-- Frontend build and local catalog benchmark are recorded in `TESTING_REPORT.md` and `PERFORMANCE_FINDINGS.md`.
+- Frontend build passed; the local catalog benchmark is recorded in `PERFORMANCE_FINDINGS.md`.
 - No SMTP/Redis endpoints, Microsoft tenant, production database, or live hosting were configured or contacted.
-- Browser verification is outstanding because the local browser PHP server could not load SQLite PDO. No screenshot or live browser acceptance is claimed.
+- Browser login request reached Laravel but failed while reading the SQLite-backed session table because the web PHP SAPI could not load the SQLite PDO driver. No screenshot or successful browser acceptance is claimed.
 - No export file was opened, parsed, imported, modified, or used as a fixture. Historical source field mappings remain unverified.
 
 ## Remaining before deployment
