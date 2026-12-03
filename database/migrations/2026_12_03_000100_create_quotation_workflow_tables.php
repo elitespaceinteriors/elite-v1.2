@@ -91,7 +91,7 @@ return new class extends Migration
             $table->timestamp('committed_at')->nullable();
             $table->timestamps();
             $table->unique(['quotation_family_id', 'revision_number']);
-            $table->index(['review_status', 'commercial_status', 'updated_at']);
+            $table->index(['review_status', 'commercial_status', 'updated_at'], 'quotation_rev_status_commercial_updated_idx');
         });
 
         Schema::create('quotation_drafts', function (Blueprint $table): void {
@@ -153,7 +153,7 @@ return new class extends Migration
             $table->foreignId('changed_by')->constrained('users')->restrictOnDelete();
             $table->text('remark')->nullable();
             $table->timestamp('created_at')->useCurrent();
-            $table->index(['quotation_revision_id', 'created_at']);
+            $table->index(['quotation_revision_id', 'created_at'], 'quotation_status_revision_created_idx');
         });
 
         Schema::create('purchase_orders', function (Blueprint $table): void {
@@ -181,7 +181,7 @@ return new class extends Migration
             $table->json('before_snapshot');
             $table->json('after_snapshot');
             $table->timestamps();
-            $table->unique(['purchase_order_id', 'amendment_number']);
+            $table->unique(['purchase_order_id', 'amendment_number'], 'po_amendment_number_unique');
         });
     }
 
