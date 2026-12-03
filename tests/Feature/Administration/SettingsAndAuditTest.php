@@ -7,6 +7,7 @@ use App\Models\SystemSetting;
 use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\SettingsService;
+use App\Services\RuntimeMailConfiguration;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Tests\TestCase;
@@ -86,6 +87,17 @@ class SettingsAndAuditTest extends TestCase
     {
         $this->expectException(\Symfony\Component\HttpKernel\Exception\HttpException::class);
         app(SettingsService::class)->set('app.key', 'not-editable');
+    }
+
+    public function test_disabled_application_mail_uses_the_no_delivery_driver(): void
+    {
+        $previous = config('mail.default');
+        app(SettingsService::class)->set('email.enabled', false);
+
+        $this->assertSame('disabled', app(RuntimeMailConfiguration::class)->apply());
+        $this->assertSame('operations-suppressed', config('mail.default'));
+
+        config(['mail.default' => $previous]);
     }
 
     private function activeUser(): User

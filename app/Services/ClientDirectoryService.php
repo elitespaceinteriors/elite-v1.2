@@ -12,6 +12,8 @@ class ClientDirectoryService
     public function save(array $attributes, array $contacts = [], ?Client $client = null): Client
     {
         abort_unless(auth()->user()?->hasPermission('clients.manage'), 403);
+        $attributes['company_name'] = preg_replace('/\s+/', ' ', trim((string) $attributes['company_name']));
+        if (filled($attributes['gstin'] ?? null)) $attributes['gstin'] = mb_strtoupper(trim($attributes['gstin']));
 
         return DB::transaction(function () use ($attributes, $contacts, $client): Client {
             $record = $client ? Client::with('contacts')->lockForUpdate()->findOrFail($client->id) : new Client();

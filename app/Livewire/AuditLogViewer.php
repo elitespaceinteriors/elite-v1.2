@@ -27,7 +27,8 @@ class AuditLogViewer extends Component
         $events = AuditEvent::query()->with('actor:id,name,email')
             ->when(trim($this->search) !== '', fn ($query) => $query->where(function ($query): void {
                 $needle = '%'.str_replace(['%', '_'], ['\\%', '\\_'], trim($this->search)).'%';
-                $query->where('action', 'like', $needle)->orWhere('subject_type', 'like', $needle)->orWhere('subject_id', 'like', $needle);
+                $query->where('action', 'like', $needle)->orWhere('subject_type', 'like', $needle)->orWhere('subject_id', 'like', $needle)
+                    ->orWhereHas('actor', fn ($actor) => $actor->where('name', 'like', $needle)->orWhere('email', 'like', $needle));
             }))
             ->when($this->action !== '', fn ($query) => $query->where('action', $this->action))
             ->when($this->from !== '', fn ($query) => $query->whereDate('created_at', '>=', $this->from))

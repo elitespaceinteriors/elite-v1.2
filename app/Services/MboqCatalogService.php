@@ -44,6 +44,27 @@ class MboqCatalogService
         });
     }
 
+    /** @param list<int> $ids */
+    public function archiveMany(array $ids): int
+    {
+        abort_unless(auth()->user()?->hasPermission('mboq.items.archive'), 403);
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+        if ($ids === [] || count($ids) > 100) {
+            throw ValidationException::withMessages(['selectedItemIds' => 'Select between one and one hundred active catalog items.']);
+        }
+        return DB::transaction(function () use ($ids): int {
+            $records = MboqItem::query()->active()->whereIn('id', $ids)->lockForUpdate()->get();
+            if ($records->count() !== count($ids)) {
+                throw ValidationException::withMessages(['selectedItemIds' => 'One or more selected catalog items are no longer active. Refresh the list and try again.']);
+            }
+            foreach ($records as $record) {
+                $record->forceFill(['archived_at' => now(), 'updated_by' => auth()->id()])->save();
+                $this->audit('mboq.item.archived', $record);
+            }
+            return $records->count();
+        });
+    }
+
     public function recordHistoricalRate(MboqItem $item, string $rate, ?int $sourceId, ?string $effectiveDate, ?string $reason): ItemRateHistory
     {
         abort_unless(auth()->user()?->hasPermission('mboq.rates.edit'), 403);
@@ -70,11 +91,13 @@ class MboqCatalogService
         abort_unless(auth()->user()?->hasPermission('mboq.rates.edit'), 403);
         return DB::transaction(function () use ($item, $rate, $sourceId, $effectiveDate, $reason): ItemRateHistory {
             $record = MboqItem::query()->lockForUpdate()->findOrFail($item->id);
-            return $record->rates()->create([
+            $proposal = $record->rates()->create([
                 'rate_type' => 'reviewed', 'previous_rate' => $record->reviewed_rate,
                 'new_rate' => $rate, 'source_id' => $sourceId, 'effective_date' => $effectiveDate,
                 'review_status' => 'pending', 'reason' => $reason, 'changed_by' => auth()->id(),
             ]);
+            $this->audit('mboq.reviewed_rate.proposed', $record, ['reviewed_rate' => $record->reviewed_rate], ['proposed_rate' => $proposal->new_rate, 'rate_history_id' => $proposal->id, 'source_id' => $sourceId]);
+            return $proposal;
         });
     }
 

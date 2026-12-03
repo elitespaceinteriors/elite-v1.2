@@ -99,7 +99,7 @@ class OperationsSettings extends Component
         );
         $this->storeCheck('smtp', $result['ok'], $result['message']);
         $this->notice = $result['message'];
-        $this->noticeTone = $result['ok'] ? 'success' : 'danger';
+        $this->noticeTone = $result['ok'] ? 'success' : 'warning';
     }
 
     public function sendTestEmail(): void
@@ -122,7 +122,7 @@ class OperationsSettings extends Component
         if (! $connection['ok']) {
             $this->storeCheck('smtp', false, $connection['message']);
             $this->notice = $connection['message'];
-            $this->noticeTone = 'danger';
+            $this->noticeTone = 'warning';
             return;
         }
 
@@ -165,7 +165,7 @@ class OperationsSettings extends Component
         $this->storeCheck('smtp', $result['ok'], $result['message']);
         app(AuditLogger::class)->record('smtp.test_email.'.($result['ok'] ? 'accepted' : 'failed'), null, [], [], ['recipient_domain' => substr(strrchr($this->testRecipient, '@') ?: '', 1)]);
         $this->notice = $result['message'];
-        $this->noticeTone = $result['ok'] ? 'success' : 'danger';
+        $this->noticeTone = $result['ok'] ? 'success' : 'warning';
     }
 
     public function testRedis(): void
@@ -176,7 +176,7 @@ class OperationsSettings extends Component
         $result = app(RedisConnectionTester::class)->test(app(SettingsService::class));
         $this->storeCheck('redis', $result['ok'], $result['message']);
         $this->notice = $result['message'];
-        $this->noticeTone = $result['ok'] ? 'success' : 'danger';
+        $this->noticeTone = $result['ok'] ? 'success' : 'warning';
     }
 
     public function render(): mixed

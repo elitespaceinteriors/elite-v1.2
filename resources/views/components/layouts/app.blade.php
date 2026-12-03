@@ -19,11 +19,12 @@
                     @can('administration.system.manage') <a class="nav-sub {{ request()->routeIs('mboq.configuration') ? 'is-active' : '' }}" href="{{ route('mboq.configuration') }}">Categories & units</a>@endcan
                 </details>
             @endif
-            @if(auth()->user()->can('quotations.view_all') || auth()->user()->can('quotations.view_own') || auth()->user()->can('quotations.create') || auth()->user()->can('purchase_orders.view'))
+            @if(auth()->user()->can('quotations.view_all') || auth()->user()->can('quotations.view_own') || auth()->user()->can('quotations.create') || auth()->user()->can('quotations.edit_own') || auth()->user()->can('quotations.edit_all') || auth()->user()->can('purchase_orders.view') || auth()->user()->can('resources.view'))
                 <details class="nav-group" open><summary><span class="nav-icon">▤</span><span>Quotations</span><span class="nav-chevron">⌄</span></summary>
-                    @can('quotations.create') <a class="nav-sub {{ request()->routeIs('quotations.prepare') ? 'is-active' : '' }}" href="{{ route('quotations.prepare') }}">Prepare quotation</a>@endcan
-                    @if(auth()->user()->can('quotations.access-register')) <a class="nav-sub" href="{{ route('quotations.drafts') }}">Working drafts</a><a class="nav-sub" href="{{ route('quotations.saved') }}">Saved quotations</a>@endif
-                    @can('purchase_orders.view') <a class="nav-sub" href="{{ route('purchase-orders') }}">Purchase orders</a>@endcan
+                    @can('quotations.create') <a class="nav-sub {{ request()->routeIs('quotations.create') ? 'is-active' : '' }}" href="{{ route('quotations.create') }}">Prepare quotation</a>@endcan
+                    @if(auth()->user()->can('quotations.view_all') || auth()->user()->can('quotations.view_own') || auth()->user()->can('quotations.edit_all') || auth()->user()->can('quotations.edit_own')) <a class="nav-sub" href="{{ route('quotations.drafts') }}">Working drafts</a>@endif
+                    @if(auth()->user()->can('quotations.view_all') || auth()->user()->can('quotations.view_own')) <a class="nav-sub" href="{{ route('quotations.saved') }}">Saved quotations</a>@endif
+                    @can('purchase_orders.view') <a class="nav-sub" href="{{ route('purchase-orders.index') }}">Purchase orders</a>@endcan
                     @can('resources.view') <a class="nav-sub {{ request()->routeIs('resources.library') ? 'is-active' : '' }}" href="{{ route('resources.library') }}">Resources</a>@endcan
                 </details>
             @endif

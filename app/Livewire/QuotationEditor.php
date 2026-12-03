@@ -10,6 +10,7 @@ use App\Services\QuotationDraftService;
 use App\Services\QuotationWorkflowService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
@@ -32,6 +33,9 @@ class QuotationEditor extends Component
     public string $catalogSearch = '';
     public string $saveState = 'Saved';
     public string $saveMessage = '';
+    public bool $showNewClient = false;
+    public ?int $duplicateClientId = null;
+    public array $newClient = ['company_name' => '', 'billing_address' => '', 'site_address' => '', 'gstin' => '', 'contact_name' => '', 'contact_email' => '', 'contact_phone' => ''];
     public $customImage;
 
     public function mount(?int $draftId = null): void
@@ -61,6 +65,69 @@ class QuotationEditor extends Component
         $this->resetPage('catalogPage');
     }
 
+    public function createClientFromDraft(): void
+    {
+        $user = auth()->user();
+        if (! $user->hasPermission('clients.manage')) throw new AuthorizationException('You may not create client records.');
+        // Persist current editor values first so creating the client cannot drop draft work.
+        $this->autosave();
+        if ($this->saveState !== 'Saved') {
+            throw ValidationException::withMessages(['draft' => 'Save the current draft before creating a client. The draft has been preserved.']);
+        }
+        $data = validator($this->newClient, [
+            'company_name' => ['required', 'string', 'max:180'],
+            'billing_address' => ['nullable', 'string', 'max:5000'],
+            'site_address' => ['nullable', 'string', 'max:5000'],
+            'gstin' => ['nullable', 'string', 'size:15', 'regex:/^[0-9A-Z]{15}$/'],
+            'contact_name' => ['nullable', 'string', 'max:140'],
+            'contact_email' => ['nullable', 'email', 'max:255'],
+            'contact_phone' => ['nullable', 'string', 'max:40'],
+        ])->validate();
+        $companyName = trim($data['company_name']);
+        $duplicate = Client::query()->whereRaw('LOWER(company_name) = ?', [mb_strtolower($companyName)])->first();
+        if ($duplicate) {
+            $this->duplicateClientId = $duplicate->id;
+            $this->addError('newClient.company_name', 'A client with this name already exists. You can use the existing record.');
+            return;
+        }
+        $client = DB::transaction(function () use ($user, $data, $companyName): Client {
+            $client = Client::query()->create([
+                'company_name' => $companyName,
+                'billing_address' => $data['billing_address'] ?? null,
+                'site_address' => $data['site_address'] ?? null,
+                'gstin' => isset($data['gstin']) ? mb_strtoupper($data['gstin']) : null,
+                'is_active' => true,
+                'created_by' => $user->id,
+                'updated_by' => $user->id,
+            ]);
+            if (filled($data['contact_name'] ?? null) || filled($data['contact_email'] ?? null) || filled($data['contact_phone'] ?? null)) {
+                $client->contacts()->create([
+                    'name' => trim($data['contact_name'] ?? $companyName),
+                    'email' => $data['contact_email'] ?? null,
+                    'phone' => $data['contact_phone'] ?? null,
+                    'is_primary' => true,
+                ]);
+            }
+            if (class_exists(\App\Services\AuditLogger::class)) app(\App\Services\AuditLogger::class)->record('client.created_from_quotation', $client, [], ['company_name' => $client->company_name]);
+            return $client;
+        });
+        $this->payload['client_id'] = $client->id;
+        $this->newClient = ['company_name' => '', 'billing_address' => '', 'site_address' => '', 'gstin' => '', 'contact_name' => '', 'contact_email' => '', 'contact_phone' => ''];
+        $this->duplicateClientId = null;
+        $this->showNewClient = false;
+        $this->autosave();
+    }
+
+    public function selectExistingClient(int $clientId): void
+    {
+        if (! auth()->user()->hasPermission('clients.view') && ! auth()->user()->hasPermission('clients.manage')) throw new AuthorizationException('You may not use client records.');
+        $client = Client::query()->where('is_active', true)->findOrFail($clientId);
+        $this->payload['client_id'] = $client->id;
+        $this->duplicateClientId = null;
+        $this->showNewClient = false;
+        $this->autosave();
+    }
+
     public function addCatalogItem(int $itemId): void
     {
         $user = auth()->user();
@@ -75,7 +142,7 @@ class QuotationEditor extends Component
             'unit_name' => $item->unit?->name ?? $item->unit?->symbol,
             'rate_approval_status' => $item->approval_status,
             'quantity' => '1.0000',
-            'selling_rate' => $item->reviewed_rate === null ? null : (string) $item->reviewed_rate,
+            'selling_rate' => (string) ($item->reviewed_rate ?? $item->historical_rate ?? ''),
             'custom_values' => [],
             'custom_images' => [],
         ];
@@ -189,7 +256,9 @@ class QuotationEditor extends Component
         }
 
         return view('livewire.quotation-editor', [
-            'clients' => auth()->user()->hasPermission('clients.view') ? Client::query()->where('is_active', true)->orderBy('company_name')->limit(300)->get() : collect(),
+            'clients' => (auth()->user()->hasPermission('clients.view') || auth()->user()->hasPermission('clients.manage')) ? Client::query()->where('is_active', true)->orderBy('company_name')->limit(300)->get() : collect(),
+            'existingDuplicateClient' => $this->duplicateClientId ? Client::query()->find($this->duplicateClientId) : null,
+            'canCreateClient' => auth()->user()->hasPermission('clients.manage'),
             'catalogItems' => $items->orderBy('item_code')->paginate(8, ['*'], 'catalogPage'),
             'totals' => $preview,
             'hasUnapprovedRates' => $hasUnapprovedRates,

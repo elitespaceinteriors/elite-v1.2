@@ -17,6 +17,9 @@ class DashboardScreen extends Component
         $quotePermission = $user->can('quotations.view_all')
             ? 'all'
             : ($user->can('quotations.view_own') ? 'own' : null);
+        $draftPermission = ($user->can('quotations.view_all') || $user->can('quotations.edit_all'))
+            ? 'all'
+            : (($user->can('quotations.view_own') || $user->can('quotations.edit_own')) ? 'own' : null);
 
         $items = $this->count('mboq_items', $canSeeCatalog ? fn ($query) => $query->whereNull('archived_at') : null);
         $approvedItems = $canSeeCatalog
@@ -26,10 +29,10 @@ class DashboardScreen extends Component
             ? $this->count('mboq_items', fn ($query) => $query->whereNull('archived_at')->where('approval_status', 'pending'))
             : null;
 
-        $draftQuery = Schema::hasTable('quotation_drafts') && $quotePermission
+        $draftQuery = Schema::hasTable('quotation_drafts') && $draftPermission
             ? DB::table('quotation_drafts')
             : null;
-        if ($draftQuery && $quotePermission === 'own') {
+        if ($draftQuery && $draftPermission === 'own') {
             $draftQuery->where('created_by', $user->id);
         }
         $drafts = $draftQuery?->count();

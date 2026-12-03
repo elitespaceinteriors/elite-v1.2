@@ -7,6 +7,8 @@ use Illuminate\Support\Str;
 
 final class RedisConnectionTester
 {
+    public function __construct(private readonly HostAddressResolver $resolver) {}
+
     /** @return array{ok:bool,message:string} */
     public function test(SettingsService $settings): array
     {
@@ -14,8 +16,9 @@ final class RedisConnectionTester
         if ($host === '' || ! in_array($host, config('operations.approved_redis_hosts', []), true)) {
             return ['ok' => false, 'message' => 'Redis host is not in the deployment-managed allowlist.'];
         }
-        if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false) {
-            return ['ok' => false, 'message' => 'Use an allowlisted DNS host instead of an IP address.'];
+        $addresses = $this->resolver->resolve($host);
+        if ($addresses === [] || count(array_filter($addresses, $this->resolver->isPublicAddress(...))) !== count($addresses)) {
+            return ['ok' => false, 'message' => 'Redis host DNS must resolve only to public, non-reserved addresses.'];
         }
 
         $name = 'operations_probe';
@@ -24,7 +27,7 @@ final class RedisConnectionTester
         config(['database.redis.'.$name => [
             'url' => null,
             'scheme' => 'tls',
-            'host' => $host,
+            'host' => $addresses[0],
             'username' => $settings->get('redis.username') ?: null,
             'password' => $settings->get('redis.password') ?: null,
             'port' => (int) $settings->get('redis.port'),

@@ -2,10 +2,10 @@
     <div class="page-header"><div><div class="eyebrow">Administration · Security</div><h1 class="page-title">Audit and activity</h1><p class="page-description">Append-only history of security, commercial and configuration changes. Sensitive fields are redacted before storage.</p></div></div>
     <section class="panel" style="margin-top:14px">
         <div class="panel-content" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
-            <label class="form-field"><span class="field-label">Search action or record</span><input class="form-control" type="search" wire:model.live.debounce.300ms="search" placeholder="Action, type or record ID"></label>
-            <label class="form-field"><span class="field-label">Action</span><select class="form-control" wire:model.live="action"><option value="">All actions</option>@foreach($actions as $item)<option value="{{ $item }}">{{ $item }}</option>@endforeach</select></label>
-            <label class="form-field"><span class="field-label">From</span><input class="form-control" type="date" wire:model.live="from"></label>
-            <label class="form-field"><span class="field-label">To</span><input class="form-control" type="date" wire:model.live="to"></label>
+            <label><span class="field-label">Search action or record</span><input class="input" type="search" wire:model.live.debounce.300ms="search" placeholder="Action, type or record ID"></label>
+            <label><span class="field-label">Action</span><select class="select" wire:model.live="action"><option value="">All actions</option>@foreach($actions as $item)<option value="{{ $item }}">{{ $item }}</option>@endforeach</select></label>
+            <label><span class="field-label">From</span><input class="input" type="date" wire:model.live="from"></label>
+            <label><span class="field-label">To</span><input class="input" type="date" wire:model.live="to"></label>
         </div>
         <div class="table-wrap"><table class="data-table"><thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Record</th><th>Changes</th></tr></thead><tbody>
             @forelse($events as $event)

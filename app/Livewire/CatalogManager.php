@@ -25,6 +25,8 @@ class CatalogManager extends Component
     public string $direction = 'asc';
     public int $perPage = 25;
     public bool $editing = false;
+    /** @var list<int> */
+    public array $selectedItemIds = [];
     public ?int $editingId = null;
     public string $item_code = '';
     public string $title = '';
@@ -112,6 +114,27 @@ class CatalogManager extends Component
         $this->notice = 'Item archived. Existing quotation snapshots are not changed.';
     }
 
+    public function selectVisiblePage(): void
+    {
+        Gate::authorize('mboq.items.archive');
+        $visibleIds = $this->items->getCollection()->modelKeys();
+        $this->selectedItemIds = array_values(array_unique([...$this->selectedItemIds, ...$visibleIds]));
+    }
+
+    public function clearSelection(): void
+    {
+        Gate::authorize('mboq.items.archive');
+        $this->selectedItemIds = [];
+    }
+
+    public function bulkArchive(MboqCatalogService $catalog): void
+    {
+        $this->validate(['selectedItemIds' => ['required', 'array', 'min:1', 'max:100'], 'selectedItemIds.*' => ['required', 'integer', 'min:1']]);
+        $count = $catalog->archiveMany($this->selectedItemIds);
+        $this->selectedItemIds = [];
+        $this->notice = "Archived {$count} catalog item(s). Existing quotation snapshots were retained.";
+    }
+
     public function sortBy(string $column): void
     {
         abort_unless(in_array($column, ['item_code', 'title', 'approval_status', 'historical_rate', 'reviewed_rate'], true), 400);
@@ -157,7 +180,7 @@ class CatalogManager extends Component
         $title = $this->itemId ? 'Item details' : 'MBOQ item catalog';
         $canViewRates = auth()->user()?->hasPermission('mboq.rates.view') ?? false;
         $details = $this->itemId
-            ? MboqItem::query()->active()->with(['category', 'unit'])->when($canViewRates, fn ($query) => $query->with(['source', 'rates' => fn ($rates) => $rates->with('source')->latest()->limit(10)]))->whereKey($this->itemId)->firstOrFail()
+            ? MboqItem::query()->select($canViewRates ? ['*'] : ['id', 'item_code', 'title', 'description', 'category_id', 'unit_id', 'internal_notes', 'created_at'])->active()->with(['category', 'unit'])->when($canViewRates, fn ($query) => $query->with(['source', 'rates' => fn ($rates) => $rates->with('source')->latest()->limit(10)]))->whereKey($this->itemId)->firstOrFail()
             : null;
         return view('livewire.catalog-manager', [
             'items' => $this->itemId ? $details : $this->items,

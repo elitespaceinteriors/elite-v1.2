@@ -4,6 +4,8 @@ namespace App\Services;
 
 final class SmtpConnectionTester
 {
+    public function __construct(private readonly HostAddressResolver $resolver) {}
+
     /** @return array{ok:bool,message:string} */
     public function test(string $host, int $port, string $mode, int $timeout = 5): array
     {
@@ -13,15 +15,18 @@ final class SmtpConnectionTester
         if (! in_array($mode, ['tls', 'starttls'], true) || ! in_array($port, $mode === 'tls' ? [465] : [587], true)) {
             return ['ok' => false, 'message' => 'Use approved TLS on port 465 or STARTTLS on port 587.'];
         }
-        if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false) {
-            return ['ok' => false, 'message' => 'Use an allowlisted DNS host instead of an IP address.'];
+        $addresses = $this->resolver->resolve($host);
+        if ($addresses === [] || count(array_filter($addresses, $this->resolver->isPublicAddress(...))) !== count($addresses)) {
+            return ['ok' => false, 'message' => 'SMTP host DNS must resolve only to public, non-reserved addresses.'];
         }
 
         $timeout = min(max($timeout, 1), 5);
         $ssl = ['verify_peer' => true, 'verify_peer_name' => true, 'peer_name' => $host, 'SNI_enabled' => true];
         $scheme = $mode === 'tls' ? 'tls' : 'tcp';
         $context = stream_context_create(['ssl' => $ssl]);
-        $socket = @stream_socket_client("{$scheme}://{$host}:{$port}", $errorCode, $errorMessage, $timeout, STREAM_CLIENT_CONNECT, $context);
+        $address = $addresses[0]; // Pin this resolution for the diagnostic while TLS still verifies the approved DNS name.
+        $address = str_contains($address, ':') ? '['.$address.']' : $address;
+        $socket = @stream_socket_client("{$scheme}://{$address}:{$port}", $errorCode, $errorMessage, $timeout, STREAM_CLIENT_CONNECT, $context);
         if (! is_resource($socket)) {
             return ['ok' => false, 'message' => 'The approved SMTP endpoint could not be reached.'];
         }

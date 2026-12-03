@@ -32,5 +32,7 @@ Route::middleware(['auth', 'approved'])->group(function (): void {
 
 require __DIR__.'/catalog.php';
 require __DIR__.'/clients.php';
+require __DIR__.'/quotations.php';
+require __DIR__.'/purchase-orders.php';
 require __DIR__.'/resources.php';
 require __DIR__.'/operations-admin.php';

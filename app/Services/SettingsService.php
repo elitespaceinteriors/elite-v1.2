@@ -3,8 +3,11 @@
 namespace App\Services;
 
 use App\Models\SystemSetting;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 final class SettingsService
@@ -45,6 +48,7 @@ final class SettingsService
     {
         $definition = SettingsCatalog::definitions()[$key] ?? null;
         abort_if($definition === null, 404, 'Unknown setting.');
+        $this->authorizeWrite($key);
         if (($definition['secret'] ?? false) && ($value === null || $value === '')) {
             return; // An empty secret field preserves the configured credential.
         }
@@ -81,6 +85,7 @@ final class SettingsService
     {
         $definition = SettingsCatalog::definitions()[$key] ?? null;
         abort_if($definition === null || ! ($definition['secret'] ?? false), 404);
+        $this->authorizeWrite($key);
         $setting = SystemSetting::query()->where('key', $key)->first();
         if (! $setting) {
             return;
@@ -115,15 +120,26 @@ final class SettingsService
         }
 
         if ($type === 'decimal') {
-            if (! is_numeric($value) || ! preg_match('/^\d{1,3}(?:\.\d{1,2})?$/', (string) $value) || (float) $value > 100) {
+            if (! is_string($value) && ! is_int($value)) {
                 throw ValidationException::withMessages([$key => 'Enter a percentage from 0 to 100 with up to two decimal places.']);
             }
-            return number_format((float) $value, 2, '.', '');
+            $text = (string) $value;
+            if (! preg_match('/^\d{1,3}(?:\.\d{1,2})?$/', $text)) {
+                throw ValidationException::withMessages([$key => 'Enter a percentage from 0 to 100 with up to two decimal places.']);
+            }
+            $decimal = BigDecimal::of($text);
+            if ($decimal->compareTo('0') < 0 || $decimal->compareTo('100') > 0) {
+                throw ValidationException::withMessages([$key => 'Enter a percentage from 0 to 100 with up to two decimal places.']);
+            }
+            return (string) $decimal->toScale(2, RoundingMode::Unnecessary);
         }
 
         $text = trim((string) ($value ?? ''));
         if (mb_strlen($text) > 500) {
             throw ValidationException::withMessages([$key => 'Keep this value under 500 characters.']);
+        }
+        if (strpbrk($text, "\r\n\0") !== false) {
+            throw ValidationException::withMessages([$key => 'Line breaks and null characters are not allowed in this setting.']);
         }
         if ($type === 'email' && $text !== '' && filter_var($text, FILTER_VALIDATE_EMAIL) === false) {
             throw ValidationException::withMessages([$key => 'Enter a valid email address.']);
@@ -133,5 +149,16 @@ final class SettingsService
         }
 
         return $text;
+    }
+
+    private function authorizeWrite(string $key): void
+    {
+        $permission = match (true) {
+            str_starts_with($key, 'email.') => 'administration.smtp.manage',
+            str_starts_with($key, 'redis.') => 'administration.redis.manage',
+            default => 'administration.system.manage',
+        };
+
+        Gate::authorize($permission);
     }
 }

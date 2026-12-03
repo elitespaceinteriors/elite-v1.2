@@ -34,6 +34,9 @@
                             @foreach ($clients as $client)<option value="{{ $client->id }}">{{ $client->company_name }}</option>@endforeach
                         </select>
                     </label>
+                    @if ($canCreateClient)
+                        <div class="flex items-end"><button type="button" wire:click="$toggle('showNewClient')" class="h-9 rounded border border-slate-300 px-3 text-sm hover:bg-slate-50">{{ $showNewClient ? 'Close client form' : 'Create client' }}</button></div>
+                    @endif
                     <label class="text-sm text-slate-700">Project name<input wire:model.live.debounce.700ms="payload.project_name" class="mt-1 block h-9 w-full rounded border-slate-300 text-sm" maxlength="180"></label>
                     <label class="text-sm text-slate-700">Location<input wire:model.live.debounce.700ms="payload.location" class="mt-1 block h-9 w-full rounded border-slate-300 text-sm" maxlength="180"></label>
                     <label class="text-sm text-slate-700">Subject<input wire:model.live.debounce.700ms="payload.subject" class="mt-1 block h-9 w-full rounded border-slate-300 text-sm" maxlength="240"></label>
@@ -43,6 +46,26 @@
                     <label class="text-sm text-slate-700 sm:col-span-2 lg:col-span-3">Inclusions / exclusions<textarea wire:model.live.debounce.700ms="payload.inclusions" rows="2" class="mt-1 block w-full rounded border-slate-300 text-sm"></textarea></label>
                     <label class="text-sm text-slate-700 sm:col-span-2 lg:col-span-3">Internal notes<textarea wire:model.live.debounce.700ms="payload.internal_notes" rows="2" class="mt-1 block w-full rounded border-slate-300 text-sm"></textarea></label>
                 </div>
+                @if ($existingDuplicateClient)
+                    <div class="mt-3 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">This client name already exists: <strong>{{ $existingDuplicateClient->company_name }}</strong>. <button type="button" wire:click="selectExistingClient({{ $existingDuplicateClient->id }})" class="font-semibold underline">Use existing client</button></div>
+                @endif
+                @if ($showNewClient)
+                    <div class="mt-4 rounded border border-slate-200 bg-slate-50 p-4">
+                        <h3 class="text-sm font-semibold text-slate-900">Create a client without leaving this draft</h3>
+                        <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                            <label class="text-sm">Company name<input wire:model="newClient.company_name" required maxlength="180" class="mt-1 h-9 w-full rounded border-slate-300 text-sm"></label>
+                            <label class="text-sm">GSTIN<input wire:model="newClient.gstin" maxlength="15" class="mt-1 h-9 w-full rounded border-slate-300 text-sm"></label>
+                            <label class="text-sm">Contact person<input wire:model="newClient.contact_name" maxlength="140" class="mt-1 h-9 w-full rounded border-slate-300 text-sm"></label>
+                            <label class="text-sm">Contact email<input type="email" wire:model="newClient.contact_email" maxlength="255" class="mt-1 h-9 w-full rounded border-slate-300 text-sm"></label>
+                            <label class="text-sm">Contact phone<input wire:model="newClient.contact_phone" maxlength="40" class="mt-1 h-9 w-full rounded border-slate-300 text-sm"></label>
+                            <label class="text-sm sm:col-span-2">Billing address<textarea wire:model="newClient.billing_address" rows="2" class="mt-1 block w-full rounded border-slate-300 text-sm"></textarea></label>
+                            <label class="text-sm sm:col-span-2">Project/site address<textarea wire:model="newClient.site_address" rows="2" class="mt-1 block w-full rounded border-slate-300 text-sm"></textarea></label>
+                        </div>
+                        @error('newClient.company_name')<p class="mt-2 text-sm text-rose-700">{{ $message }}</p>@enderror
+                        <button type="button" wire:click="createClientFromDraft" class="mt-3 h-9 rounded bg-blue-700 px-3 text-sm font-semibold text-white">Create and select client</button>
+                        <p class="mt-2 text-xs text-slate-500">Your draft autosaves before this client record is created and selected.</p>
+                    </div>
+                @endif
             </section>
 
             <section class="rounded-md border border-slate-200 bg-white">

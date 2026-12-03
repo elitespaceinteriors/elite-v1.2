@@ -47,7 +47,7 @@ class QueueMonitor extends Component
                         'id' => (int) $row->id,
                         'uuid' => substr((string) $row->uuid, 0, 8).'…',
                         'queue' => (string) $row->queue,
-                        'job' => class_basename((string) data_get($payload, 'data.commandName', 'Unknown job')),
+                        'job' => \Illuminate\Support\Str::limit(class_basename((string) data_get($payload, 'data.commandName', 'Unknown job')), 80, '…'),
                         'failed_at' => $row->failed_at,
                         'retryable' => in_array(data_get($payload, 'data.commandName'), config('operations.retryable_job_classes', []), true),
                     ];

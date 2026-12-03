@@ -1,7 +1,7 @@
 <div class="space-y-5">
     <header class="page-header">
         <div><h1 class="page-title">Dashboard</h1><p class="page-description">Resume work and see what needs attention.</p></div>
-        @can('quotations.create') <a class="button button-primary" href="{{ route('quotations.prepare') }}">Prepare quotation</a> @endcan
+        @can('quotations.create') <a class="button button-primary" href="{{ route('quotations.create') }}">Prepare quotation</a> @endcan
     </header>
 
     <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Workspace summaries">
@@ -12,7 +12,7 @@
         @can('mboq.rates.view')
             <a class="panel block transition hover:border-blue-300" href="{{ route('mboq.rate-review') }}"><div class="metric-label">Items pending review</div><div class="metric-value">{{ number_format($pendingRates ?? 0) }}</div><div class="metric-note">Review rate evidence</div></a>
         @endcan
-        @if(! is_null($drafts) && auth()->user()->can('quotations.create'))
+        @if(! is_null($drafts) && (auth()->user()->can('quotations.create') || auth()->user()->can('quotations.edit_own') || auth()->user()->can('quotations.edit_all')))
             <a class="panel block transition hover:border-blue-300" href="{{ route('quotations.drafts') }}"><div class="metric-label">Working drafts</div><div class="metric-value">{{ number_format($drafts) }}</div><div class="metric-note">Resume a saved draft</div></a>
         @endif
         @foreach($commercial as $status => $count)
@@ -21,7 +21,7 @@
             @endif
         @endforeach
         @can('purchase_orders.view')
-            <a class="panel block transition hover:border-blue-300" href="{{ route('purchase-orders') }}"><div class="metric-label">Purchase orders received</div><div class="metric-value">{{ number_format($purchaseOrders ?? 0) }}</div><div class="metric-note">Open purchase-order register</div></a>
+            <a class="panel block transition hover:border-blue-300" href="{{ route('purchase-orders.index') }}"><div class="metric-label">Purchase orders received</div><div class="metric-value">{{ number_format($purchaseOrders ?? 0) }}</div><div class="metric-note">Open purchase-order register</div></a>
         @endcan
     </section>
 

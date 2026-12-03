@@ -227,6 +227,19 @@ final class QuotationWorkflowService
         $allowed = ['Prepared', 'Submitted', 'Negotiating', 'Other'];
         if (! in_array($status, $allowed, true)) throw ValidationException::withMessages(['status' => 'Choose an available commercial status.']);
         if (! $user->hasPermission('quotations.change_status')) throw new AuthorizationException('You may not change quotation status.');
+        $currentStatus = $revision->commercial_status;
+        if ($currentStatus === $status) throw ValidationException::withMessages(['status' => 'The quotation already has this status.']);
+        if ($status === 'Submitted' && $revision->review_status !== 'approved') {
+            throw ValidationException::withMessages(['status' => 'Internal approval is required before commercial issue.']);
+        }
+        if ($status === 'Negotiating' && ! in_array($currentStatus, ['Submitted', 'Negotiating'], true)) {
+            throw ValidationException::withMessages(['status' => 'A quotation must be issued before it can be marked as negotiating.']);
+        }
+        $order = ['Prepared' => 0, 'Submitted' => 1, 'Negotiating' => 2];
+        $isReopening = isset($order[$currentStatus], $order[$status]) && $order[$status] < $order[$currentStatus];
+        if (($status === 'Other' || $isReopening) && trim((string) $remark) === '') {
+            throw ValidationException::withMessages(['remark' => 'Enter a remark for this exceptional or reopening status change.']);
+        }
         if ($status === 'Submitted' && $revision->has_unapproved_rates && (bool) app(SettingsService::class)->get('commercial.require_approved_rates_for_issue')) {
             throw ValidationException::withMessages(['status' => 'The current commercial policy requires approved rates before a quotation can be issued.']);
         }

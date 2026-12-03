@@ -96,6 +96,20 @@ class CatalogAndClientTest extends TestCase
         app(MboqCatalogService::class)->recordHistoricalRate($item, '1.0000', null, null, null);
     }
 
+    public function test_catalog_route_does_not_render_rate_values_to_users_without_rate_view_permission(): void
+    {
+        $item = MboqItem::query()->create([
+            'item_code' => 'SYN-SECRET-RATE', 'title' => 'Synthetic item with restricted rate',
+            'historical_rate' => '202.1250', 'reviewed_rate' => '188.7500',
+            'approval_status' => 'approved', 'rate_locked' => true,
+        ]);
+        $user = $this->userWith(['mboq.items.view']);
+        $response = $this->actingAs($user)->get(route('mboq.items'));
+
+        $response->assertOk()->assertSee('Synthetic item with restricted rate')
+            ->assertDontSee('202.1250')->assertDontSee('188.7500');
+    }
+
     /** @param list<string> $permissionKeys */
     private function userWith(array $permissionKeys): User
     {

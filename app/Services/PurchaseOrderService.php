@@ -83,6 +83,10 @@ final class PurchaseOrderService
     public function amend(User $user, PurchaseOrder $purchaseOrder, array $changes, string $reason): PurchaseOrderAmendment
     {
         if (! $user->hasPermission('purchase_orders.amend')) throw new AuthorizationException('You may not amend purchase-order records.');
+        if (! $user->hasPermission('purchase_orders.view')) throw new AuthorizationException('You may not view this purchase-order record.');
+        $mayViewQuote = $user->hasPermission('quotations.view_all')
+            || ($user->hasPermission('quotations.view_own') && (int) $purchaseOrder->revision->prepared_by === (int) $user->id);
+        if (! $mayViewQuote) throw new AuthorizationException('You may not amend this purchase-order record.');
         if (trim($reason) === '') throw ValidationException::withMessages(['reason' => 'Explain why this PO record is being amended.']);
 
         return DB::transaction(function () use ($user, $purchaseOrder, $changes, $reason): PurchaseOrderAmendment {

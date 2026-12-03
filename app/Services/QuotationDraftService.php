@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Str;
 
 final class QuotationDraftService
 {
@@ -21,7 +22,9 @@ final class QuotationDraftService
     public function create(User $user): QuotationDraft
     {
         $this->access->assertMayCreate($user);
-        return QuotationDraft::query()->create(['created_by' => $user->id, 'payload' => $this->emptyPayload(), 'last_saved_at' => now()]);
+        $payload = $this->emptyPayload();
+        $payload['tax_percent'] = (string) app(SettingsService::class)->get('commercial.default_tax_percent');
+        return QuotationDraft::query()->create(['created_by' => $user->id, 'payload' => $payload, 'last_saved_at' => now()]);
     }
 
     public function revise(User $user, QuotationRevision $source, ?string $reason = null): QuotationDraft
@@ -30,6 +33,7 @@ final class QuotationDraftService
         $this->access->assertMayView($user, $source);
         if ($source->committed_at === null) abort(409, 'Only a committed quotation can be revised.');
 
+        $columns = $source->customColumns()->orderBy('display_order')->get();
         $payload = [
             'client_id' => $source->client_id,
             'project_name' => $source->project_name,
@@ -41,7 +45,16 @@ final class QuotationDraftService
             'inclusions' => $source->inclusions,
             'internal_notes' => $source->internal_notes,
             'revision_reason' => $reason,
-            'lines' => $source->lines()->get()->map(fn ($line): array => [
+            'lines' => $source->lines()->with('customValues')->get()->map(function ($line) use ($columns): array {
+                $customValues = [];
+                $customImages = [];
+                foreach ($line->customValues as $value) {
+                    $columnIndex = $columns->search(fn ($column): bool => (int) $column->id === (int) $value->quotation_custom_column_id);
+                    if ($columnIndex === false) continue;
+                    if ($value->text_value !== null) $customValues[$columnIndex] = $value->text_value;
+                    if ($value->private_image_path) $customImages[$columnIndex] = $value->private_image_path;
+                }
+                return [
                 'mboq_item_id' => $line->mboq_item_id,
                 'item_code' => $line->item_code,
                 'title' => $line->title,
@@ -51,17 +64,36 @@ final class QuotationDraftService
                 'rate_approval_status' => $line->rate_approval_status,
                 'quantity' => (string) $line->quantity,
                 'selling_rate' => (string) $line->selling_rate,
-            ])->all(),
-            'custom_columns' => $source->customColumns()->get()->map(fn ($column): array => ['label' => $column->label, 'value_type' => $column->value_type])->all(),
+                'custom_values' => $customValues,
+                'custom_images' => $customImages,
+            ];
+            })->all(),
+            'custom_columns' => $columns->map(fn ($column): array => ['label' => $column->label, 'value_type' => $column->value_type])->all(),
         ];
 
-        return QuotationDraft::query()->create([
+        $draft = QuotationDraft::query()->create([
             'created_by' => $user->id,
             'source_revision_id' => $source->id,
             'client_id' => $source->client_id,
             'payload' => $payload,
             'last_saved_at' => now(),
         ]);
+        foreach ($payload['lines'] as $lineIndex => &$line) {
+            foreach ($line['custom_images'] as $columnIndex => $oldPath) {
+                if (! Storage::disk('local')->exists($oldPath)) {
+                    unset($line['custom_images'][$columnIndex]);
+                    continue;
+                }
+                $extension = strtolower(pathinfo($oldPath, PATHINFO_EXTENSION));
+                $newPath = 'private/quotation-drafts/'.$draft->id.'/'.Str::uuid()->toString().'.'.$extension;
+                if (Storage::disk('local')->copy($oldPath, $newPath)) $line['custom_images'][$columnIndex] = $newPath;
+                else unset($line['custom_images'][$columnIndex]);
+            }
+        }
+        unset($line);
+        $draft->payload = $payload;
+        $draft->save();
+        return $draft->refresh();
     }
 
     /** @param array<string, mixed> $payload */
@@ -151,10 +183,11 @@ final class QuotationDraftService
             $item = MboqItem::query()->with(['category', 'unit'])->findOrFail($line['mboq_item_id']);
             if ($item->archived_at !== null) throw ValidationException::withMessages(["lines.$index.mboq_item_id" => 'Archived items cannot be added to a quotation.']);
             $approvedRate = $item->reviewed_rate;
-            $matchesApprovedRate = $approvedRate !== null
+            $snapshotRate = $approvedRate ?? $item->historical_rate;
+            $matchesCurrentSnapshot = $snapshotRate !== null && $line['selling_rate'] !== null
                 && BigDecimal::of((string) $line['selling_rate'])->toScale(4, RoundingMode::Unnecessary)
-                    ->isEqualTo(BigDecimal::of((string) $approvedRate)->toScale(4, RoundingMode::Unnecessary));
-            if ($line['selling_rate'] !== null && ! $matchesApprovedRate) {
+                    ->isEqualTo(BigDecimal::of((string) $snapshotRate)->toScale(4, RoundingMode::Unnecessary));
+            if ($line['selling_rate'] !== null && ! $matchesCurrentSnapshot) {
                 if (! $user->hasPermission('quotations.override_rate')) {
                     throw ValidationException::withMessages(["lines.$index.selling_rate" => 'A quotation-specific rate requires the override-rate permission.']);
                 }
