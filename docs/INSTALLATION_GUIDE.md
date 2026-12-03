@@ -4,10 +4,10 @@ The guided installer prepares a new Elite MBOQ workspace. It checks the server, 
 
 ## Before opening the installer
 
-1. Provision a production server with PHP **8.3 or newer**, Composer 2, Node.js/npm for building assets, and a supported MySQL or MariaDB server. Configure an HTTPS domain and point the web document root at the Laravel `public/` directory only.
+1. Provision a production server with PHP **8.3 or newer**, Composer 2, and a supported MySQL or MariaDB server. Configure an HTTPS domain and point the web document root at Laravel's `public/` directory or deploy the project root with its protective root `.htaccess`. Node.js/npm is not required on the hosting server when the committed `public/build/` assets are deployed.
 2. Enable the required PHP extensions: `ctype`, `curl`, `dom`, `fileinfo`, `filter`, `hash`, `mbstring`, `openssl`, `pdo`, `pdo_mysql`, `session`, `tokenizer`, `xml`, and `xmlwriter`.
 3. Confirm the PHP CLI used by the deployment runner has `proc_open` enabled before `composer install`. Composer uses it to launch child processes. On newly created Hostinger Web/Cloud accounts it is disabled by default: open **Websites → Manage site → PHP Configuration → PHP Options → disableFunctions**, remove only `proc_open`, and save. Verify the same CLI used for deployment reports `function_exists('proc_open') === true`. Enabling this function allows PHP to start subprocesses; if hosting policy does not permit it, deploy a prebuilt release with `vendor/` and make sure the deployment service skips Composer.
-4. Install the project dependencies and build the frontend assets:
+4. The Git release includes the production frontend assets in `public/build/`, so no frontend build command is needed on the hosting server. When preparing a new release from source, build them before publishing:
 
    ```sh
    composer install --no-dev --optimize-autoloader
