@@ -3,38 +3,111 @@
 namespace App\Services;
 
 use App\Models\QuotationFamily;
+use App\Models\QuotationNumberSeries;
+use App\Models\QuotationSequence;
+use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 final class QuotationNumberingService
 {
-    /** Must be called inside the transaction that creates the family. */
-    public function nextBaseNumber(): string
+    /** Allocate only within the transaction that creates the first committed revision. */
+    public function allocate(): array
     {
         $today = now();
         $startYear = $today->month >= 4 ? $today->year : $today->year - 1;
         $financialYear = substr((string) $startYear, -2).'-'.substr((string) ($startYear + 1), -2);
-        $seriesKey = 'QT-'.$financialYear;
 
-        DB::table('quotation_sequences')->insertOrIgnore([
-            'series_key' => $seriesKey,
-            'next_value' => 1,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+        $series = QuotationNumberSeries::query()->where('is_active', true)->orderBy('id')->lockForUpdate()->first();
+        if ($series === null) throw ValidationException::withMessages(['quotation_number' => 'Activate a quotation number series before committing a quotation.']);
 
-        $sequence = DB::table('quotation_sequences')->where('series_key', $seriesKey)->lockForUpdate()->first();
+        $sequence = QuotationSequence::query()->where('quotation_number_series_id', $series->id)->where('financial_year', $financialYear)->lockForUpdate()->first();
         if ($sequence === null) {
-            throw new \RuntimeException('Quotation number series could not be locked.');
+            $sequence = QuotationSequence::query()->create([
+                'quotation_number_series_id' => $series->id,
+                'financial_year' => $financialYear,
+                'next_value' => $series->start_sequence,
+            ]);
         }
 
-        $number = (int) $sequence->next_value;
-        DB::table('quotation_sequences')->where('id', $sequence->id)->update(['next_value' => $number + 1, 'updated_at' => now()]);
+        $numberValue = (int) $sequence->next_value;
+        do {
+            $number = sprintf('%s-%s-%03d', $series->display_prefix, $financialYear, $numberValue);
+            $numberValue++;
+        } while (QuotationFamily::query()->where('quotation_number', $number)->exists());
 
-        return sprintf('QT-%s-%03d', $financialYear, $number);
+        $sequence->next_value = $numberValue;
+        $sequence->save();
+        if ($series->first_allocated_at === null) {
+            $series->first_allocated_at = now();
+            $series->save();
+        }
+
+        return ['quotation_number' => $number, 'series_id' => $series->id, 'financial_year' => $financialYear];
     }
 
     public function display(QuotationFamily $family, int $revision): string
     {
         return $family->quotation_number.'-R'.$revision;
+    }
+
+    /** Create an independent named prefix series. */
+    public function createSeries(User $actor, string $name, string $prefix, int $startSequence): QuotationNumberSeries
+    {
+        $this->assertAdministrator($actor);
+        $data = $this->validateSeries($name, $prefix, $startSequence);
+        $series = DB::transaction(fn (): QuotationNumberSeries => QuotationNumberSeries::query()->create($data + ['is_active' => true]));
+        $this->audit('quotation_number_series.created', $series, [], ['series_name' => $series->series_name, 'display_prefix' => $series->display_prefix, 'start_sequence' => $series->start_sequence]);
+        return $series;
+    }
+
+    public function updateSeries(User $actor, QuotationNumberSeries $series, string $prefix, int $startSequence, bool $active): QuotationNumberSeries
+    {
+        $this->assertAdministrator($actor);
+        $data = $this->validateSeries($series->series_name, $prefix, $startSequence);
+
+        return DB::transaction(function () use ($actor, $series, $data, $active): QuotationNumberSeries {
+            $locked = QuotationNumberSeries::query()->lockForUpdate()->findOrFail($series->id);
+            $before = ['display_prefix' => $locked->display_prefix, 'start_sequence' => $locked->start_sequence, 'is_active' => $locked->is_active];
+            $hasAllocations = $locked->first_allocated_at !== null || $locked->sequences()->exists();
+            if ($hasAllocations && ($locked->display_prefix !== $data['display_prefix'] || (int) $locked->start_sequence !== $data['start_sequence'])) {
+                throw ValidationException::withMessages(['series' => 'Prefix and starting sequence are locked after a number has been allocated. Create a separate series for future quotations.']);
+            }
+            if ($locked->is_active && ! $active && ! QuotationNumberSeries::query()->where('is_active', true)->whereKeyNot($locked->id)->exists()) {
+                throw ValidationException::withMessages(['is_active' => 'At least one quotation number series must remain active.']);
+            }
+            $locked->fill($data + ['is_active' => $active])->save();
+            $this->audit('quotation_number_series.updated', $locked, $before, ['display_prefix' => $locked->display_prefix, 'start_sequence' => $locked->start_sequence, 'is_active' => $locked->is_active]);
+            return $locked->refresh();
+        });
+    }
+
+    /** @return list<QuotationNumberSeries> */
+    public function seriesForAdministrator(User $actor): array
+    {
+        $this->assertAdministrator($actor);
+        return QuotationNumberSeries::query()->withCount('sequences')->orderBy('series_name')->get()->all();
+    }
+
+    private function assertAdministrator(User $actor): void
+    {
+        if (! $actor->hasPermission('administration.system.manage')) throw new AuthorizationException('You may not manage quotation number series.');
+    }
+
+    private function validateSeries(string $name, string $prefix, int $startSequence): array
+    {
+        $validated = validator(['series_name' => $name, 'display_prefix' => $prefix, 'start_sequence' => $startSequence], [
+            'series_name' => ['required', 'string', 'max:64', 'regex:/^[a-z][a-z0-9-]*$/'],
+            'display_prefix' => ['required', 'string', 'max:32', 'regex:/^[A-Z0-9]+(?:-[A-Z0-9]+)*$/'],
+            'start_sequence' => ['required', 'integer', 'min:1', 'max:99999999'],
+        ])->validate();
+        return $validated;
+    }
+
+    /** @param array<string, mixed> $before @param array<string, mixed> $after */
+    private function audit(string $action, QuotationNumberSeries $series, array $before, array $after): void
+    {
+        if (class_exists(\App\Services\AuditLogger::class)) app(\App\Services\AuditLogger::class)->record($action, $series, $before, $after);
     }
 }

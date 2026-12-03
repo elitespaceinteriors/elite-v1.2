@@ -76,6 +76,7 @@ class SourceManager extends Component
 
     public function render(): mixed
     {
+        Gate::authorize('mboq.sources.review');
         $canViewRates = auth()->user()?->hasPermission('mboq.rates.view') ?? false;
         $query = SourceReviewRecord::query()
             ->select($canViewRates ? ['*'] : ['id', 'source_id', 'mboq_item_id', 'status', 'review_notes', 'reviewed_by', 'reviewed_at', 'created_at', 'updated_at'])

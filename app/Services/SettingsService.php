@@ -44,6 +44,21 @@ final class SettingsService
         return SystemSetting::query()->where('key', $key)->whereNotNull('value')->exists();
     }
 
+    public function configurationFingerprint(string $service): string
+    {
+        $keys = match ($service) {
+            'smtp' => ['email.host', 'email.port', 'email.username', 'email.password', 'email.encryption', 'email.timeout'],
+            'redis' => ['redis.host', 'redis.port', 'redis.username', 'redis.password', 'redis.scheme', 'redis.database', 'redis.cache_database', 'redis.prefix', 'redis.timeout'],
+            default => abort(404, 'Unknown diagnostic service.'),
+        };
+        $values = [];
+        foreach ($keys as $key) {
+            $values[$key] = $this->get($key);
+        }
+
+        return hash_hmac('sha256', (string) json_encode($values, JSON_UNESCAPED_SLASHES), (string) config('app.key'));
+    }
+
     public function set(string $key, mixed $value): void
     {
         $definition = SettingsCatalog::definitions()[$key] ?? null;

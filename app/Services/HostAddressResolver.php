@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-final class HostAddressResolver
+class HostAddressResolver
 {
     /** @return list<string> */
     public function resolve(string $host): array

@@ -86,7 +86,7 @@
                                     <td class="w-24 px-3 py-2"><input aria-label="Unit" wire:model.live.debounce.700ms="payload.lines.{{ $index }}.unit_name" class="block w-full rounded border-slate-300 text-sm"></td>
                                     <td class="w-28 px-3 py-2"><input aria-label="Quantity" type="number" min="0.0001" step="0.0001" wire:model.live.debounce.700ms="payload.lines.{{ $index }}.quantity" class="block w-full rounded border-slate-300 text-right text-sm"></td>
                                     <td class="w-32 px-3 py-2"><input aria-label="Selling rate" type="number" min="0" step="0.0001" wire:model.live.debounce.700ms="payload.lines.{{ $index }}.selling_rate" class="block w-full rounded border-slate-300 text-right text-sm"></td>
-                                    <td class="whitespace-nowrap px-3 py-3 text-right tabular-nums">{{ $totals['lines'][$index]['amount'] ?? '—' }}</td>
+                                    <td class="whitespace-nowrap px-3 py-3 text-right tabular-nums">{{ $lineAmounts[$index] ?? '—' }}</td>
                                     @foreach ($payload['custom_columns'] as $colIndex => $column)
                                         <td class="min-w-40 px-3 py-2">
                                             @if ($column['value_type'] === 'text')
@@ -99,7 +99,7 @@
                                         </td>
                                     @endforeach
                                     <td class="whitespace-nowrap px-3 py-2">
-                                        <div class="flex gap-1"><button type="button" wire:click="moveLine({{ $index }}, -1)" aria-label="Move line up" class="rounded px-2 py-1 text-slate-700 hover:bg-slate-100">↑</button><button type="button" wire:click="moveLine({{ $index }}, 1)" aria-label="Move line down" class="rounded px-2 py-1 text-slate-700 hover:bg-slate-100">↓</button><button type="button" wire:click="removeLine({{ $index }})" aria-label="Remove line" class="rounded px-2 py-1 text-rose-700 hover:bg-rose-50">Remove</button></div>
+                                        <div class="flex gap-1"><button type="button" wire:click="moveLine({{ $index }}, -1)" aria-label="Move line up" class="rounded px-2 py-1 text-slate-700 hover:bg-slate-100">↑</button><button type="button" wire:click="moveLine({{ $index }}, 1)" aria-label="Move line down" class="rounded px-2 py-1 text-slate-700 hover:bg-slate-100">↓</button><button type="button" wire:click="duplicateLine({{ $index }})" aria-label="Duplicate line" class="rounded px-2 py-1 text-blue-700 hover:bg-blue-50">Copy</button><button type="button" wire:click="removeLine({{ $index }})" aria-label="Remove line" class="rounded px-2 py-1 text-rose-700 hover:bg-rose-50">Remove</button></div>
                                     </td>
                                 </tr>
                             @empty
@@ -113,6 +113,9 @@
                     <label class="text-sm text-slate-700">Type<select id="new-column-type" class="mt-1 block h-9 rounded border-slate-300 text-sm"><option value="text">Text</option><option value="image">Image</option></select></label>
                     <button type="button" x-data @click="$wire.addCustomColumn(document.getElementById('new-column-label').value, document.getElementById('new-column-type').value)" class="h-9 rounded border border-slate-300 px-3 text-sm hover:bg-slate-50">Add column</button>
                 </div>
+                @if (count($payload['custom_columns']))
+                    <div class="space-y-2 border-t border-slate-200 p-4"><h3 class="text-sm font-semibold">Custom columns</h3>@foreach ($payload['custom_columns'] as $colIndex => $column)<div wire:key="custom-column-{{ $colIndex }}" class="flex flex-wrap items-center gap-2"><input aria-label="Custom column label" wire:model.live.debounce.700ms="payload.custom_columns.{{ $colIndex }}.label" class="h-9 w-56 rounded border-slate-300 text-sm"><span class="text-xs text-slate-500">{{ ucfirst($column['value_type']) }}</span><button type="button" wire:click="moveCustomColumn({{ $colIndex }}, -1)" aria-label="Move custom column left" class="rounded border border-slate-300 px-2 py-1 text-sm">←</button><button type="button" wire:click="moveCustomColumn({{ $colIndex }}, 1)" aria-label="Move custom column right" class="rounded border border-slate-300 px-2 py-1 text-sm">→</button><button type="button" wire:click="removeCustomColumn({{ $colIndex }})" class="rounded px-2 py-1 text-sm text-rose-700">Remove column</button></div>@endforeach</div>
+                @endif
             </section>
 
             <section class="rounded-md border border-slate-200 bg-white p-4">

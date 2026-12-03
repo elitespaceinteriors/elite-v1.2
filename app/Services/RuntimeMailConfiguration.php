@@ -29,6 +29,9 @@ final class RuntimeMailConfiguration
             && in_array($settings->get('email.encryption'), ['tls', 'starttls'], true)
             && $settings->hasSecret('email.password')
             && filter_var((string) $settings->get('email.from_address'), FILTER_VALIDATE_EMAIL) !== false;
+        $lastTest = \App\Models\OperationalCheck::query()->where('service', 'smtp')->latest('created_at')->first();
+        $ready = $ready && $lastTest?->outcome === 'passed'
+            && hash_equals((string) $lastTest->configuration_fingerprint, $settings->configurationFingerprint('smtp'));
         if (! $ready) {
             config(['mail.default' => 'operations-suppressed']);
             return 'pending';

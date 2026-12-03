@@ -9,10 +9,12 @@ use App\Models\MboqItem;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
+use App\Livewire\CatalogManager;
 use App\Services\ClientDirectoryService;
 use App\Services\MboqCatalogService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class CatalogAndClientTest extends TestCase
@@ -108,6 +110,25 @@ class CatalogAndClientTest extends TestCase
 
         $response->assertOk()->assertSee('Synthetic item with restricted rate')
             ->assertDontSee('202.1250')->assertDontSee('188.7500');
+        $details = $this->get(route('mboq.details', ['itemId' => $item->id]));
+        $details->assertOk()->assertSee('Synthetic item with restricted rate')
+            ->assertDontSee('202.1250')->assertDontSee('188.7500');
+    }
+
+    public function test_catalog_search_supports_all_and_any_keyword_modes(): void
+    {
+        $this->actingAs($this->userWith(['mboq.items.view']));
+        MboqItem::query()->create(['item_code' => 'SYN-A', 'title' => 'Gypsum partition walls']);
+        MboqItem::query()->create(['item_code' => 'SYN-B', 'title' => 'Painting gypsum board']);
+
+        Livewire::test(CatalogManager::class)
+            ->set('search', 'gypsum walls')
+            ->set('keywordMode', 'all')
+            ->assertSee('SYN-A')
+            ->assertDontSee('SYN-B')
+            ->set('keywordMode', 'any')
+            ->assertSee('SYN-A')
+            ->assertSee('SYN-B');
     }
 
     /** @param list<string> $permissionKeys */

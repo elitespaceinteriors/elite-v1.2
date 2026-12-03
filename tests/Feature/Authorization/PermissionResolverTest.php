@@ -86,6 +86,17 @@ class PermissionResolverTest extends TestCase
         $this->assertFalse($this->activeUser()->hasPermission('unknown.capability'));
     }
 
+    public function test_rerunning_permission_seeder_adds_registry_entries_to_existing_super_administrator(): void
+    {
+        $role = Role::query()->where('is_super_admin', true)->firstOrFail();
+        $permission = Permission::query()->where('key', 'resources.manage')->firstOrFail();
+        $role->permissions()->detach($permission->id);
+
+        $this->seed(\Database\Seeders\PermissionRoleSeeder::class);
+
+        $this->assertTrue($role->fresh()->permissions()->whereKey($permission->id)->exists());
+    }
+
     private function activeUser(array $overrides = []): User
     {
         return User::factory()->create($overrides + [

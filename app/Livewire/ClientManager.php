@@ -30,6 +30,7 @@ class ClientManager extends Component
 
     public function updatedCompanyName(ClientDirectoryService $directory): void
     {
+        Gate::authorize('clients.view');
         $this->duplicateCandidates = mb_strlen(trim($this->company_name)) >= 3
             ? $directory->likelyDuplicates($this->company_name, $this->gstin ?: null, $this->editingId)
             : [];
@@ -37,6 +38,7 @@ class ClientManager extends Component
 
     public function updatedGstin(ClientDirectoryService $directory): void
     {
+        Gate::authorize('clients.view');
         $this->duplicateCandidates = $this->company_name !== ''
             ? $directory->likelyDuplicates($this->company_name, $this->gstin ?: null, $this->editingId)
             : [];

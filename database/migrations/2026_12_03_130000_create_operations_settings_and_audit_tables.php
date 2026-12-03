@@ -37,6 +37,7 @@ return new class extends Migration
             $table->string('service', 32)->index();
             $table->string('outcome', 16);
             $table->string('message', 240);
+            $table->char('configuration_fingerprint', 64)->nullable();
             $table->foreignId('actor_id')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamp('created_at')->useCurrent()->index();
             $table->index(['service', 'created_at']);

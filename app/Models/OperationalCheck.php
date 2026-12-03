@@ -8,7 +8,7 @@ class OperationalCheck extends Model
 {
     public $timestamps = false;
 
-    protected $fillable = ['service', 'outcome', 'message', 'actor_id', 'created_at'];
+    protected $fillable = ['service', 'outcome', 'message', 'configuration_fingerprint', 'actor_id', 'created_at'];
 
     protected function casts(): array
     {

@@ -31,7 +31,7 @@ class SettingsAndAuditTest extends TestCase
 
     public function test_typed_setting_changes_are_recorded_with_actor(): void
     {
-        $user = $this->activeUser();
+        $user = $this->adminUser();
         Auth::login($user);
 
         app(SettingsService::class)->set('commercial.allow_self_approval', true);
@@ -46,7 +46,7 @@ class SettingsAndAuditTest extends TestCase
 
     public function test_secret_settings_are_encrypted_and_empty_update_preserves_them(): void
     {
-        Auth::login($this->activeUser());
+        Auth::login($this->adminUser());
         $settings = app(SettingsService::class);
         $settings->set('email.password', 'synthetic-test-secret');
 
@@ -89,9 +89,30 @@ class SettingsAndAuditTest extends TestCase
         app(SettingsService::class)->set('app.key', 'not-editable');
     }
 
+    public function test_service_level_setting_write_requires_the_matching_permission(): void
+    {
+        Auth::login($this->activeUser());
+        $this->expectException(\Illuminate\Auth\Access\AuthorizationException::class);
+        app(SettingsService::class)->set('commercial.allow_self_approval', true);
+    }
+
+    public function test_system_administration_permission_does_not_grant_smtp_settings_access(): void
+    {
+        $user = $this->activeUser();
+        $role = \App\Models\Role::query()->where('slug', 'viewer')->firstOrFail();
+        $systemPermission = \App\Models\Permission::query()->where('key', 'administration.system.manage')->firstOrFail();
+        $role->permissions()->attach($systemPermission);
+        $user->roles()->attach($role);
+        Auth::login($user);
+
+        $this->expectException(\Illuminate\Auth\Access\AuthorizationException::class);
+        app(SettingsService::class)->set('email.enabled', false);
+    }
+
     public function test_disabled_application_mail_uses_the_no_delivery_driver(): void
     {
         $previous = config('mail.default');
+        Auth::login($this->adminUser());
         app(SettingsService::class)->set('email.enabled', false);
 
         $this->assertSame('disabled', app(RuntimeMailConfiguration::class)->apply());
@@ -107,5 +128,12 @@ class SettingsAndAuditTest extends TestCase
             'entra_tenant_id' => '11111111-1111-4111-8111-111111111111',
             'entra_object_id' => fake()->uuid(),
         ]);
+    }
+
+    private function adminUser(): User
+    {
+        $user = $this->activeUser();
+        $user->roles()->attach(\App\Models\Role::query()->where('is_super_admin', true)->firstOrFail());
+        return $user;
     }
 }

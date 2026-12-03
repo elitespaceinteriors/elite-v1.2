@@ -26,8 +26,8 @@ class PermissionRoleSeeder extends Seeder
         ] as $attributes) {
             $role = Role::query()->firstOrCreate(['slug' => $attributes['slug']], $attributes + ['description' => 'Initial configurable role.']);
 
-            if ($role->wasRecentlyCreated && $role->is_super_admin) {
-                $role->permissions()->sync(Permission::query()->pluck('id'));
+            if ($role->is_super_admin) {
+                $role->permissions()->syncWithoutDetaching(Permission::query()->pluck('id'));
             }
         }
     }

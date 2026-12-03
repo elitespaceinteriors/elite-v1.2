@@ -146,6 +146,7 @@ class CatalogManager extends Component
 
     public function getItemsProperty()
     {
+        Gate::authorize('mboq.items.view');
         $canViewRates = auth()->user()?->hasPermission('mboq.rates.view') ?? false;
         $terms = preg_split('/\s+/', mb_strtolower(trim($this->search)), -1, PREG_SPLIT_NO_EMPTY) ?: [];
         $query = MboqItem::query()->active()->with(['category', 'unit']);
@@ -177,6 +178,7 @@ class CatalogManager extends Component
 
     public function render(): mixed
     {
+        Gate::authorize('mboq.items.view');
         $title = $this->itemId ? 'Item details' : 'MBOQ item catalog';
         $canViewRates = auth()->user()?->hasPermission('mboq.rates.view') ?? false;
         $details = $this->itemId

@@ -2,23 +2,54 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
     public function up(): void
     {
+        Schema::create('quotation_number_series', function (Blueprint $table): void {
+            $table->id();
+            $table->string('series_name', 64)->unique();
+            $table->string('display_prefix', 32);
+            $table->unsignedInteger('start_sequence')->default(1);
+            $table->boolean('is_active')->default(true)->index();
+            $table->timestamp('first_allocated_at')->nullable();
+            $table->timestamps();
+        });
+        DB::table('quotation_number_series')->insert([
+            'series_name' => 'standard', 'display_prefix' => 'QT', 'start_sequence' => 1,
+            'is_active' => true, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        Schema::create('commercial_templates', function (Blueprint $table): void {
+            $table->id();
+            $table->string('name', 120)->unique();
+            $table->text('terms')->nullable();
+            $table->text('inclusions')->nullable();
+            $table->text('exclusions')->nullable();
+            $table->boolean('is_default')->default(false)->index();
+            $table->boolean('is_active')->default(true)->index();
+            $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->foreignId('updated_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->timestamps();
+        });
+
         Schema::create('quotation_sequences', function (Blueprint $table): void {
             $table->id();
-            $table->string('series_key', 32)->unique();
-            $table->unsignedInteger('next_value')->default(1);
+            $table->foreignId('quotation_number_series_id')->constrained('quotation_number_series')->restrictOnDelete();
+            $table->string('financial_year', 5);
+            $table->unsignedInteger('next_value');
             $table->timestamps();
+            $table->unique(['quotation_number_series_id', 'financial_year'], 'quotation_sequence_series_year_unique');
         });
 
         Schema::create('quotation_families', function (Blueprint $table): void {
             $table->id();
             $table->string('quotation_number', 64)->nullable()->unique();
             $table->string('legacy_identifier', 180)->nullable()->index();
+            $table->foreignId('quotation_number_series_id')->nullable()->constrained('quotation_number_series')->nullOnDelete();
             $table->foreignId('client_id')->nullable()->constrained()->nullOnDelete();
             $table->foreignId('created_by')->constrained('users')->restrictOnDelete();
             $table->timestamps();
@@ -32,8 +63,9 @@ return new class extends Migration
             $table->string('legacy_identifier', 180)->nullable()->index();
             $table->foreignId('source_revision_id')->nullable()->constrained('quotation_revisions')->nullOnDelete();
             $table->foreignId('client_id')->nullable()->constrained()->nullOnDelete();
-            $table->foreignId('committed_revision_id')->nullable()->unique()->constrained('quotation_revisions')->nullOnDelete();
+            $table->foreignId('commercial_template_id')->nullable()->constrained('commercial_templates')->nullOnDelete();
             $table->json('client_snapshot')->nullable();
+            $table->json('commercial_template_snapshot')->nullable();
             $table->string('project_name', 180)->nullable();
             $table->string('location', 180)->nullable();
             $table->string('subject', 240)->nullable();
@@ -65,6 +97,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('created_by')->constrained('users')->restrictOnDelete();
             $table->foreignId('source_revision_id')->nullable()->constrained('quotation_revisions')->nullOnDelete();
+            $table->foreignId('committed_revision_id')->nullable()->unique()->constrained('quotation_revisions')->nullOnDelete();
             $table->foreignId('client_id')->nullable()->constrained()->nullOnDelete();
             $table->json('payload');
             $table->unsignedInteger('lock_version')->default(1);
@@ -163,5 +196,7 @@ return new class extends Migration
         Schema::dropIfExists('quotation_revisions');
         Schema::dropIfExists('quotation_families');
         Schema::dropIfExists('quotation_sequences');
+        Schema::dropIfExists('commercial_templates');
+        Schema::dropIfExists('quotation_number_series');
     }
 };

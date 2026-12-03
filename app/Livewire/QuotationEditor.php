@@ -192,12 +192,60 @@ class QuotationEditor extends Component
         $this->autosave();
     }
 
+    public function duplicateLine(int $index): void
+    {
+        $this->authorizeDraftEdit();
+        if (! isset($this->payload['lines'][$index])) return;
+        $copy = $this->payload['lines'][$index];
+        $this->payload['lines'][] = $copy;
+        $this->autosave();
+    }
+
     public function moveLine(int $index, int $direction): void
     {
         $this->authorizeDraftEdit();
         $target = $index + ($direction < 0 ? -1 : 1);
         if (! isset($this->payload['lines'][$index], $this->payload['lines'][$target])) return;
         [$this->payload['lines'][$index], $this->payload['lines'][$target]] = [$this->payload['lines'][$target], $this->payload['lines'][$index]];
+        $this->autosave();
+    }
+
+    public function moveCustomColumn(int $index, int $direction): void
+    {
+        $this->authorizeDraftEdit();
+        $target = $index + ($direction < 0 ? -1 : 1);
+        if (! isset($this->payload['custom_columns'][$index], $this->payload['custom_columns'][$target])) return;
+        [$this->payload['custom_columns'][$index], $this->payload['custom_columns'][$target]] = [$this->payload['custom_columns'][$target], $this->payload['custom_columns'][$index]];
+        foreach ($this->payload['lines'] as &$line) {
+            foreach (['custom_values', 'custom_images'] as $field) {
+                $values = $line[$field] ?? [];
+                [$values[$index], $values[$target]] = [$values[$target] ?? null, $values[$index] ?? null];
+                if (($values[$index] ?? null) === null) unset($values[$index]);
+                if (($values[$target] ?? null) === null) unset($values[$target]);
+                $line[$field] = $values;
+            }
+        }
+        unset($line);
+        $this->autosave();
+    }
+
+    public function removeCustomColumn(int $index): void
+    {
+        $this->authorizeDraftEdit();
+        if (! isset($this->payload['custom_columns'][$index])) return;
+        array_splice($this->payload['custom_columns'], $index, 1);
+        foreach ($this->payload['lines'] as &$line) {
+            foreach (['custom_values', 'custom_images'] as $field) {
+                $values = [];
+                foreach (($line[$field] ?? []) as $key => $value) {
+                    $key = (int) $key;
+                    if ($key === $index) continue;
+                    $values[$key > $index ? $key - 1 : $key] = $value;
+                }
+                $line[$field] = $values;
+            }
+        }
+        unset($line);
         $this->autosave();
     }
 
@@ -247,9 +295,16 @@ class QuotationEditor extends Component
             $items->where(fn ($query) => $query->where('item_code', 'like', '%'.$term.'%')->orWhere('title', 'like', '%'.$term.'%')->orWhere('description', 'like', '%'.$term.'%'));
         }
         $preview = null;
+        $lineAmounts = [];
         $hasUnapprovedRates = collect($this->payload['lines'] ?? [])->contains(fn (array $line): bool => ($line['rate_approval_status'] ?? 'custom') !== 'approved');
         try {
-            $completeLines = collect($this->payload['lines'] ?? [])->filter(fn (array $line): bool => filled($line['quantity'] ?? null) && filled($line['selling_rate'] ?? null) && filled($line['title'] ?? null))->values()->all();
+            $completeLines = [];
+            foreach (($this->payload['lines'] ?? []) as $lineIndex => $line) {
+                if (! filled($line['quantity'] ?? null) || ! filled($line['selling_rate'] ?? null) || ! filled($line['title'] ?? null)) continue;
+                $completeLines[] = $line;
+                $lineAmount = app(\App\Services\QuotationCalculationService::class)->calculate([$line], '0')['lines'][0]['amount'];
+                $lineAmounts[$lineIndex] = $lineAmount;
+            }
             $preview = app(\App\Services\QuotationCalculationService::class)->calculate($completeLines, (string) ($this->payload['tax_percent'] ?? '0'));
         } catch (\Throwable) {
             // A partial draft has no authoritative totals; its save state remains the source of truth.
@@ -261,6 +316,7 @@ class QuotationEditor extends Component
             'canCreateClient' => auth()->user()->hasPermission('clients.manage'),
             'catalogItems' => $items->orderBy('item_code')->paginate(8, ['*'], 'catalogPage'),
             'totals' => $preview,
+            'lineAmounts' => $lineAmounts,
             'hasUnapprovedRates' => $hasUnapprovedRates,
         ])->layout('components.layouts.app');
     }

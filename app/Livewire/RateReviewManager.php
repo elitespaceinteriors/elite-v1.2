@@ -76,6 +76,7 @@ class RateReviewManager extends Component
 
     public function render(): mixed
     {
+        Gate::authorize('mboq.rates.view');
         $rates = ItemRateHistory::query()->with(['item', 'source'])->where('rate_type', 'reviewed')
             ->when($this->statusFilter !== 'all', fn ($query) => $query->where('review_status', $this->statusFilter))
             ->when(trim($this->search) !== '', function ($query): void {
