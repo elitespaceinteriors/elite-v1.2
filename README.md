@@ -1,10 +1,10 @@
 # Elite MBOQ — BOQ & Quotations
 
-A private Elite Space Interiors workspace for catalog rates, quotations, and purchase-order records. This repository is a clean redevelopment; `elite-mboq.md` records observed user-facing workflows, not hidden implementation details.
+A private Elite Space Interiors workspace for catalog rates, quotations, and purchase-order records. This is a clean redevelopment; `elite-mboq.md` records observed user-facing workflows, not hidden implementation details.
 
 ## Current status
 
-Phase 1 planning and the UI/UX contract are being established. The application is not yet an operational Laravel deployment. See [development progress](docs/DEVELOPMENT_PROGRESS.md) and [project requirements](docs/PROJECT_REQUIREMENTS.md).
+Phase 1 foundation, UI/UX prototypes, Entra OIDC flow, and authorization foundation are implemented. Automated checks pass. Browser verification is blocked because the local PHP server process cannot load its SQLite driver. This is not a production deployment. See [development progress](docs/DEVELOPMENT_PROGRESS.md) and [project requirements](docs/PROJECT_REQUIREMENTS.md).
 
 ## Data handling
 
@@ -23,8 +23,9 @@ The root `export-data.xlsx` and `export-data.sql` are explicitly excluded from G
 - [Development progress](docs/DEVELOPMENT_PROGRESS.md)
 - [Testing report](docs/TESTING_REPORT.md)
 - [Deployment](docs/DEPLOYMENT.md)
+- [Authentication setup](docs/AUTHENTICATION.md)
 - [Manual data migration](docs/MANUAL_DATA_MIGRATION.md)
 
 ## Local setup
 
-Setup instructions will be finalized with the Laravel foundation. The current machine has PHP 8.4.28 and Node.js 24.21.0; Composer, an available SQL server/client, and required PHP extensions have not yet been configured. No `.env` or database connection to a business system is present.
+Install dependencies with `composer install` and `npm install`, build assets with `npm run build`, configure `.env`, then migrate and run the Laravel development server. See [authentication setup](docs/AUTHENTICATION.md) for local flags and Entra configuration. Use synthetic data only in Phase 1.
