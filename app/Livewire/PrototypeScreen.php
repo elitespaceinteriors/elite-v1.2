@@ -111,6 +111,8 @@ class PrototypeScreen extends Component
 
     public function render(): mixed
     {
-        return view('livewire.prototype-screen')->layout('components.layouts.app', ['title' => $this->meta[0]]);
+        $meta = $this->getMetaProperty();
+        return view('livewire.prototype-screen', ['meta' => $meta, 'catalog' => $this->getCatalogProperty()])
+            ->layout('components.layouts.app', ['title' => $meta[0]]);
     }
 }

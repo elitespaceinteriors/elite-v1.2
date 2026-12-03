@@ -21,21 +21,21 @@ if (app()->environment('local')) {
 Route::post('/logout', [MicrosoftAuthController::class, 'logout'])->middleware(['auth', 'approved'])->name('logout');
 
 Route::middleware(['auth', 'approved'])->group(function (): void {
-    Route::get('/dashboard', fn () => view('workspace', ['screen' => 'dashboard']))->middleware('can:dashboard.view')->name('dashboard');
-    Route::get('/mboq/items', fn () => view('workspace', ['screen' => 'items']))->middleware('can:mboq.items.view')->name('mboq.items');
-    Route::get('/mboq/items/preview', fn () => view('workspace', ['screen' => 'item-details']))->middleware('can:mboq.items.view')->name('mboq.details');
-    Route::get('/mboq/rate-review', fn () => view('workspace', ['screen' => 'rate-review']))->middleware('can:mboq.rates.view')->name('mboq.rate-review');
-    Route::get('/quotations/prepare', fn () => view('workspace', ['screen' => 'prepare-quote']))->middleware('can:quotations.create')->name('quotations.prepare');
-    Route::get('/quotations/drafts', fn () => view('workspace', ['screen' => 'drafts']))->middleware('can:quotations.view-own')->name('quotations.drafts');
-    Route::get('/quotations/saved', fn () => view('workspace', ['screen' => 'saved-quotations']))->middleware('can:quotations.view-own')->name('quotations.saved');
-    Route::get('/purchase-orders', fn () => view('workspace', ['screen' => 'purchase-orders']))->middleware('can:purchase_orders.view')->name('purchase-orders');
-    Route::get('/clients', fn () => view('workspace', ['screen' => 'clients']))->middleware('can:clients.view')->name('clients');
-    Route::get('/sources', fn () => view('workspace', ['screen' => 'sources']))->middleware('can:mboq.sources.review')->name('sources');
+    Route::get('/dashboard', PrototypeScreen::class)->defaults('screen', 'dashboard')->middleware('can:dashboard.view')->name('dashboard');
+    Route::get('/mboq/items', PrototypeScreen::class)->defaults('screen', 'items')->middleware('can:mboq.items.view')->name('mboq.items');
+    Route::get('/mboq/items/preview', PrototypeScreen::class)->defaults('screen', 'item-details')->middleware('can:mboq.items.view')->name('mboq.details');
+    Route::get('/mboq/rate-review', PrototypeScreen::class)->defaults('screen', 'rate-review')->middleware('can:mboq.rates.view')->name('mboq.rate-review');
+    Route::get('/quotations/prepare', PrototypeScreen::class)->defaults('screen', 'prepare-quote')->middleware('can:quotations.create')->name('quotations.prepare');
+    Route::get('/quotations/drafts', PrototypeScreen::class)->defaults('screen', 'drafts')->middleware('can:quotations.view-own')->name('quotations.drafts');
+    Route::get('/quotations/saved', PrototypeScreen::class)->defaults('screen', 'saved-quotations')->middleware('can:quotations.view-own')->name('quotations.saved');
+    Route::get('/purchase-orders', PrototypeScreen::class)->defaults('screen', 'purchase-orders')->middleware('can:purchase_orders.view')->name('purchase-orders');
+    Route::get('/clients', PrototypeScreen::class)->defaults('screen', 'clients')->middleware('can:clients.view')->name('clients');
+    Route::get('/sources', PrototypeScreen::class)->defaults('screen', 'sources')->middleware('can:mboq.sources.review')->name('sources');
     Route::get('/admin/users', UserManager::class)->middleware('can:administration.users.manage')->name('admin.users');
     Route::get('/admin/roles', RoleManager::class)->middleware('can:administration.roles.manage')->name('admin.roles');
-    Route::get('/admin/settings', fn () => view('workspace', ['screen' => 'settings']))->middleware('can:administration.system.manage')->name('admin.settings');
+    Route::get('/admin/settings', PrototypeScreen::class)->defaults('screen', 'settings')->middleware('can:administration.system.manage')->name('admin.settings');
 
     if (app()->environment('local') && config('app.ui_showcase_enabled')) {
-        Route::get('/__dev/components', fn () => view('workspace', ['screen' => 'showcase']))->middleware('can:administration.system.manage')->name('dev.components');
+        Route::get('/__dev/components', PrototypeScreen::class)->defaults('screen', 'showcase')->middleware('can:administration.system.manage')->name('dev.components');
     }
 });
