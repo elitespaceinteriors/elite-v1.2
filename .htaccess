@@ -1,0 +1,26 @@
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Deny hidden files and directories (.env, .git, .htaccess, and similar).
+    RewriteRule (^|/)\. - [F,L]
+
+    # Deny direct requests for private Laravel application paths.
+    RewriteRule ^(app|bootstrap|config|database|lang|node_modules|resources|routes|scripts|storage|tests|vendor)(/|$) - [F,L,NC]
+    RewriteRule ^(artisan|composer\.(json|lock)|package(-lock)?\.json|phpunit\.xml|vite\.config\.js|[^/]+\.md)$ - [F,L,NC]
+
+    # Serve built assets and public metadata from Laravel's public directory.
+    RewriteRule ^(build/.+|favicon\.(ico|svg)|robots\.txt)$ public/$1 [L,NC]
+
+    # Send application routes to Laravel's front controller.
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^ public/index.php [L]
+</IfModule>
+
+<IfModule !mod_rewrite.c>
+    # Without mod_rewrite, refuse everything rather than expose private files.
+    Require all denied
+</IfModule>
+
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
