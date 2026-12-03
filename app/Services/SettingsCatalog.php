@@ -1,0 +1,40 @@
+<?php
+
+namespace App\Services;
+
+final class SettingsCatalog
+{
+    /** @return array<string, array{group:string,label:string,type:string,default:mixed,secret?:bool,choices?:array<string,string>,minimum?:int,maximum?:int,help:string}> */
+    public static function definitions(): array
+    {
+        return [
+            'company.name' => ['group' => 'Company profile', 'label' => 'Company name', 'type' => 'string', 'default' => 'Elite Space Interiors', 'help' => 'Displayed in application documents when explicitly applied to a quotation snapshot.'],
+            'company.address' => ['group' => 'Company profile', 'label' => 'Company address', 'type' => 'string', 'default' => '', 'help' => 'Company address for future document templates.'],
+            'company.gstin' => ['group' => 'Company profile', 'label' => 'GSTIN', 'type' => 'string', 'default' => '', 'help' => 'Optional company tax identifier.'],
+            'commercial.default_tax_percent' => ['group' => 'Commercial', 'label' => 'Default tax percentage', 'type' => 'decimal', 'default' => '0.00', 'help' => 'Proposal only; tax policy must be confirmed before applying to new quotations.'],
+            'commercial.allow_self_approval' => ['group' => 'Commercial', 'label' => 'Allow preparers to approve their own quotations', 'type' => 'boolean', 'default' => false, 'help' => 'Defaults to off. Enable only after approval policy is finalized.'],
+            'commercial.require_approved_rates_for_issue' => ['group' => 'Commercial', 'label' => 'Require approved rates before quotation issue', 'type' => 'boolean', 'default' => true, 'help' => 'Drafts may use unapproved rates; final issue is blocked until rates are approved.'],
+            'email.enabled' => ['group' => 'Email / SMTP', 'label' => 'SMTP enabled', 'type' => 'boolean', 'default' => false, 'help' => 'Saved state; mail transport is deployment-managed until runtime application is enabled.'],
+            'email.host' => ['group' => 'Email / SMTP', 'label' => 'SMTP host', 'type' => 'string', 'default' => '', 'help' => 'Host must be included in OPERATIONS_APPROVED_SMTP_HOSTS.'],
+            'email.port' => ['group' => 'Email / SMTP', 'label' => 'SMTP port', 'type' => 'integer', 'default' => 587, 'minimum' => 1, 'maximum' => 65535, 'help' => 'Use an organization-approved mail endpoint.'],
+            'email.username' => ['group' => 'Email / SMTP', 'label' => 'SMTP username', 'type' => 'string', 'default' => '', 'help' => 'Credential is stored encrypted.'],
+            'email.password' => ['group' => 'Email / SMTP', 'label' => 'SMTP password', 'type' => 'secret', 'default' => null, 'secret' => true, 'help' => 'Leave blank to preserve the existing secret; it is never returned to the browser.'],
+            'email.encryption' => ['group' => 'Email / SMTP', 'label' => 'Transport security', 'type' => 'choice', 'default' => 'starttls', 'choices' => ['starttls' => 'STARTTLS', 'tls' => 'Implicit TLS'], 'help' => 'Cleartext SMTP is not offered.'],
+            'email.from_address' => ['group' => 'Email / SMTP', 'label' => 'From email address', 'type' => 'email', 'default' => '', 'help' => 'Used only by an applied mail transport.'],
+            'email.from_name' => ['group' => 'Email / SMTP', 'label' => 'From display name', 'type' => 'string', 'default' => 'Elite Space Interiors', 'help' => 'Used only by an applied mail transport.'],
+            'email.reply_to' => ['group' => 'Email / SMTP', 'label' => 'Reply-to address', 'type' => 'email', 'default' => '', 'help' => 'Optional reply address.'],
+            'email.timeout' => ['group' => 'Email / SMTP', 'label' => 'Connection timeout (seconds)', 'type' => 'integer', 'default' => 5, 'minimum' => 1, 'maximum' => 10, 'help' => 'Hard-capped to keep diagnostics bounded.'],
+            'redis.enabled' => ['group' => 'Redis and caching', 'label' => 'Redis enabled', 'type' => 'boolean', 'default' => false, 'help' => 'Saved state; active connection remains deployment-managed until applied and tested.'],
+            'redis.cache_enabled' => ['group' => 'Redis and caching', 'label' => 'Use Redis for cache', 'type' => 'boolean', 'default' => false, 'help' => 'Does not change session or queue drivers.'],
+            'redis.host' => ['group' => 'Redis and caching', 'label' => 'Redis host', 'type' => 'string', 'default' => '', 'help' => 'Host must be included in OPERATIONS_APPROVED_REDIS_HOSTS.'],
+            'redis.port' => ['group' => 'Redis and caching', 'label' => 'Redis port', 'type' => 'integer', 'default' => 6379, 'minimum' => 1, 'maximum' => 65535, 'help' => 'Use an organization-approved Redis endpoint.'],
+            'redis.username' => ['group' => 'Redis and caching', 'label' => 'Redis ACL username', 'type' => 'string', 'default' => '', 'help' => 'Optional ACL username.'],
+            'redis.password' => ['group' => 'Redis and caching', 'label' => 'Redis password', 'type' => 'secret', 'default' => null, 'secret' => true, 'help' => 'Leave blank to preserve the existing secret.'],
+            'redis.database' => ['group' => 'Redis and caching', 'label' => 'Redis database index', 'type' => 'integer', 'default' => 0, 'minimum' => 0, 'maximum' => 15, 'help' => 'Application-scoped database index.'],
+            'redis.cache_database' => ['group' => 'Redis and caching', 'label' => 'Redis cache database index', 'type' => 'integer', 'default' => 1, 'minimum' => 0, 'maximum' => 15, 'help' => 'Application-scoped cache index.'],
+            'redis.prefix' => ['group' => 'Redis and caching', 'label' => 'Key prefix', 'type' => 'string', 'default' => 'elite_mboq:', 'help' => 'Never use FLUSHALL; only application-owned keys may be cleared.'],
+            'redis.timeout' => ['group' => 'Redis and caching', 'label' => 'Connection timeout (seconds)', 'type' => 'integer', 'default' => 2, 'minimum' => 1, 'maximum' => 5, 'help' => 'Hard-capped to keep diagnostics bounded.'],
+            'security.audit_retention_days' => ['group' => 'Security and audit', 'label' => 'Audit retention (days)', 'type' => 'integer', 'default' => 730, 'minimum' => 90, 'maximum' => 3650, 'help' => 'Retention cleanup is not scheduled until an explicit maintenance policy is configured.'],
+        ];
+    }
+}

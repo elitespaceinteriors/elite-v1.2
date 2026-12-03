@@ -1,0 +1,161 @@
+<?php
+
+namespace App\Livewire;
+
+use App\Models\BillingUnit;
+use App\Models\MboqCategory;
+use App\Models\MboqItem;
+use App\Services\MboqCatalogService;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Livewire\Component;
+use Livewire\WithPagination;
+
+class CatalogManager extends Component
+{
+    use WithPagination;
+
+    public string $search = '';
+    public string $keywordMode = 'all';
+    public string $categoryFilter = '';
+    public string $unitFilter = '';
+    public string $approvalFilter = '';
+    public string $sort = 'item_code';
+    public string $direction = 'asc';
+    public int $perPage = 25;
+    public bool $editing = false;
+    public ?int $editingId = null;
+    public string $item_code = '';
+    public string $title = '';
+    public string $description = '';
+    public string $internal_notes = '';
+    public string $category_id = '';
+    public string $unit_id = '';
+    public ?int $itemId = null;
+    public string $notice = '';
+
+    public function mount(?int $itemId = null): void
+    {
+        $this->itemId = $itemId;
+        if ($itemId) {
+            abort_unless(auth()->user()->hasPermission('mboq.items.view'), 403);
+            abort_unless(MboqItem::active()->whereKey($itemId)->exists(), 404);
+        }
+    }
+
+    public function updated(string $property): void
+    {
+        if (in_array($property, ['search', 'keywordMode', 'categoryFilter', 'unitFilter', 'approvalFilter', 'perPage'], true)) {
+            $this->resetPage();
+        }
+    }
+
+    public function startCreate(): void
+    {
+        $this->authorize('mboq.items.create');
+        $this->resetForm();
+        $this->editing = true;
+    }
+
+    public function startEdit(int $id): void
+    {
+        $this->authorize('mboq.items.update');
+        $item = MboqItem::active()->findOrFail($id);
+        $this->editingId = $item->id;
+        $this->item_code = $item->item_code;
+        $this->title = $item->title;
+        $this->description = $item->description ?? '';
+        $this->internal_notes = $item->internal_notes ?? '';
+        $this->category_id = (string) ($item->category_id ?? '');
+        $this->unit_id = (string) ($item->unit_id ?? '');
+        $this->editing = true;
+    }
+
+    public function duplicate(int $id): void
+    {
+        $this->authorize('mboq.items.create');
+        $item = MboqItem::active()->findOrFail($id);
+        $this->resetForm();
+        $this->item_code = '';
+        $this->title = $item->title.' (copy)';
+        $this->description = $item->description ?? '';
+        $this->internal_notes = $item->internal_notes ?? '';
+        $this->category_id = (string) ($item->category_id ?? '');
+        $this->unit_id = (string) ($item->unit_id ?? '');
+        $this->editing = true;
+    }
+
+    public function save(MboqCatalogService $catalog): void
+    {
+        $rules = [
+            'item_code' => ['required', 'string', 'max:80', Rule::unique('mboq_items', 'item_code')->ignore($this->editingId)],
+            'title' => ['required', 'string', 'max:240'],
+            'description' => ['nullable', 'string', 'max:10000'],
+            'internal_notes' => ['nullable', 'string', 'max:5000'],
+            'category_id' => ['nullable', 'integer', 'exists:mboq_categories,id'],
+            'unit_id' => ['nullable', 'integer', 'exists:billing_units,id'],
+        ];
+        $validated = $this->validate($rules);
+        $attributes = collect($validated)->map(fn ($value) => $value === '' ? null : $value)->all();
+        $item = $this->editingId ? MboqItem::active()->findOrFail($this->editingId) : null;
+        $saved = $catalog->saveItem($attributes, $item);
+        $this->notice = $item ? 'Catalog item updated.' : 'Catalog item created. Rates remain unreviewed until separately approved.';
+        $this->editing = false;
+        $this->editingId = null;
+        if ($this->itemId) $this->redirectRoute('mboq.details', ['itemId' => $saved->id], navigate: true);
+    }
+
+    public function archive(int $id, MboqCatalogService $catalog): void
+    {
+        $catalog->archive(MboqItem::active()->findOrFail($id));
+        $this->notice = 'Item archived. Existing quotation snapshots are not changed.';
+    }
+
+    public function sortBy(string $column): void
+    {
+        abort_unless(in_array($column, ['item_code', 'title', 'approval_status', 'historical_rate', 'reviewed_rate'], true), 400);
+        $this->direction = $this->sort === $column && $this->direction === 'asc' ? 'desc' : 'asc';
+        $this->sort = $column;
+        $this->resetPage();
+    }
+
+    public function getItemsProperty()
+    {
+        $terms = preg_split('/\s+/', mb_strtolower(trim($this->search)), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $query = MboqItem::query()->active()->with(['category', 'unit', 'source']);
+        if ($terms !== []) {
+            $query->where(function (Builder $where) use ($terms): void {
+                foreach ($terms as $index => $term) {
+                    $method = $index === 0 || $this->keywordMode === 'any' ? 'orWhere' : 'where';
+                    $where->{$method}(function (Builder $match) use ($term): void {
+                        $pattern = '%'.$term.'%';
+                        $match->where('item_code', 'like', $pattern)->orWhere('title', 'like', $pattern)->orWhere('description', 'like', $pattern);
+                    });
+                }
+            });
+        }
+        if ($this->categoryFilter !== '') $query->where('category_id', $this->categoryFilter);
+        if ($this->unitFilter !== '') $query->where('unit_id', $this->unitFilter);
+        if ($this->approvalFilter !== '') $query->where('approval_status', $this->approvalFilter);
+        $allowed = ['item_code', 'title', 'approval_status', 'historical_rate', 'reviewed_rate'];
+        $sort = in_array($this->sort, $allowed, true) ? $this->sort : 'item_code';
+        return $query->orderBy($sort, $this->direction)->paginate(min(max($this->perPage, 10), 100));
+    }
+
+    public function render(): mixed
+    {
+        $title = $this->itemId ? 'Item details' : 'MBOQ item catalog';
+        return view('livewire.catalog-manager', [
+            'items' => $this->itemId ? MboqItem::active()->with(['category', 'unit', 'source', 'rates' => fn ($q) => $q->latest()->limit(10)])->whereKey($this->itemId)->firstOrFail() : $this->items,
+            'categories' => MboqCategory::query()->where('is_active', true)->orderBy('sort_order')->orderBy('name')->get(),
+            'units' => BillingUnit::query()->where('is_active', true)->orderBy('code')->get(),
+            'title' => $title,
+        ])->layout('components.layouts.app', ['title' => $title]);
+    }
+
+    private function resetForm(): void
+    {
+        $this->reset(['editingId', 'item_code', 'title', 'description', 'internal_notes', 'category_id', 'unit_id']);
+    }
+}

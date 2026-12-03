@@ -1,0 +1,129 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\SystemSetting;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+final class SettingsService
+{
+    public function get(string $key): mixed
+    {
+        $definition = SettingsCatalog::definitions()[$key] ?? null;
+        abort_if($definition === null, 404, 'Unknown setting.');
+
+        $row = SystemSetting::query()->where('key', $key)->first();
+        if ($row === null) {
+            return $definition['default'];
+        }
+
+        $value = $row->is_encrypted ? Crypt::decryptString((string) $row->value) : (string) $row->value;
+
+        return match ($definition['type']) {
+            'boolean' => $value === '1',
+            'integer' => (int) $value,
+            'decimal' => $value,
+            'secret', 'string', 'email', 'choice' => $value,
+            default => null,
+        };
+    }
+
+    public function hasSecret(string $key): bool
+    {
+        $definition = SettingsCatalog::definitions()[$key] ?? null;
+        abort_if($definition === null || ! ($definition['secret'] ?? false), 404);
+
+        return SystemSetting::query()->where('key', $key)->whereNotNull('value')->exists();
+    }
+
+    public function set(string $key, mixed $value): void
+    {
+        $definition = SettingsCatalog::definitions()[$key] ?? null;
+        abort_if($definition === null, 404, 'Unknown setting.');
+        if (($definition['secret'] ?? false) && ($value === null || $value === '')) {
+            return; // An empty secret field preserves the configured credential.
+        }
+        $previous = $this->get($key);
+        $normalized = $this->normalize($key, $value, $definition);
+        $encrypted = (bool) ($definition['secret'] ?? false);
+        $stored = $normalized === null ? null : (string) $normalized;
+        if ($encrypted && $stored !== null) {
+            $stored = Crypt::encryptString($stored);
+        }
+
+        DB::transaction(function () use ($key, $definition, $encrypted, $stored, $previous, $normalized): void {
+            $setting = SystemSetting::query()->updateOrCreate(
+                ['key' => $key],
+                [
+                    'value' => $stored,
+                    'value_type' => $definition['type'],
+                    'is_encrypted' => $encrypted,
+                    'updated_by' => auth()->id(),
+                ],
+            );
+            if (($definition['secret'] ?? false) === true) {
+                app(AuditLogger::class)->record('system_setting.updated', $setting, ['configured' => $previous !== null && $previous !== ''], ['configured' => true], ['setting_key' => $key]);
+            } elseif ($previous !== $normalized) {
+                app(AuditLogger::class)->record('system_setting.updated', $setting, ['value' => $previous], ['value' => $normalized], ['setting_key' => $key]);
+            }
+        });
+    }
+
+    public function clearSecret(string $key): void
+    {
+        $definition = SettingsCatalog::definitions()[$key] ?? null;
+        abort_if($definition === null || ! ($definition['secret'] ?? false), 404);
+        $setting = SystemSetting::query()->where('key', $key)->first();
+        if (! $setting) {
+            return;
+        }
+        $setting->update(['value' => null, 'updated_by' => auth()->id()]);
+        app(AuditLogger::class)->record('system_setting.secret_cleared', $setting, ['configured' => true], ['configured' => false], ['setting_key' => $key]);
+    }
+
+    /** @param array<string,mixed> $definition */
+    private function normalize(string $key, mixed $value, array $definition): bool|int|string|null
+    {
+        $type = $definition['type'];
+        if ($type === 'secret' && ($value === null || $value === '')) {
+            return null;
+        }
+
+        if ($type === 'boolean') {
+            if (! in_array($value, [true, false, 0, 1, '0', '1'], true)) {
+                throw ValidationException::withMessages([$key => 'Choose a valid on or off value.']);
+            }
+            return filter_var($value, FILTER_VALIDATE_BOOL);
+        }
+
+        if ($type === 'integer') {
+            $parsed = filter_var($value, FILTER_VALIDATE_INT);
+            if ($parsed === false || $parsed < ($definition['minimum'] ?? PHP_INT_MIN) || $parsed > ($definition['maximum'] ?? PHP_INT_MAX)) {
+                throw ValidationException::withMessages([$key => 'Enter a value in the allowed range.']);
+            }
+            return $parsed;
+        }
+
+        if ($type === 'decimal') {
+            if (! is_numeric($value) || ! preg_match('/^\d{1,3}(?:\.\d{1,2})?$/', (string) $value) || (float) $value > 100) {
+                throw ValidationException::withMessages([$key => 'Enter a percentage from 0 to 100 with up to two decimal places.']);
+            }
+            return number_format((float) $value, 2, '.', '');
+        }
+
+        $text = trim((string) ($value ?? ''));
+        if (mb_strlen($text) > 500) {
+            throw ValidationException::withMessages([$key => 'Keep this value under 500 characters.']);
+        }
+        if ($type === 'email' && $text !== '' && filter_var($text, FILTER_VALIDATE_EMAIL) === false) {
+            throw ValidationException::withMessages([$key => 'Enter a valid email address.']);
+        }
+        if ($type === 'choice' && ! array_key_exists($text, $definition['choices'] ?? [])) {
+            throw ValidationException::withMessages([$key => 'Select one of the listed values.']);
+        }
+
+        return $text;
+    }
+}
