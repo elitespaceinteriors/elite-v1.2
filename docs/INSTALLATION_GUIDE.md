@@ -6,7 +6,8 @@ The guided installer prepares a new Elite MBOQ workspace. It checks the server, 
 
 1. Provision a production server with PHP **8.3 or newer**, Composer 2, Node.js/npm for building assets, and a supported MySQL or MariaDB server. Configure an HTTPS domain and point the web document root at the Laravel `public/` directory only.
 2. Enable the required PHP extensions: `ctype`, `curl`, `dom`, `fileinfo`, `filter`, `hash`, `mbstring`, `openssl`, `pdo`, `pdo_mysql`, `session`, `tokenizer`, `xml`, and `xmlwriter`.
-3. Install the project dependencies and build the frontend assets:
+3. Confirm the PHP CLI used by the deployment runner has `proc_open` enabled before `composer install`. Composer uses it to launch child processes. On newly created Hostinger Web/Cloud accounts it is disabled by default: open **Websites → Manage site → PHP Configuration → PHP Options → disableFunctions**, remove only `proc_open`, and save. Verify the same CLI used for deployment reports `function_exists('proc_open') === true`. Enabling this function allows PHP to start subprocesses; if hosting policy does not permit it, deploy a prebuilt release with `vendor/` and make sure the deployment service skips Composer.
+4. Install the project dependencies and build the frontend assets:
 
    ```sh
    composer install --no-dev --optimize-autoloader
@@ -14,11 +15,11 @@ The guided installer prepares a new Elite MBOQ workspace. It checks the server, 
    npm run build
    ```
 
-4. Create the production `.env` from the supplied example, set the production `APP_ENV`, `APP_DEBUG=false`, and HTTPS `APP_URL`, then generate `APP_KEY` with `php artisan key:generate`. Keep `.env` private and writable by the deployment user while setup is running. Do not cache configuration yet; the installer checks that configuration cache is clear.
-5. Make Laravel's `storage/` and `bootstrap/cache/` writable by the application process. Protect `storage/app/private/installation` from public access; it stores encrypted temporary installer state and the completion lock.
-6. Run the installer on a single application node before adding load-balanced nodes. The setup token, progress and permanent installation lock are stored on that node's private local storage; the wizard is not a distributed setup lock.
-7. Create a new, empty MySQL/MariaDB database and a least-privilege application account that can create and alter that database's tables. Prepare a readable CA bundle on the server when connecting to a remote database. Remote database TLS certificate verification is enforced.
-8. In Microsoft Entra, register a single-tenant web application. The exact redirect URI is `https://<your-domain>/auth/microsoft/callback`. Keep the tenant ID, client ID, and a current client secret available for the final installer step. The person completing the connection test must sign in with the administrator email entered in step 5.
+5. Create the production `.env` from the supplied example, set the production `APP_ENV`, `APP_DEBUG=false`, and HTTPS `APP_URL`, then generate `APP_KEY` with `php artisan key:generate`. Keep `.env` private and writable by the deployment user while setup is running. Do not cache configuration yet; the installer checks that configuration cache is clear.
+6. Make Laravel's `storage/` and `bootstrap/cache/` writable by the application process. Protect `storage/app/private/installation` from public access; it stores encrypted temporary installer state and the completion lock.
+7. Run the installer on a single application node before adding load-balanced nodes. The setup token, progress and permanent installation lock are stored on that node's private local storage; the wizard is not a distributed setup lock.
+8. Create a new, empty MySQL/MariaDB database and a least-privilege application account that can create and alter that database's tables. Prepare a readable CA bundle on the server when connecting to a remote database. Remote database TLS certificate verification is enforced.
+9. In Microsoft Entra, register a single-tenant web application. The exact redirect URI is `https://<your-domain>/auth/microsoft/callback`. Keep the tenant ID, client ID, and a current client secret available for the final installer step. The person completing the connection test must sign in with the administrator email entered in step 5.
 
 ## Open and unlock the guided setup
 

@@ -6,6 +6,7 @@
 
 - PHP 8.3+ with Laravel 13 required extensions, including OpenSSL, cURL, mbstring, fileinfo, PDO and the chosen database driver.
 - Composer 2, Node.js/npm for asset compilation, MySQL/MariaDB, HTTPS-capable web server, and a document root pointing only to Laravel `public/`.
+- Composer's PHP CLI must have `proc_open` enabled for dependency installation. On newly created Hostinger Web/Cloud accounts it is disabled by default; remove `proc_open` from **PHP Configuration → PHP Options → disableFunctions** before a Git deployment that runs Composer. If that is not allowed, deploy a prebuilt release with `vendor/` and disable Composer execution in the hosting deploy step.
 - Never serve the project root, `.env`, storage, vendor, or source manifests publicly.
 
 ## Microsoft Entra values
