@@ -27,6 +27,7 @@ class User extends Authenticatable
     protected function casts(): array
     {
         return [
+            'local_admin' => 'boolean',
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'last_successful_login_at' => 'immutable_datetime',
@@ -46,8 +47,8 @@ class User extends Authenticatable
     public function isApproved(): bool
     {
         return $this->status === 'active'
-            && filled($this->entra_tenant_id)
-            && filled($this->entra_object_id);
+            && (($this->local_admin === true) || (filled($this->entra_tenant_id)
+            && filled($this->entra_object_id)));
     }
 
     public function isSuperAdministrator(): bool

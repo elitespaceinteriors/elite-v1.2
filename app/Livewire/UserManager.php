@@ -62,6 +62,9 @@ class UserManager extends Component
             return;
         }
 
+        if ((int) auth()->id() === (int) $user->id) {
+            auth()->user()->setAttribute('status', $user->status);
+        }
         app(PermissionResolver::class)->forget();
         $this->notice = 'Account state updated. The user may need to sign in again.';
     }

@@ -36,6 +36,9 @@ class MicrosoftAuthController extends Controller
 
     public function callback(Request $request, MicrosoftOidcService $oidc): RedirectResponse
     {
+        if ($request->session()->has('installation.oauth')) {
+            return app(\App\Http\Controllers\InstallationController::class)->entraCallback($request, app(\App\Services\InstallationService::class), $oidc);
+        }
         $correlationId = (string) Str::uuid();
         $oauth = $request->session()->pull('entra.oauth', []);
         $state = (string) $request->query('state', '');

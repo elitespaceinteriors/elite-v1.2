@@ -72,18 +72,14 @@ class DashboardScreen extends Component
                 ->orderByDesc('committed_at')->limit(6)->get();
         }
 
-        $recentActivity = collect();
-        {
-            $activityQuery = AuditEvent::query()->latest('created_at')->limit(6);
-            if (! $user->can('administration.audit.view')) {
-                $activityQuery->where('actor_id', $user->id);
-            }
-            $recentActivity = $activityQuery->get();
+        $activityQuery = AuditEvent::query()->latest('created_at')->limit(6);
+        if (! $user->can('administration.audit.view')) {
+            $activityQuery->where('actor_id', $user->id);
         }
+        $recentActivity = $activityQuery->get();
 
         return view('livewire.dashboard-screen', compact(
             'items', 'approvedItems', 'pendingRates', 'drafts', 'commercial', 'purchaseOrders', 'recentQuotes', 'recentActivity',
         ))->layout('components.layouts.app', ['title' => 'Dashboard']);
     }
-
 }
