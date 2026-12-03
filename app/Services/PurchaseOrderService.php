@@ -12,6 +12,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 final class PurchaseOrderService
 {
@@ -29,13 +30,16 @@ final class PurchaseOrderService
         if ($revision->has_unapproved_rates && (bool) app(SettingsService::class)->get('commercial.require_approved_rates_for_issue')) {
             throw ValidationException::withMessages(['revision' => 'This commercial policy requires approved rates before a PO can be recorded.']);
         }
-        if ($attachment && ! in_array(strtolower($attachment->getClientOriginalExtension()), ['pdf', 'jpg', 'jpeg', 'png'], true)) {
+        if ($attachment && ($attachment->getSize() > 10 * 1024 * 1024 || ! in_array($attachment->getMimeType(), ['application/pdf', 'image/jpeg', 'image/png'], true))) {
             throw ValidationException::withMessages(['attachment' => 'Attach a PDF, JPEG, or PNG copy of the customer-issued PO.']);
         }
 
         $path = $attachment ? 'private/customer-pos/'.now()->format('Y/m').'/'.bin2hex(random_bytes(16)).'.'.$attachment->getClientOriginalExtension() : null;
         try {
-            $purchaseOrder = DB::transaction(function () use ($user, $revision, $number, $poNumber, $receivedDate, $path): PurchaseOrder {
+            if ($attachment && $path && ! Storage::disk('local')->put($path, file_get_contents($attachment->getRealPath()))) {
+                throw ValidationException::withMessages(['attachment' => 'The customer PO attachment could not be stored.']);
+            }
+            return DB::transaction(function () use ($user, $revision, $number, $poNumber, $receivedDate, $path): PurchaseOrder {
                 $lockedRevision = QuotationRevision::query()->lockForUpdate()->findOrFail($revision->id);
                 $this->access->assertMayView($user, $lockedRevision);
                 if ($lockedRevision->review_status !== 'approved' || ! in_array($lockedRevision->commercial_status, ['Submitted', 'Negotiating'], true)) {
@@ -63,14 +67,14 @@ final class PurchaseOrderService
                 $this->audit('purchase_order.recorded', $po, [], ['po_number' => $number, 'quotation_revision_id' => $lockedRevision->id]);
                 return $po;
             });
-            if ($attachment && $path) {
-                Storage::disk('local')->put($path, file_get_contents($attachment->getRealPath()));
-            }
-            return $purchaseOrder;
         } catch (QueryException $exception) {
+            if ($path) Storage::disk('local')->delete($path);
             if ($exception->getCode() === '23000' || str_contains($exception->getMessage(), 'UNIQUE constraint failed')) {
                 throw ValidationException::withMessages(['po_number' => 'This customer PO number has already been recorded.']);
             }
+            throw $exception;
+        } catch (Throwable $exception) {
+            if ($path) Storage::disk('local')->delete($path);
             throw $exception;
         }
     }
@@ -95,7 +99,7 @@ final class PurchaseOrderService
             }
             if (array_key_exists('received_date', $changes)) $next['received_date'] = (string) $changes['received_date'];
             if ($next['po_number'] === '' || $next['normalized_po_number'] === '') throw ValidationException::withMessages(['po_number' => 'Enter a customer PO number.']);
-            if (PurchaseOrder::query()->where('client_id', $locked->client_id)->where('normalized_po_number', $next['normalized_po_number'])->whereKeyNot($locked->id)->exists()) {
+            if (PurchaseOrder::query()->where('client_id', $locked->client_id)->where('normalized_po_number', $next['normalized_po_number'])->where('id', '!=', $locked->id)->exists()) {
                 throw ValidationException::withMessages(['po_number' => 'This client already has a purchase order with that number.']);
             }
             $amendmentNumber = ((int) $locked->amendments()->max('amendment_number')) + 1;

@@ -11,6 +11,7 @@ use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 final class QuotationDraftService
@@ -69,7 +70,7 @@ final class QuotationDraftService
         $this->access->assertMayEditDraft($user, $draft);
         if ($draft->committed_revision_id !== null) abort(409, 'Committed quotation drafts are immutable.');
         $validated = Validator::make($payload, $this->rules())->validate();
-        $validated = $this->normalizeCatalogLines($user, $validated);
+        $validated = $this->normalizeCatalogLines($user, $draft->id, $validated);
 
         return DB::transaction(function () use ($user, $draft, $expectedVersion, $validated): QuotationDraft {
             $locked = QuotationDraft::query()->lockForUpdate()->findOrFail($draft->id);
@@ -108,27 +109,35 @@ final class QuotationDraftService
             'lines' => ['required', 'array', 'max:500'],
             'lines.*.mboq_item_id' => ['nullable', 'integer', 'exists:mboq_items,id'],
             'lines.*.item_code' => ['nullable', 'string', 'max:80'],
-            'lines.*.title' => ['required', 'string', 'max:240'],
+            'lines.*.title' => ['nullable', 'string', 'max:240'],
             'lines.*.description' => ['nullable', 'string', 'max:10000'],
             'lines.*.category_name' => ['nullable', 'string', 'max:120'],
             'lines.*.unit_name' => ['nullable', 'string', 'max:40'],
             'lines.*.rate_approval_status' => ['nullable', 'string', 'max:24'],
-            'lines.*.quantity' => ['required', 'numeric', 'gt:0', 'decimal:0,4'],
-            'lines.*.selling_rate' => ['required', 'numeric', 'gte:0', 'decimal:0,4'],
+            'lines.*.quantity' => ['nullable', 'numeric', 'gt:0', 'decimal:0,4'],
+            'lines.*.selling_rate' => ['nullable', 'numeric', 'gte:0', 'decimal:0,4'],
             'lines.*.custom_values' => ['sometimes', 'array'],
             'lines.*.custom_values.*' => ['nullable', 'string', 'max:2000'],
             'custom_columns' => ['present', 'array', 'max:12'],
             'custom_columns.*.label' => ['required', 'string', 'max:100'],
             'custom_columns.*.value_type' => ['required', 'in:text,image'],
+            'lines.*.custom_images' => ['sometimes', 'array'],
+            'lines.*.custom_images.*' => ['nullable', 'string', 'max:500'],
         ];
     }
 
-    private function normalizeCatalogLines(User $user, array $payload): array
+    private function normalizeCatalogLines(User $user, int $draftId, array $payload): array
     {
         foreach ($payload['lines'] as $index => &$line) {
             foreach (($line['custom_values'] ?? []) as $value) {
                 if (is_string($value) && str_starts_with($value, 'private/')) {
                     throw ValidationException::withMessages(['lines' => 'Image values must be uploaded through the private quotation image action.']);
+                }
+            }
+            foreach (($line['custom_images'] ?? []) as $path) {
+                $expectedPrefix = 'private/quotation-drafts/'.$draftId.'/';
+                if ($path !== null && (! str_starts_with($path, $expectedPrefix) || ! Storage::disk('local')->exists($path))) {
+                    throw ValidationException::withMessages(['lines' => 'A custom image path is invalid or does not belong to this draft.']);
                 }
             }
             if (empty($line['mboq_item_id'])) {
@@ -145,7 +154,7 @@ final class QuotationDraftService
             $matchesApprovedRate = $approvedRate !== null
                 && BigDecimal::of((string) $line['selling_rate'])->toScale(4, RoundingMode::Unnecessary)
                     ->isEqualTo(BigDecimal::of((string) $approvedRate)->toScale(4, RoundingMode::Unnecessary));
-            if (! $matchesApprovedRate) {
+            if ($line['selling_rate'] !== null && ! $matchesApprovedRate) {
                 if (! $user->hasPermission('quotations.override_rate')) {
                     throw ValidationException::withMessages(["lines.$index.selling_rate" => 'A quotation-specific rate requires the override-rate permission.']);
                 }

@@ -12,6 +12,8 @@ use App\Models\QuotationDraft;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 final class QuotationWorkflowService
@@ -35,6 +37,35 @@ final class QuotationWorkflowService
 
             $payload = $locked->payload;
             if (empty($payload['lines'])) throw ValidationException::withMessages(['lines' => 'Add at least one line before saving the quotation.']);
+            $payload = Validator::make($payload, [
+                'client_id' => ['required', 'integer', 'exists:clients,id'],
+                'project_name' => ['nullable', 'string', 'max:180'],
+                'location' => ['nullable', 'string', 'max:180'],
+                'subject' => ['nullable', 'string', 'max:240'],
+                'reference' => ['nullable', 'string', 'max:120'],
+                'tax_percent' => ['required', 'numeric', 'between:0,100', 'decimal:0,4'],
+                'terms' => ['nullable', 'string', 'max:20000'],
+                'inclusions' => ['nullable', 'string', 'max:20000'],
+                'internal_notes' => ['nullable', 'string', 'max:10000'],
+                'revision_reason' => ['nullable', 'string', 'max:500'],
+                'lines' => ['required', 'array', 'min:1', 'max:500'],
+                'lines.*.mboq_item_id' => ['nullable', 'integer', 'exists:mboq_items,id'],
+                'lines.*.item_code' => ['nullable', 'string', 'max:80'],
+                'lines.*.title' => ['required', 'string', 'max:240'],
+                'lines.*.description' => ['nullable', 'string', 'max:10000'],
+                'lines.*.category_name' => ['nullable', 'string', 'max:120'],
+                'lines.*.unit_name' => ['nullable', 'string', 'max:40'],
+                'lines.*.rate_approval_status' => ['nullable', 'string', 'max:24'],
+                'lines.*.quantity' => ['required', 'numeric', 'gt:0', 'decimal:0,4'],
+                'lines.*.selling_rate' => ['required', 'numeric', 'gte:0', 'decimal:0,4'],
+                'lines.*.custom_values' => ['sometimes', 'array'],
+                'lines.*.custom_values.*' => ['nullable', 'string', 'max:2000'],
+                'lines.*.custom_images' => ['sometimes', 'array'],
+                'lines.*.custom_images.*' => ['nullable', 'string', 'max:500'],
+                'custom_columns' => ['present', 'array', 'max:12'],
+                'custom_columns.*.label' => ['required', 'string', 'max:100'],
+                'custom_columns.*.value_type' => ['required', 'in:text,image'],
+            ])->validate();
             $client = Client::query()->findOrFail($locked->client_id);
             $calc = $this->calculator->calculate($payload['lines'], (string) ($payload['tax_percent'] ?? '0'));
 
@@ -110,6 +141,17 @@ final class QuotationWorkflowService
                         $savedLine->customValues()->updateOrCreate(
                             ['quotation_custom_column_id' => $column->id],
                             ['text_value' => (string) $value],
+                        );
+                    }
+                }
+                foreach (($payload['lines'][$lineIndex]['custom_images'] ?? []) as $columnIndex => $imagePath) {
+                    $column = $columns->get((int) $columnIndex);
+                    if ($column && $column->value_type === 'image' && is_string($imagePath)
+                        && str_starts_with($imagePath, 'private/quotation-drafts/'.$locked->id.'/')
+                        && Storage::disk('local')->exists($imagePath)) {
+                        $savedLine->customValues()->updateOrCreate(
+                            ['quotation_custom_column_id' => $column->id],
+                            ['private_image_path' => $imagePath],
                         );
                     }
                 }

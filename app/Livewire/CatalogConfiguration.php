@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Models\BillingUnit;
 use App\Models\MboqCategory;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Livewire\Component;
 
@@ -17,7 +18,7 @@ class CatalogConfiguration extends Component
 
     public function saveCategory(): void
     {
-        $this->authorize('administration.system.manage');
+        Gate::authorize('administration.system.manage');
         $data = $this->validate(['categoryName' => ['required', 'string', 'max:120', Rule::unique('mboq_categories', 'name')]]);
         $category = MboqCategory::query()->create(['name' => trim($data['categoryName']), 'slug' => Str::slug($data['categoryName']), 'is_active' => true]);
         if (class_exists(\App\Services\AuditLogger::class)) app(\App\Services\AuditLogger::class)->record('mboq.category.created', $category, [], ['name' => $category->name]);
@@ -27,7 +28,7 @@ class CatalogConfiguration extends Component
 
     public function saveUnit(): void
     {
-        $this->authorize('administration.system.manage');
+        Gate::authorize('administration.system.manage');
         $data = $this->validate([
             'unitCode' => ['required', 'string', 'max:24', Rule::unique('billing_units', 'code')],
             'unitLabel' => ['required', 'string', 'max:80'],
@@ -40,7 +41,7 @@ class CatalogConfiguration extends Component
 
     public function toggleCategory(int $id): void
     {
-        $this->authorize('administration.system.manage');
+        Gate::authorize('administration.system.manage');
         $category = MboqCategory::query()->findOrFail($id);
         $before = $category->is_active;
         $category->update(['is_active' => ! $before]);
@@ -49,7 +50,7 @@ class CatalogConfiguration extends Component
 
     public function toggleUnit(int $id): void
     {
-        $this->authorize('administration.system.manage');
+        Gate::authorize('administration.system.manage');
         $unit = BillingUnit::query()->findOrFail($id);
         $before = $unit->is_active;
         $unit->update(['is_active' => ! $before]);
@@ -58,7 +59,7 @@ class CatalogConfiguration extends Component
 
     public function render(): mixed
     {
-        $this->authorize('administration.system.manage');
+        Gate::authorize('administration.system.manage');
         return view('livewire.catalog-configuration', [
             'categories' => MboqCategory::query()->orderBy('sort_order')->orderBy('name')->get(),
             'units' => BillingUnit::query()->orderBy('code')->get(),

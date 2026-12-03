@@ -1,0 +1,203 @@
+<?php
+
+namespace App\Livewire;
+
+use App\Exceptions\QuotationDraftConflict;
+use App\Models\Client;
+use App\Models\MboqItem;
+use App\Models\QuotationDraft;
+use App\Services\QuotationDraftService;
+use App\Services\QuotationWorkflowService;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
+use Livewire\Component;
+use Livewire\WithFileUploads;
+use Livewire\WithPagination;
+
+class QuotationEditor extends Component
+{
+    use WithFileUploads;
+    use WithPagination;
+
+    #[Locked]
+    public int $draftId;
+
+    #[Locked]
+    public int $lockVersion = 1;
+
+    public array $payload = [];
+    public string $catalogSearch = '';
+    public string $saveState = 'Saved';
+    public string $saveMessage = '';
+    public $customImage;
+
+    public function mount(?int $draftId = null): void
+    {
+        $user = auth()->user();
+        if ($draftId === null) {
+            $draft = app(QuotationDraftService::class)->create($user);
+        } else {
+            $draft = QuotationDraft::query()->findOrFail($draftId);
+            app(\App\Services\QuotationAccessService::class)->assertMayEditDraft($user, $draft);
+            if ($draft->committed_revision_id !== null) abort(409, 'This quotation is committed and read-only.');
+        }
+        $this->draftId = $draft->id;
+        $this->lockVersion = $draft->lock_version;
+        $this->payload = $draft->payload ?: app(QuotationDraftService::class)->emptyPayload();
+        $this->payload['lines'] ??= [];
+        $this->payload['custom_columns'] ??= [];
+    }
+
+    public function updatedPayload(): void
+    {
+        $this->autosave();
+    }
+
+    public function updatedCatalogSearch(): void
+    {
+        $this->resetPage('catalogPage');
+    }
+
+    public function addCatalogItem(int $itemId): void
+    {
+        $user = auth()->user();
+        if (! $user->hasPermission('mboq.items.view')) throw new AuthorizationException();
+        $item = MboqItem::query()->with(['category', 'unit'])->whereNull('archived_at')->findOrFail($itemId);
+        $this->payload['lines'][] = [
+            'mboq_item_id' => $item->id,
+            'item_code' => $item->item_code,
+            'title' => $item->title,
+            'description' => $item->description,
+            'category_name' => $item->category?->name,
+            'unit_name' => $item->unit?->name ?? $item->unit?->symbol,
+            'rate_approval_status' => $item->approval_status,
+            'quantity' => '1.0000',
+            'selling_rate' => $item->reviewed_rate === null ? null : (string) $item->reviewed_rate,
+            'custom_values' => [],
+            'custom_images' => [],
+        ];
+        $this->autosave();
+    }
+
+    public function addCustomLine(): void
+    {
+        if (! auth()->user()->hasPermission('quotations.override_rate')) throw new AuthorizationException('Custom lines require quotation rate override permission.');
+        $this->payload['lines'][] = ['mboq_item_id' => null, 'item_code' => null, 'title' => '', 'description' => '', 'category_name' => '', 'unit_name' => '', 'rate_approval_status' => 'custom', 'quantity' => '1.0000', 'selling_rate' => null, 'custom_values' => [], 'custom_images' => []];
+        $this->autosave();
+    }
+
+    public function addCustomColumn(string $label, string $type = 'text'): void
+    {
+        if (! auth()->user()->hasPermission('quotations.edit_own') && ! auth()->user()->hasPermission('quotations.edit_all')) throw new AuthorizationException();
+        $validated = validator(['label' => $label, 'type' => $type], ['label' => ['required', 'string', 'max:100'], 'type' => ['required', 'in:text,image']])->validate();
+        if (count($this->payload['custom_columns']) >= 12) throw ValidationException::withMessages(['custom_columns' => 'A quotation can have up to 12 custom columns.']);
+        $this->payload['custom_columns'][] = ['label' => $validated['label'], 'value_type' => $validated['type']];
+        $this->autosave();
+    }
+
+    public function uploadCustomImage(int $lineIndex, int $columnIndex): void
+    {
+        $this->authorizeDraftEdit();
+        $this->validate(['customImage' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120']]);
+        $column = $this->payload['custom_columns'][$columnIndex] ?? null;
+        if (($column['value_type'] ?? null) !== 'image' || ! isset($this->payload['lines'][$lineIndex])) {
+            throw ValidationException::withMessages(['customImage' => 'Choose an image column and line first.']);
+        }
+        $extension = strtolower($this->customImage->getClientOriginalExtension());
+        $path = 'private/quotation-drafts/'.$this->draftId.'/'.Str::uuid()->toString().'.'.$extension;
+        if (! Storage::disk('local')->put($path, file_get_contents($this->customImage->getRealPath()))) {
+            throw ValidationException::withMessages(['customImage' => 'The custom image could not be stored.']);
+        }
+        $this->payload['lines'][$lineIndex]['custom_images'][$columnIndex] = $path;
+        $this->customImage = null;
+        $this->autosave();
+    }
+
+    public function removeLine(int $index): void
+    {
+        $this->authorizeDraftEdit();
+        if (! array_key_exists($index, $this->payload['lines'])) return;
+        unset($this->payload['lines'][$index]);
+        $this->payload['lines'] = array_values($this->payload['lines']);
+        $this->autosave();
+    }
+
+    public function moveLine(int $index, int $direction): void
+    {
+        $this->authorizeDraftEdit();
+        $target = $index + ($direction < 0 ? -1 : 1);
+        if (! isset($this->payload['lines'][$index], $this->payload['lines'][$target])) return;
+        [$this->payload['lines'][$index], $this->payload['lines'][$target]] = [$this->payload['lines'][$target], $this->payload['lines'][$index]];
+        $this->autosave();
+    }
+
+    public function autosave(): void
+    {
+        try {
+            $draft = app(QuotationDraftService::class)->save(auth()->user(), QuotationDraft::query()->findOrFail($this->draftId), $this->lockVersion, $this->payload);
+            $this->lockVersion = $draft->lock_version;
+            $this->saveState = 'Saved';
+            $this->saveMessage = 'Saved at '.$draft->last_saved_at?->timezone(config('app.timezone'))->format('g:i:s A');
+            $this->resetErrorBag();
+        } catch (QuotationDraftConflict $conflict) {
+            $this->saveState = 'Conflict';
+            $this->saveMessage = 'Another session saved a newer draft. Reload before continuing.';
+        } catch (ValidationException $exception) {
+            $this->saveState = 'Needs attention';
+            $this->saveMessage = 'Your latest edits are not saved. Correct the highlighted fields and retry.';
+            $this->setErrorBag($exception->errors());
+        }
+    }
+
+    public function commit(): mixed
+    {
+        $this->authorizeDraftEdit();
+        try {
+            $draft = app(QuotationDraftService::class)->save(auth()->user(), QuotationDraft::query()->findOrFail($this->draftId), $this->lockVersion, $this->payload);
+            $this->lockVersion = $draft->lock_version;
+            $revision = app(\App\Services\QuotationWorkflowService::class)->commitDraft(auth()->user(), $draft, $this->lockVersion);
+            return $this->redirect(route('quotations.show', $revision), navigate: true);
+        } catch (QuotationDraftConflict $conflict) {
+            $this->saveState = 'Conflict';
+            $this->saveMessage = 'Another session saved a newer draft. Reload before committing.';
+        } catch (ValidationException $exception) {
+            $this->setErrorBag($exception->errors());
+            $this->saveState = 'Needs attention';
+            $this->saveMessage = 'Complete the required fields before saving the quotation.';
+        }
+        return null;
+    }
+
+    public function render(): mixed
+    {
+        $items = MboqItem::query()->whereNull('archived_at');
+        if (! auth()->user()->hasPermission('mboq.items.view')) $items->whereRaw('1 = 0');
+        if (trim($this->catalogSearch) !== '') {
+            $term = trim($this->catalogSearch);
+            $items->where(fn ($query) => $query->where('item_code', 'like', '%'.$term.'%')->orWhere('title', 'like', '%'.$term.'%')->orWhere('description', 'like', '%'.$term.'%'));
+        }
+        $preview = null;
+        $hasUnapprovedRates = collect($this->payload['lines'] ?? [])->contains(fn (array $line): bool => ($line['rate_approval_status'] ?? 'custom') !== 'approved');
+        try {
+            $completeLines = collect($this->payload['lines'] ?? [])->filter(fn (array $line): bool => filled($line['quantity'] ?? null) && filled($line['selling_rate'] ?? null) && filled($line['title'] ?? null))->values()->all();
+            $preview = app(\App\Services\QuotationCalculationService::class)->calculate($completeLines, (string) ($this->payload['tax_percent'] ?? '0'));
+        } catch (\Throwable) {
+            // A partial draft has no authoritative totals; its save state remains the source of truth.
+        }
+
+        return view('livewire.quotation-editor', [
+            'clients' => auth()->user()->hasPermission('clients.view') ? Client::query()->where('is_active', true)->orderBy('company_name')->limit(300)->get() : collect(),
+            'catalogItems' => $items->orderBy('item_code')->paginate(8, ['*'], 'catalogPage'),
+            'totals' => $preview,
+            'hasUnapprovedRates' => $hasUnapprovedRates,
+        ])->layout('components.layouts.app');
+    }
+
+    private function authorizeDraftEdit(): void
+    {
+        app(\App\Services\QuotationAccessService::class)->assertMayEditDraft(auth()->user(), QuotationDraft::query()->findOrFail($this->draftId));
+    }
+}

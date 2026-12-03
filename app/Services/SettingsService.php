@@ -19,7 +19,7 @@ final class SettingsService
             return $definition['default'];
         }
         if ($row->value === null) {
-            return $definition['secret'] ?? false ? null : $definition['default'];
+            return ($definition['secret'] ?? false) ? null : $definition['default'];
         }
 
         $value = $row->is_encrypted ? Crypt::decryptString((string) $row->value) : (string) $row->value;
@@ -50,6 +50,9 @@ final class SettingsService
         }
         $previous = $this->get($key);
         $normalized = $this->normalize($key, $value, $definition);
+        if (($definition['secret'] ?? false) && $previous === $normalized) {
+            return;
+        }
         $encrypted = (bool) ($definition['secret'] ?? false);
         $stored = $normalized === null ? null : (string) $normalized;
         if ($encrypted && $stored !== null) {

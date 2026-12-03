@@ -9,7 +9,9 @@ use App\Services\SettingsCatalog;
 use App\Services\SettingsService;
 use App\Services\SmtpConnectionTester;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component;
@@ -25,6 +27,7 @@ class OperationsSettings extends Component
 
     public function mount(): void
     {
+        $this->section = $this->allowedSections()[0] ?? abort(403);
         $this->authorizeSection($this->section);
         $this->loadSection();
     }
@@ -59,10 +62,12 @@ class OperationsSettings extends Component
         $this->validate($rules);
 
         $this->validateHostAllowlist($definitions);
-        foreach ($definitions as $key => $definition) {
-            $value = $this->form[$this->propertyKey($key)] ?? null;
-            $service->set($key, $value);
-        }
+        DB::transaction(function () use ($definitions, $service): void {
+            foreach ($definitions as $key => $definition) {
+                $value = $this->form[$this->propertyKey($key)] ?? null;
+                $service->set($key, $value);
+            }
+        });
 
         $this->notice = 'Settings saved. Runtime status is shown below each group.';
         $this->noticeTone = 'success';
@@ -83,6 +88,8 @@ class OperationsSettings extends Component
     public function testSmtpConnection(): void
     {
         Gate::authorize('administration.smtp.manage');
+        abort_if(RateLimiter::tooManyAttempts('ops-smtp-test:'.auth()->id(), 5), 429, 'SMTP diagnostics are rate limited.');
+        RateLimiter::hit('ops-smtp-test:'.auth()->id(), 60);
         $settings = app(SettingsService::class);
         $result = app(SmtpConnectionTester::class)->test(
             (string) $settings->get('email.host'),
@@ -98,6 +105,8 @@ class OperationsSettings extends Component
     public function sendTestEmail(): void
     {
         Gate::authorize('administration.smtp.manage');
+        abort_if(RateLimiter::tooManyAttempts('ops-smtp-send:'.auth()->id(), 3), 429, 'SMTP test email sending is rate limited.');
+        RateLimiter::hit('ops-smtp-send:'.auth()->id(), 3600);
         $this->validate(['testRecipient' => ['required', 'email:rfc', 'max:254']]);
         $settings = app(SettingsService::class);
         if (! $settings->get('email.enabled') || ! $settings->hasSecret('email.password')) {
@@ -162,6 +171,8 @@ class OperationsSettings extends Component
     public function testRedis(): void
     {
         Gate::authorize('administration.redis.manage');
+        abort_if(RateLimiter::tooManyAttempts('ops-redis-test:'.auth()->id(), 5), 429, 'Redis diagnostics are rate limited.');
+        RateLimiter::hit('ops-redis-test:'.auth()->id(), 60);
         $result = app(RedisConnectionTester::class)->test(app(SettingsService::class));
         $this->storeCheck('redis', $result['ok'], $result['message']);
         $this->notice = $result['message'];
@@ -185,7 +196,17 @@ class OperationsSettings extends Component
     /** @return list<string> */
     private function allowedSections(): array
     {
-        return ['Company profile', 'Commercial', 'Email / SMTP', 'Redis and caching', 'Security and audit'];
+        $sections = [];
+        if (auth()->user()->can('administration.system.manage')) {
+            $sections = ['Company profile', 'Commercial', 'Security and audit'];
+        }
+        if (auth()->user()->can('administration.smtp.manage')) {
+            $sections[] = 'Email / SMTP';
+        }
+        if (auth()->user()->can('administration.redis.manage')) {
+            $sections[] = 'Redis and caching';
+        }
+        return $sections;
     }
 
     private function authorizeSection(string $section): void

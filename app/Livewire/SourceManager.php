@@ -7,6 +7,7 @@ use App\Models\MboqItem;
 use App\Models\SourceReviewRecord;
 use App\Services\MboqCatalogService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -27,7 +28,7 @@ class SourceManager extends Component
 
     public function createSource(): void
     {
-        $this->authorize('mboq.sources.review');
+        Gate::authorize('mboq.sources.review');
         $data = $this->validate([
             'name' => ['required', 'string', 'max:180'],
             'reference' => ['nullable', 'string', 'max:180'],
@@ -55,11 +56,11 @@ class SourceManager extends Component
 
     public function decide(int $reviewId, bool $approve, MboqCatalogService $catalog): void
     {
-        $this->authorize('mboq.sources.review');
+        Gate::authorize('mboq.sources.review');
         $review = SourceReviewRecord::query()->with(['source', 'item'])->findOrFail($reviewId);
         if ($review->status !== 'pending') abort(409, 'This source is no longer pending review.');
         if ($approve && $review->proposed_historical_rate !== null) {
-            $this->authorize('mboq.rates.edit');
+            Gate::authorize('mboq.rates.edit');
             if (! $review->item) abort(409, 'A catalog item is required before applying a historical rate.');
             $catalog->recordHistoricalRate($review->item, $review->proposed_historical_rate, $review->source_id, $review->source?->source_date?->format('Y-m-d'), $this->reviewNotes ?: 'Approved source review');
         }

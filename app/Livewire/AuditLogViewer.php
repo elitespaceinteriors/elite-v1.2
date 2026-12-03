@@ -1,0 +1,42 @@
+<?php
+
+namespace App\Livewire;
+
+use App\Models\AuditEvent;
+use Illuminate\Support\Facades\Gate;
+use Livewire\Component;
+use Livewire\WithPagination;
+
+class AuditLogViewer extends Component
+{
+    use WithPagination;
+
+    public string $search = '';
+    public string $action = '';
+    public string $from = '';
+    public string $to = '';
+
+    public function updatedSearch(): void { $this->resetPage(); }
+    public function updatedAction(): void { $this->resetPage(); }
+    public function updatedFrom(): void { $this->resetPage(); }
+    public function updatedTo(): void { $this->resetPage(); }
+
+    public function render(): mixed
+    {
+        Gate::authorize('administration.audit.view');
+        $events = AuditEvent::query()->with('actor:id,name,email')
+            ->when(trim($this->search) !== '', fn ($query) => $query->where(function ($query): void {
+                $needle = '%'.str_replace(['%', '_'], ['\\%', '\\_'], trim($this->search)).'%';
+                $query->where('action', 'like', $needle)->orWhere('subject_type', 'like', $needle)->orWhere('subject_id', 'like', $needle);
+            }))
+            ->when($this->action !== '', fn ($query) => $query->where('action', $this->action))
+            ->when($this->from !== '', fn ($query) => $query->whereDate('created_at', '>=', $this->from))
+            ->when($this->to !== '', fn ($query) => $query->whereDate('created_at', '<=', $this->to))
+            ->latest('created_at')->latest('id')->paginate(25);
+
+        return view('livewire.audit-log-viewer', [
+            'events' => $events,
+            'actions' => AuditEvent::query()->select('action')->distinct()->orderBy('action')->limit(100)->pluck('action'),
+        ])->layout('components.layouts.app', ['title' => 'Audit and activity']);
+    }
+}

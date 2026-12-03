@@ -28,6 +28,7 @@ return new class extends Migration
         Schema::create('clients', function (Blueprint $table): void {
             $table->id();
             $table->string('company_name', 180)->index();
+            $table->string('legacy_identifier', 180)->nullable()->index();
             $table->text('billing_address')->nullable();
             $table->text('site_address')->nullable();
             $table->string('gstin', 15)->nullable()->unique();
@@ -68,6 +69,7 @@ return new class extends Migration
         Schema::create('mboq_items', function (Blueprint $table): void {
             $table->id();
             $table->string('item_code', 80)->unique();
+            $table->string('legacy_identifier', 180)->nullable()->index();
             $table->string('title', 240)->index();
             $table->longText('description')->nullable();
             $table->foreignId('category_id')->nullable()->constrained('mboq_categories')->nullOnDelete();

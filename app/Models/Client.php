@@ -10,7 +10,7 @@ class Client extends Model
 {
     use SoftDeletes;
 
-    protected $fillable = ['company_name', 'billing_address', 'site_address', 'gstin', 'internal_remarks', 'is_active', 'created_by', 'updated_by'];
+    protected $fillable = ['company_name', 'legacy_identifier', 'billing_address', 'site_address', 'gstin', 'internal_remarks', 'is_active', 'created_by', 'updated_by'];
 
     protected function casts(): array
     {

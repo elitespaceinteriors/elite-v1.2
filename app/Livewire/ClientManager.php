@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Models\Client;
 use App\Services\ClientDirectoryService;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -43,14 +44,14 @@ class ClientManager extends Component
 
     public function create(): void
     {
-        $this->authorize('clients.manage');
+        Gate::authorize('clients.manage');
         $this->resetForm();
         $this->editing = true;
     }
 
     public function edit(int $id): void
     {
-        $this->authorize('clients.manage');
+        Gate::authorize('clients.manage');
         $client = Client::with('contacts')->findOrFail($id);
         $this->editingId = $client->id;
         $this->company_name = $client->company_name;
@@ -69,20 +70,20 @@ class ClientManager extends Component
 
     public function addContact(): void
     {
-        $this->authorize('clients.manage');
+        Gate::authorize('clients.manage');
         $this->contacts[] = ['id' => null, 'name' => '', 'email' => '', 'phone' => '', 'is_primary' => count($this->contacts) === 0, 'notes' => ''];
     }
 
     public function removeContact(int $index): void
     {
-        $this->authorize('clients.manage');
+        Gate::authorize('clients.manage');
         unset($this->contacts[$index]);
         $this->contacts = array_values($this->contacts);
     }
 
     public function save(ClientDirectoryService $directory): void
     {
-        $this->authorize('clients.manage');
+        Gate::authorize('clients.manage');
         $data = $this->validate([
             'company_name' => ['required', 'string', 'max:180'],
             'billing_address' => ['nullable', 'string', 'max:4000'],
@@ -115,7 +116,7 @@ class ClientManager extends Component
 
     public function render(): mixed
     {
-        abort_unless(auth()->user()->hasPermission('clients.view'), 403);
+        Gate::authorize('clients.view');
         $clients = Client::query()->withCount('contacts')->with('contacts')
             ->when($this->status === 'active', fn ($query) => $query->where('is_active', true))
             ->when($this->status === 'inactive', fn ($query) => $query->where('is_active', false))

@@ -7,7 +7,7 @@ use App\Models\MboqCategory;
 use App\Models\MboqItem;
 use App\Services\MboqCatalogService;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -53,14 +53,14 @@ class CatalogManager extends Component
 
     public function startCreate(): void
     {
-        $this->authorize('mboq.items.create');
+        Gate::authorize('mboq.items.create');
         $this->resetForm();
         $this->editing = true;
     }
 
     public function startEdit(int $id): void
     {
-        $this->authorize('mboq.items.update');
+        Gate::authorize('mboq.items.update');
         $item = MboqItem::active()->findOrFail($id);
         $this->editingId = $item->id;
         $this->item_code = $item->item_code;
@@ -74,7 +74,7 @@ class CatalogManager extends Component
 
     public function duplicate(int $id): void
     {
-        $this->authorize('mboq.items.create');
+        Gate::authorize('mboq.items.create');
         $item = MboqItem::active()->findOrFail($id);
         $this->resetForm();
         $this->item_code = '';
@@ -93,8 +93,8 @@ class CatalogManager extends Component
             'title' => ['required', 'string', 'max:240'],
             'description' => ['nullable', 'string', 'max:10000'],
             'internal_notes' => ['nullable', 'string', 'max:5000'],
-            'category_id' => ['nullable', 'integer', 'exists:mboq_categories,id'],
-            'unit_id' => ['nullable', 'integer', 'exists:billing_units,id'],
+            'category_id' => ['nullable', 'integer', Rule::exists('mboq_categories', 'id')->where('is_active', true)],
+            'unit_id' => ['nullable', 'integer', Rule::exists('billing_units', 'id')->where('is_active', true)],
         ];
         $validated = $this->validate($rules);
         $attributes = collect($validated)->map(fn ($value) => $value === '' ? null : $value)->all();

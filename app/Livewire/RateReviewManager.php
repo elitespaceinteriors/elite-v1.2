@@ -7,6 +7,7 @@ use App\Models\ItemSource;
 use App\Models\MboqItem;
 use App\Services\MboqCatalogService;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -29,7 +30,7 @@ class RateReviewManager extends Component
 
     public function submitReviewedRate(MboqCatalogService $service): void
     {
-        $this->authorize('mboq.rates.edit');
+        Gate::authorize('mboq.rates.edit');
         $data = $this->validate([
             'selectedItemId' => ['required', 'integer', 'exists:mboq_items,id'],
             'rate' => ['required', 'numeric', 'min:0', 'decimal:0,4', 'max:99999999999999.9999'],
@@ -53,7 +54,7 @@ class RateReviewManager extends Component
 
     public function recordHistorical(MboqCatalogService $service): void
     {
-        $this->authorize('mboq.rates.edit');
+        Gate::authorize('mboq.rates.edit');
         $data = $this->validate([
             'selectedItemId' => ['required', 'integer', 'exists:mboq_items,id'],
             'historicalRate' => ['required', 'numeric', 'min:0', 'decimal:0,4', 'max:99999999999999.9999'],
