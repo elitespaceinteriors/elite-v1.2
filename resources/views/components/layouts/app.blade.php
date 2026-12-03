@@ -14,8 +14,9 @@
             @can('dashboard.view') <a class="nav-link {{ request()->routeIs('dashboard') ? 'is-active' : '' }}" href="{{ route('dashboard') }}"><span class="nav-icon">⌂</span><span>Dashboard</span></a>@endcan
             @if(auth()->user()->can('mboq.items.view') || auth()->user()->can('mboq.rates.view'))
                 <details class="nav-group" open><summary><span class="nav-icon">▦</span><span>MBOQ</span><span class="nav-chevron">⌄</span></summary>
-                    @can('mboq.items.view') <a class="nav-sub {{ request()->routeIs('mboq.items') ? 'is-active' : '' }}" href="{{ route('mboq.items') }}">Items</a><a class="nav-sub" href="{{ route('mboq.details') }}">Item details</a>@endcan
+                    @can('mboq.items.view') <a class="nav-sub {{ request()->routeIs('mboq.items', 'mboq.details') ? 'is-active' : '' }}" href="{{ route('mboq.items') }}">Items</a>@endcan
                     @can('mboq.rates.view') <a class="nav-sub {{ request()->routeIs('mboq.rate-review') ? 'is-active' : '' }}" href="{{ route('mboq.rate-review') }}">Rate review</a>@endcan
+                    @can('administration.system.manage') <a class="nav-sub {{ request()->routeIs('mboq.configuration') ? 'is-active' : '' }}" href="{{ route('mboq.configuration') }}">Categories & units</a>@endcan
                 </details>
             @endif
             @if(auth()->user()->can('quotations.view_all') || auth()->user()->can('quotations.view_own') || auth()->user()->can('quotations.create') || auth()->user()->can('purchase_orders.view'))
@@ -23,15 +24,18 @@
                     @can('quotations.create') <a class="nav-sub {{ request()->routeIs('quotations.prepare') ? 'is-active' : '' }}" href="{{ route('quotations.prepare') }}">Prepare quotation</a>@endcan
                     @if(auth()->user()->can('quotations.access-register')) <a class="nav-sub" href="{{ route('quotations.drafts') }}">Working drafts</a><a class="nav-sub" href="{{ route('quotations.saved') }}">Saved quotations</a>@endif
                     @can('purchase_orders.view') <a class="nav-sub" href="{{ route('purchase-orders') }}">Purchase orders</a>@endcan
+                    @can('resources.view') <a class="nav-sub {{ request()->routeIs('resources.library') ? 'is-active' : '' }}" href="{{ route('resources.library') }}">Resources</a>@endcan
                 </details>
             @endif
             @can('clients.view') <a class="nav-link" href="{{ route('clients') }}"><span class="nav-icon">♧</span><span>Clients</span></a>@endcan
             @can('mboq.sources.review') <a class="nav-link" href="{{ route('sources') }}"><span class="nav-icon">⇧</span><span>Source management</span></a>@endcan
-            @if(auth()->user()->can('administration.users-or-permissions.manage') || auth()->user()->can('administration.roles.manage') || auth()->user()->can('administration.system.manage'))
+            @if(auth()->user()->can('administration.users-or-permissions.manage') || auth()->user()->can('administration.roles.manage') || auth()->user()->can('administration.system.manage') || auth()->user()->can('administration.smtp.manage') || auth()->user()->can('administration.redis.manage') || auth()->user()->can('administration.audit.view'))
                 <details class="nav-group" open><summary><span class="nav-icon">⚙</span><span>Administration</span><span class="nav-chevron">⌄</span></summary>
                     @can('administration.users-or-permissions.manage') <a class="nav-sub {{ request()->routeIs('admin.users') ? 'is-active' : '' }}" href="{{ route('admin.users') }}">Users & permissions</a>@endcan
                     @can('administration.roles.manage') <a class="nav-sub {{ request()->routeIs('admin.roles') ? 'is-active' : '' }}" href="{{ route('admin.roles') }}">Roles</a>@endcan
-                    @can('administration.system.manage') <a class="nav-sub" href="{{ route('admin.settings') }}">System settings</a>@endcan
+                    @if(auth()->user()->can('administration.system.manage') || auth()->user()->can('administration.smtp.manage') || auth()->user()->can('administration.redis.manage')) <a class="nav-sub {{ request()->routeIs('admin.operations.settings') ? 'is-active' : '' }}" href="{{ route('admin.operations.settings') }}">Administration settings</a>@endif
+                    @can('administration.system.manage') <a class="nav-sub {{ request()->routeIs('admin.health') ? 'is-active' : '' }}" href="{{ route('admin.health') }}">System health</a><a class="nav-sub" href="{{ route('admin.queue') }}">Queue</a>@endcan
+                    @can('administration.audit.view') <a class="nav-sub {{ request()->routeIs('admin.audit') ? 'is-active' : '' }}" href="{{ route('admin.audit') }}">Audit log</a>@endcan
                 </details>
             @endif
             @if(app()->environment('local') && config('app.ui_showcase_enabled') && auth()->user()->can('administration.system.manage')) <a class="nav-link" href="{{ route('dev.components') }}"><span class="nav-icon">◉</span><span>UI showcase</span></a>@endif

@@ -25,7 +25,7 @@ class ResourceLibraryTest extends TestCase
     {
         Storage::fake('local');
         $user = $this->adminUser();
-        $file = UploadedFile::fake()->image('specification.png', 400, 300);
+        $file = UploadedFile::fake()->create('specification.txt', 2, 'text/plain');
 
         Livewire::actingAs($user)->test(ResourceLibrary::class)
             ->set('name', 'Synthetic partition specification')

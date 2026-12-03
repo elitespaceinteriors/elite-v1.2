@@ -18,7 +18,7 @@ use Livewire\Component;
 
 class OperationsSettings extends Component
 {
-    public string $section = 'Company profile';
+    public string $section = 'General';
     public array $form = [];
     public array $secretConfigured = [];
     public string $notice = '';
@@ -183,6 +183,36 @@ class OperationsSettings extends Component
     {
         $checks = OperationalCheck::query()->whereIn('service', ['smtp', 'redis'])->latest('created_at')->get()->unique('service')->keyBy('service');
         $saved = $this->sectionSavedState();
+        $readOnly = match ($this->section) {
+            'General' => [
+                ['Application name', config('app.name')], ['Environment', config('app.env')], ['Application URL', config('app.url')],
+                ['Debug mode', config('app.debug') ? 'Enabled' : 'Disabled'], ['Database driver', config('database.default')],
+                ['Session driver', config('session.driver')], ['Cache driver', config('cache.default')], ['Queue driver', config('queue.default')],
+            ],
+            'Authentication' => [
+                ['Provider', 'Microsoft Entra OpenID Connect'],
+                ['Approved tenant count', count(config('services.microsoft.tenant_ids', []))],
+                ['Client ID configured', filled(config('services.microsoft.client_id')) ? 'Yes' : 'No'],
+                ['Callback URI', (string) config('services.microsoft.redirect')],
+                ['Microsoft Graph permissions', 'None requested; sign-in scopes only'],
+                ['Pending accounts', \App\Models\User::query()->where('status', 'pending')->count()],
+            ],
+            'Users and permissions' => [
+                ['Users', \App\Models\User::query()->count()], ['Roles', \App\Models\Role::query()->count()],
+                ['Pending accounts', \App\Models\User::query()->where('status', 'pending')->count()],
+            ],
+            'Storage and documents' => [
+                ['Filesystem disk', config('filesystems.default')], ['Private storage directory writable', is_writable(storage_path('app/private')) ? 'Yes' : 'No'],
+                ['Document access', 'Use authenticated download routes and private storage only'],
+            ],
+            'Backup and maintenance' => [
+                ['Backup status', 'No backup automation is configured or verified.'],
+                ['Restore evidence', 'No isolated restore drill has been run.'],
+                ['Procedure', 'See docs/BACKUP_AND_RESTORE.md for the proposed recovery procedure.'],
+                ['Maintenance mode', app()->isDownForMaintenance() ? 'Enabled' : 'Disabled'],
+            ],
+            default => [],
+        };
         return view('livewire.operations-settings', [
             'sections' => $this->allowedSections(),
             'definitions' => $this->currentDefinitions(),
@@ -190,6 +220,7 @@ class OperationsSettings extends Component
             'saved' => $saved,
             'approvedSmtpHosts' => config('operations.approved_smtp_hosts', []),
             'approvedRedisHosts' => config('operations.approved_redis_hosts', []),
+            'readOnly' => $readOnly,
         ])->layout('components.layouts.app', ['title' => 'Administration settings']);
     }
 
@@ -198,7 +229,7 @@ class OperationsSettings extends Component
     {
         $sections = [];
         if (auth()->user()->can('administration.system.manage')) {
-            $sections = ['Company profile', 'Commercial', 'Security and audit'];
+            $sections = ['General', 'Company profile', 'Commercial', 'Authentication', 'Users and permissions', 'Storage and documents', 'Security and audit', 'Backup and maintenance'];
         }
         if (auth()->user()->can('administration.smtp.manage')) {
             $sections[] = 'Email / SMTP';

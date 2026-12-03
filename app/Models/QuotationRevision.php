@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class QuotationRevision extends Model
 {
     protected $fillable = [
-        'quotation_family_id', 'revision_number', 'source_revision_id', 'client_id', 'client_snapshot',
+        'quotation_family_id', 'revision_number', 'legacy_identifier', 'source_revision_id', 'client_id', 'client_snapshot',
         'project_name', 'location', 'subject', 'reference', 'quotation_date', 'tax_percent',
         'commercial_status', 'review_status', 'terms', 'inclusions', 'internal_notes', 'prepared_by',
         'reviewed_by', 'reviewed_at', 'reviewer_comment', 'revision_reason', 'subtotal', 'tax_amount',

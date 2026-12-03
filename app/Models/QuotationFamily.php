@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class QuotationFamily extends Model
 {
-    protected $fillable = ['quotation_number', 'client_id', 'created_by'];
+    protected $fillable = ['quotation_number', 'legacy_identifier', 'client_id', 'created_by'];
 
     public function client(): BelongsTo { return $this->belongsTo(Client::class); }
     public function creator(): BelongsTo { return $this->belongsTo(User::class, 'created_by'); }

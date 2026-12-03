@@ -23,9 +23,11 @@ class SystemHealth extends Component
         } catch (\Throwable) {
             $database = 'Unavailable';
         }
-        $smtp = ! $settings->get('email.enabled')
-            ? 'Disabled by configuration'
-            : ($checks->get('smtp')?->outcome === 'passed' ? 'Last transport check passed' : 'Enabled, but no successful check recorded');
+        $smtp = match (config('mail.default')) {
+            'operations-suppressed' => 'Disabled; application email is suppressed',
+            'smtp' => $checks->get('smtp')?->outcome === 'passed' ? 'Active; last transport check passed' : 'Active; no successful connection check recorded',
+            default => 'Deployment mailer: '.(string) config('mail.default'),
+        };
         $redis = ! $settings->get('redis.enabled')
             ? 'Disabled by configuration'
             : ($checks->get('redis')?->outcome === 'passed' ? 'Last cache check passed' : 'Enabled, but no successful check recorded');
@@ -44,6 +46,7 @@ class SystemHealth extends Component
                 ['Scheduler', 'Not verifiable without an external scheduler heartbeat.', 'warning'],
                 ['Backup', 'No automated backup integration is configured or verified.', 'warning'],
                 ['Maintenance', app()->isDownForMaintenance() ? 'Application is in maintenance mode' : 'Application is online', app()->isDownForMaintenance() ? 'warning' : 'healthy'],
+                ['Production debug mode', app()->environment('production') && config('app.debug') ? 'Debug is enabled' : 'No production debug exposure detected', app()->environment('production') && config('app.debug') ? 'failed' : 'healthy'],
             ],
             'lastChecks' => $checks,
         ])->layout('components.layouts.app', ['title' => 'System health']);

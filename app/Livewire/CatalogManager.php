@@ -115,6 +115,7 @@ class CatalogManager extends Component
     public function sortBy(string $column): void
     {
         abort_unless(in_array($column, ['item_code', 'title', 'approval_status', 'historical_rate', 'reviewed_rate'], true), 400);
+        if (in_array($column, ['approval_status', 'historical_rate', 'reviewed_rate'], true)) Gate::authorize('mboq.rates.view');
         $this->direction = $this->sort === $column && $this->direction === 'asc' ? 'desc' : 'asc';
         $this->sort = $column;
         $this->resetPage();
@@ -122,8 +123,14 @@ class CatalogManager extends Component
 
     public function getItemsProperty()
     {
+        $canViewRates = auth()->user()?->hasPermission('mboq.rates.view') ?? false;
         $terms = preg_split('/\s+/', mb_strtolower(trim($this->search)), -1, PREG_SPLIT_NO_EMPTY) ?: [];
-        $query = MboqItem::query()->active()->with(['category', 'unit', 'source']);
+        $query = MboqItem::query()->active()->with(['category', 'unit']);
+        if ($canViewRates) {
+            $query->with('source');
+        } else {
+            $query->select(['id', 'item_code', 'title', 'description', 'category_id', 'unit_id', 'created_at']);
+        }
         if ($terms !== []) {
             $query->where(function (Builder $where) use ($terms): void {
                 foreach ($terms as $index => $term) {
@@ -137,17 +144,24 @@ class CatalogManager extends Component
         }
         if ($this->categoryFilter !== '') $query->where('category_id', $this->categoryFilter);
         if ($this->unitFilter !== '') $query->where('unit_id', $this->unitFilter);
-        if ($this->approvalFilter !== '') $query->where('approval_status', $this->approvalFilter);
+        if ($canViewRates && $this->approvalFilter !== '') $query->where('approval_status', $this->approvalFilter);
         $allowed = ['item_code', 'title', 'approval_status', 'historical_rate', 'reviewed_rate'];
         $sort = in_array($this->sort, $allowed, true) ? $this->sort : 'item_code';
-        return $query->orderBy($sort, $this->direction)->paginate(min(max($this->perPage, 10), 100));
+        if (! $canViewRates && in_array($sort, ['approval_status', 'historical_rate', 'reviewed_rate'], true)) $sort = 'item_code';
+        $direction = in_array(strtolower($this->direction), ['asc', 'desc'], true) ? strtolower($this->direction) : 'asc';
+        return $query->orderBy($sort, $direction)->paginate(min(max($this->perPage, 10), 100));
     }
 
     public function render(): mixed
     {
         $title = $this->itemId ? 'Item details' : 'MBOQ item catalog';
+        $canViewRates = auth()->user()?->hasPermission('mboq.rates.view') ?? false;
+        $details = $this->itemId
+            ? MboqItem::query()->active()->with(['category', 'unit'])->when($canViewRates, fn ($query) => $query->with(['source', 'rates' => fn ($rates) => $rates->with('source')->latest()->limit(10)]))->whereKey($this->itemId)->firstOrFail()
+            : null;
         return view('livewire.catalog-manager', [
-            'items' => $this->itemId ? MboqItem::active()->with(['category', 'unit', 'source', 'rates' => fn ($q) => $q->latest()->limit(10)])->whereKey($this->itemId)->firstOrFail() : $this->items,
+            'items' => $this->itemId ? $details : $this->items,
+            'canViewRates' => $canViewRates,
             'categories' => MboqCategory::query()->where('is_active', true)->orderBy('sort_order')->orderBy('name')->get(),
             'units' => BillingUnit::query()->where('is_active', true)->orderBy('code')->get(),
             'title' => $title,

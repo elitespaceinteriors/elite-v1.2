@@ -84,6 +84,7 @@ class ClientManager extends Component
     public function save(ClientDirectoryService $directory): void
     {
         Gate::authorize('clients.manage');
+        $this->gstin = mb_strtoupper(trim($this->gstin));
         $data = $this->validate([
             'company_name' => ['required', 'string', 'max:180'],
             'billing_address' => ['nullable', 'string', 'max:4000'],

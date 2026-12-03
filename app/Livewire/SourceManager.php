@@ -57,15 +57,14 @@ class SourceManager extends Component
     public function decide(int $reviewId, bool $approve, MboqCatalogService $catalog): void
     {
         Gate::authorize('mboq.sources.review');
-        $review = SourceReviewRecord::query()->with(['source', 'item'])->findOrFail($reviewId);
-        if ($review->status !== 'pending') abort(409, 'This source is no longer pending review.');
-        if ($approve && $review->proposed_historical_rate !== null) {
-            Gate::authorize('mboq.rates.edit');
-            if (! $review->item) abort(409, 'A catalog item is required before applying a historical rate.');
-            $catalog->recordHistoricalRate($review->item, $review->proposed_historical_rate, $review->source_id, $review->source?->source_date?->format('Y-m-d'), $this->reviewNotes ?: 'Approved source review');
-        }
-        DB::transaction(function () use ($review, $approve): void {
-            $record = SourceReviewRecord::query()->lockForUpdate()->findOrFail($review->id);
+        DB::transaction(function () use ($reviewId, $approve, $catalog): void {
+            $record = SourceReviewRecord::query()->with(['source', 'item'])->lockForUpdate()->findOrFail($reviewId);
+            if ($record->status !== 'pending') abort(409, 'This source is no longer pending review.');
+            if ($approve && $record->proposed_historical_rate !== null) {
+                Gate::authorize('mboq.rates.edit');
+                if (! $record->item) abort(409, 'A catalog item is required before applying a historical rate.');
+                $catalog->recordHistoricalRate($record->item, $record->proposed_historical_rate, $record->source_id, $record->source?->source_date?->format('Y-m-d'), $this->reviewNotes ?: 'Approved source review');
+            }
             $record->forceFill(['status' => $approve ? 'approved' : 'rejected', 'review_notes' => $this->reviewNotes ?: $record->review_notes, 'reviewed_by' => auth()->id(), 'reviewed_at' => now()])->save();
             $record->source()->update(['review_status' => $approve ? 'approved' : 'rejected', 'reviewed_by' => auth()->id(), 'reviewed_at' => now()]);
             if (class_exists(\App\Services\AuditLogger::class)) app(\App\Services\AuditLogger::class)->record($approve ? 'mboq.source.approved' : 'mboq.source.rejected', $record->source, [], ['review_record_id' => $record->id, 'status' => $record->status]);
@@ -80,8 +79,10 @@ class SourceManager extends Component
             ->when($this->statusFilter !== 'all', fn ($query) => $query->where('status', $this->statusFilter))
             ->when(trim($this->search) !== '', function ($query): void {
                 $needle = '%'.trim($this->search).'%';
-                $query->whereHas('source', fn ($sources) => $sources->where('name', 'like', $needle)->orWhere('reference', 'like', $needle))
-                    ->orWhereHas('item', fn ($items) => $items->where('item_code', 'like', $needle)->orWhere('title', 'like', $needle));
+                $query->where(function ($search) use ($needle): void {
+                    $search->whereHas('source', fn ($sources) => $sources->where('name', 'like', $needle)->orWhere('reference', 'like', $needle))
+                        ->orWhereHas('item', fn ($items) => $items->where('item_code', 'like', $needle)->orWhere('title', 'like', $needle));
+                });
             })->latest()->paginate(20);
         return view('livewire.source-manager', [
             'reviews' => $reviews,

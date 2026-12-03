@@ -1,0 +1,1 @@
+source_file_or_workbook,source_sheet_or_table,source_column,source_type,target_table,target_column,target_type,transformation,required,default_or_null_policy,validation_rule,legacy_key_handling,reviewer,decision_status,notes

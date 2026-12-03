@@ -1,0 +1,52 @@
+<?php
+
+namespace App\Services;
+
+use Illuminate\Support\Facades\Schema;
+
+/** Applies persisted mail settings at application/worker boot, never edits .env. */
+final class RuntimeMailConfiguration
+{
+    public function apply(): string
+    {
+        try {
+            $hasSettings = Schema::hasTable('system_settings');
+        } catch (\Throwable) {
+            return 'deployment';
+        }
+        if (! $hasSettings) {
+            return 'deployment';
+        }
+
+        $settings = app(SettingsService::class);
+        if (! $settings->get('email.enabled')) {
+            config(['mail.default' => 'operations-suppressed']);
+            return 'disabled';
+        }
+
+        $host = strtolower(trim((string) $settings->get('email.host')));
+        $ready = in_array($host, config('operations.approved_smtp_hosts', []), true)
+            && in_array($settings->get('email.encryption'), ['tls', 'starttls'], true)
+            && $settings->hasSecret('email.password')
+            && filter_var((string) $settings->get('email.from_address'), FILTER_VALIDATE_EMAIL) !== false;
+        if (! $ready) {
+            config(['mail.default' => 'operations-suppressed']);
+            return 'pending';
+        }
+
+        $mode = (string) $settings->get('email.encryption');
+        config([
+            'mail.default' => 'smtp',
+            'mail.mailers.smtp.transport' => 'smtp',
+            'mail.mailers.smtp.scheme' => $mode === 'tls' ? 'smtps' : 'smtp',
+            'mail.mailers.smtp.host' => $host,
+            'mail.mailers.smtp.port' => (int) $settings->get('email.port'),
+            'mail.mailers.smtp.username' => (string) $settings->get('email.username'),
+            'mail.mailers.smtp.password' => (string) $settings->get('email.password'),
+            'mail.mailers.smtp.timeout' => (int) $settings->get('email.timeout'),
+            'mail.from.address' => (string) $settings->get('email.from_address'),
+            'mail.from.name' => (string) $settings->get('email.from_name'),
+        ]);
+        return 'active';
+    }
+}

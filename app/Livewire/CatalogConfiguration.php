@@ -19,8 +19,11 @@ class CatalogConfiguration extends Component
     public function saveCategory(): void
     {
         Gate::authorize('administration.system.manage');
+        $this->categoryName = trim($this->categoryName);
         $data = $this->validate(['categoryName' => ['required', 'string', 'max:120', Rule::unique('mboq_categories', 'name')]]);
-        $category = MboqCategory::query()->create(['name' => trim($data['categoryName']), 'slug' => Str::slug($data['categoryName']), 'is_active' => true]);
+        $slug = Str::slug($data['categoryName']);
+        if ($slug === '' || MboqCategory::query()->where('slug', $slug)->exists()) $slug .= '-'.Str::lower(Str::random(5));
+        $category = MboqCategory::query()->create(['name' => $data['categoryName'], 'slug' => $slug, 'is_active' => true]);
         if (class_exists(\App\Services\AuditLogger::class)) app(\App\Services\AuditLogger::class)->record('mboq.category.created', $category, [], ['name' => $category->name]);
         $this->reset('categoryName');
         $this->notice = 'Category added.';
@@ -29,6 +32,8 @@ class CatalogConfiguration extends Component
     public function saveUnit(): void
     {
         Gate::authorize('administration.system.manage');
+        $this->unitCode = mb_strtoupper(trim($this->unitCode));
+        $this->unitLabel = trim($this->unitLabel);
         $data = $this->validate([
             'unitCode' => ['required', 'string', 'max:24', Rule::unique('billing_units', 'code')],
             'unitLabel' => ['required', 'string', 'max:80'],

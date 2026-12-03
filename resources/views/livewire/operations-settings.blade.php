@@ -49,7 +49,7 @@
                     @endforeach
                 </div>
                 <div class="panel-footer" style="display:flex;gap:8px;justify-content:space-between;align-items:center">
-                    <span class="help-text">{{ collect($saved)->contains(true) ? 'Saved values exist. Service settings require runtime integration or worker refresh before they can be called active.' : 'Using the registered defaults until saved.' }}</span>
+                    <span class="help-text">@if($section === 'Commercial')Commercial controls are read by the business workflow on each action.@elseif(in_array($section, ['Email / SMTP', 'Redis and caching'], true)){{ collect($saved)->contains(true) ? 'Saved values require application/worker configuration refresh; this page reports actual active configuration separately.' : 'Using deployment defaults until saved.' }}@else{{ collect($saved)->contains(true) ? 'Saved for use by future documents; existing issued snapshots are unchanged.' : 'Using the registered defaults until saved.' }}@endif</span>
                     <x-ui-button type="submit" variant="primary">Save settings</x-ui-button>
                 </div>
             </form>

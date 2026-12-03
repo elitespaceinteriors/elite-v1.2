@@ -18,6 +18,7 @@ return new class extends Migration
         Schema::create('quotation_families', function (Blueprint $table): void {
             $table->id();
             $table->string('quotation_number', 64)->nullable()->unique();
+            $table->string('legacy_identifier', 180)->nullable()->index();
             $table->foreignId('client_id')->nullable()->constrained()->nullOnDelete();
             $table->foreignId('created_by')->constrained('users')->restrictOnDelete();
             $table->timestamps();
@@ -28,6 +29,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('quotation_family_id')->constrained('quotation_families')->cascadeOnDelete();
             $table->unsignedInteger('revision_number');
+            $table->string('legacy_identifier', 180)->nullable()->index();
             $table->foreignId('source_revision_id')->nullable()->constrained('quotation_revisions')->nullOnDelete();
             $table->foreignId('client_id')->nullable()->constrained()->nullOnDelete();
             $table->foreignId('committed_revision_id')->nullable()->unique()->constrained('quotation_revisions')->nullOnDelete();
@@ -125,6 +127,7 @@ return new class extends Migration
             $table->foreignId('client_id')->constrained()->restrictOnDelete();
             $table->foreignId('quotation_revision_id')->constrained()->restrictOnDelete();
             $table->string('po_number', 100);
+            $table->string('legacy_identifier', 180)->nullable()->index();
             $table->string('normalized_po_number', 100);
             $table->date('received_date');
             $table->foreignId('recorded_by')->constrained('users')->restrictOnDelete();

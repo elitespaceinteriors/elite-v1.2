@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class PurchaseOrder extends Model
 {
-    protected $fillable = ['client_id', 'quotation_revision_id', 'po_number', 'normalized_po_number', 'received_date', 'recorded_by', 'customer_attachment_path', 'commercial_snapshot'];
+    protected $fillable = ['client_id', 'quotation_revision_id', 'po_number', 'legacy_identifier', 'normalized_po_number', 'received_date', 'recorded_by', 'customer_attachment_path', 'commercial_snapshot'];
     protected function casts(): array { return ['received_date' => 'date', 'commercial_snapshot' => 'array']; }
     public function client(): BelongsTo { return $this->belongsTo(Client::class); }
     public function revision(): BelongsTo { return $this->belongsTo(QuotationRevision::class, 'quotation_revision_id'); }

@@ -5,10 +5,12 @@ namespace App\Livewire;
 use App\Models\ResourceDocument;
 use App\Services\AuditLogger;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 use Livewire\WithPagination;
+use Throwable;
 
 class ResourceLibrary extends Component
 {
@@ -76,14 +78,13 @@ class ResourceLibrary extends Component
             'external_url' => $validated['externalUrl'] ?: null,
         ]);
 
+        $previousPath = $resource->file_path;
+        $storedPath = null;
         if ($this->upload) {
             $storedPath = $this->upload->store('resources', 'local');
             if (! $storedPath) {
                 $this->addError('upload', 'The file could not be stored securely.');
                 return;
-            }
-            if ($resource->file_path) {
-                Storage::disk('local')->delete($resource->file_path);
             }
             $resource->file_path = $storedPath;
             $resource->original_filename = $this->upload->getClientOriginalName();
@@ -91,13 +92,25 @@ class ResourceLibrary extends Component
             $resource->size_bytes = $this->upload->getSize();
         }
 
-        $resource->save();
-        app(AuditLogger::class)->record(
-            $this->editingId ? 'resources.updated' : 'resources.created',
-            $resource,
-            $before,
-            $resource->only(['name', 'category', 'description', 'external_url', 'is_active', 'original_filename']),
-        );
+        try {
+            DB::transaction(function () use ($resource, $before): void {
+                $resource->save();
+                app(AuditLogger::class)->record(
+                    $this->editingId ? 'resources.updated' : 'resources.created',
+                    $resource,
+                    $before,
+                    $resource->only(['name', 'category', 'description', 'external_url', 'is_active', 'original_filename']),
+                );
+            });
+        } catch (Throwable $exception) {
+            if ($storedPath) {
+                Storage::disk('local')->delete($storedPath);
+            }
+            throw $exception;
+        }
+        if ($storedPath && $previousPath) {
+            Storage::disk('local')->delete($previousPath);
+        }
         $this->resetForm();
         session()->flash('resource_status', 'Resource saved.');
     }

@@ -33,11 +33,8 @@ class NetworkDiagnosticsTest extends TestCase
     public function test_redis_probe_refuses_unapproved_host_without_connecting(): void
     {
         config(['operations.approved_redis_hosts' => []]);
-        $settings = $this->createMock(SettingsService::class);
-        $settings->method('get')->willReturnMap([
-            ['redis.host', '127.0.0.1'],
-            ['redis.prefix', 'elite_mboq:'],
-        ]);
+        $settings = app(SettingsService::class);
+        $settings->set('redis.host', '127.0.0.1');
         $result = app(RedisConnectionTester::class)->test($settings);
 
         $this->assertFalse($result['ok']);

@@ -22,7 +22,15 @@ class ClientDirectoryService
             $record->save();
 
             $hasPrimary = collect($contacts)->contains(fn (array $contact): bool => (bool) ($contact['is_primary'] ?? false));
-            if ($hasPrimary) $record->contacts()->update(['is_primary' => false]);
+            if ($hasPrimary) {
+                $primarySeen = false;
+                foreach ($contacts as &$contact) {
+                    $contact['is_primary'] = (bool) ($contact['is_primary'] ?? false) && ! $primarySeen;
+                    $primarySeen = $primarySeen || $contact['is_primary'];
+                }
+                unset($contact);
+                $record->contacts()->update(['is_primary' => false]);
+            }
 
             foreach ($contacts as $contact) {
                 $contactId = $contact['id'] ?? null;
