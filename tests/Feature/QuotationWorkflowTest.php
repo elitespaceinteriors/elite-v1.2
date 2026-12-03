@@ -8,6 +8,7 @@ use App\Models\MboqCategory;
 use App\Models\MboqItem;
 use App\Models\QuotationDraft;
 use App\Models\QuotationFamily;
+use App\Models\QuotationRevision;
 use App\Models\PurchaseOrder;
 use App\Models\Role;
 use App\Models\User;
@@ -21,6 +22,7 @@ use Brick\Math\BigDecimal;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class QuotationWorkflowTest extends TestCase
@@ -68,6 +70,32 @@ class QuotationWorkflowTest extends TestCase
         self::assertSame('Synthetic desk', $revision->fresh()->lines()->firstOrFail()->title);
         self::assertTrue(BigDecimal::of((string) $revision->fresh()->lines()->firstOrFail()->selling_rate)->isEqualTo('100'));
         self::assertSame($revision->id, $this->workflow->commitDraft($this->creator, $draft, $draft->lock_version)->id);
+    }
+
+    public function test_quotation_editor_save_action_commits_the_draft_and_redirects_to_its_revision(): void
+    {
+        $component = Livewire::actingAs($this->creator)->test(\App\Livewire\QuotationEditor::class)
+            ->set('payload.client_id', $this->client->id)
+            ->set('payload.tax_percent', '5')
+            ->set('payload.lines', [[
+                'mboq_item_id' => $this->item->id,
+                'item_code' => $this->item->item_code,
+                'title' => $this->item->title,
+                'description' => $this->item->description,
+                'category_name' => $this->item->category->name,
+                'unit_name' => $this->item->unit->name,
+                'rate_approval_status' => $this->item->approval_status,
+                'quantity' => '1.0000',
+                'selling_rate' => '100.0000',
+                'custom_values' => [],
+                'custom_images' => [],
+            ]]);
+
+        $draftId = $component->get('draftId');
+        $component->call('commit')->assertRedirect();
+        $revision = QuotationRevision::query()->whereHas('family', fn ($query) => $query->where('client_id', $this->client->id))->firstOrFail();
+        $component->assertRedirect(route('quotations.show', $revision));
+        self::assertSame($revision->id, QuotationDraft::query()->findOrFail($draftId)->committed_revision_id);
     }
 
     public function test_revision_copies_a_committed_snapshot_and_keeps_previous_revision(): void
