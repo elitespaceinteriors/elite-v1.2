@@ -6,7 +6,7 @@ final class SmtpConnectionTester
 {
     public function __construct(private readonly HostAddressResolver $resolver) {}
 
-    /** @return array{ok:bool,message:string} */
+    /** @return array{ok:bool,message:string,ip?:string} */
     public function test(string $host, int $port, string $mode, int $timeout = 5): array
     {
         if (! in_array(strtolower($host), config('operations.approved_smtp_hosts', []), true)) {
@@ -34,7 +34,7 @@ final class SmtpConnectionTester
         try {
             stream_set_timeout($socket, $timeout);
             if ($mode === 'tls') {
-                return ['ok' => true, 'message' => 'TLS connection and certificate validation succeeded. SMTP authentication and email delivery were not tested.'];
+                return ['ok' => true, 'message' => 'TLS connection and certificate validation succeeded. SMTP authentication and email delivery were not tested.', 'ip' => $addresses[0]];
             }
 
             $greeting = $this->readReply($socket);
@@ -52,7 +52,7 @@ final class SmtpConnectionTester
             }
             $secured = @stream_socket_enable_crypto($socket, true, STREAM_CRYPTO_METHOD_TLS_CLIENT);
             return $secured === true
-                ? ['ok' => true, 'message' => 'STARTTLS and certificate validation succeeded. SMTP authentication and email delivery were not tested.']
+                ? ['ok' => true, 'message' => 'STARTTLS and certificate validation succeeded. SMTP authentication and email delivery were not tested.', 'ip' => $addresses[0]]
                 : ['ok' => false, 'message' => 'The SMTP TLS handshake failed certificate or protocol validation.'];
         } catch (\Throwable) {
             return ['ok' => false, 'message' => 'The SMTP diagnostic failed; server details were suppressed.'];

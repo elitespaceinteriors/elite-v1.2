@@ -10,16 +10,22 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Livewire\Component;
+use Livewire\Attributes\Url;
 use Livewire\WithPagination;
 
 class CatalogManager extends Component
 {
     use WithPagination;
 
+    #[Url(as: 'q', except: '')]
     public string $search = '';
+    #[Url(except: 'all')]
     public string $keywordMode = 'all';
+    #[Url(except: '')]
     public string $categoryFilter = '';
+    #[Url(except: '')]
     public string $unitFilter = '';
+    #[Url(except: '')]
     public string $approvalFilter = '';
     public string $sort = 'item_code';
     public string $direction = 'asc';

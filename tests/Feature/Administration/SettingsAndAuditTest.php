@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\SettingsService;
 use App\Services\RuntimeMailConfiguration;
+use App\Services\RuntimeCacheConfiguration;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Tests\TestCase;
@@ -107,6 +108,44 @@ class SettingsAndAuditTest extends TestCase
 
         $this->expectException(\Illuminate\Auth\Access\AuthorizationException::class);
         app(SettingsService::class)->set('email.enabled', false);
+    }
+
+    public function test_redis_cache_is_activated_only_after_a_matching_successful_test_and_keeps_other_drivers(): void
+    {
+        $user = $this->adminUser();
+        Auth::login($user);
+        config(['operations.approved_redis_hosts' => ['redis.example.test']]);
+        $settings = app(SettingsService::class);
+        $settings->set('redis.enabled', true);
+        $settings->set('redis.cache_enabled', true);
+        $settings->set('redis.host', 'redis.example.test');
+        $settings->set('redis.port', 6379);
+        $settings->set('redis.scheme', 'tls');
+        $settings->set('redis.database', 0);
+        $settings->set('redis.cache_database', 3);
+        $settings->set('redis.prefix', 'elite-test:');
+
+        $sessionDriver = config('session.driver');
+        $queueDriver = config('queue.default');
+        $runtime = app(RuntimeCacheConfiguration::class);
+        $this->assertSame('pending-test-database-fallback', $runtime->apply());
+        $this->assertSame('database', config('cache.default'));
+
+        \App\Models\OperationalCheck::query()->create([
+            'service' => 'redis', 'outcome' => 'passed', 'message' => 'synthetic probe',
+            'configuration_fingerprint' => $settings->configurationFingerprint('redis'),
+            'resolved_address' => '1.1.1.1', 'actor_id' => $user->id, 'created_at' => now(),
+        ]);
+        $this->assertSame('redis-failover-active', $runtime->apply());
+        $this->assertSame('operations_failover', config('cache.default'));
+        $this->assertSame('1.1.1.1', config('database.redis.cache.host'));
+        $this->assertSame('redis.example.test', config('database.redis.cache.context.stream.peer_name'));
+        $this->assertSame($sessionDriver, config('session.driver'));
+        $this->assertSame($queueDriver, config('queue.default'));
+
+        $settings->set('redis.host', 'different.example.test');
+        $this->assertSame('pending-test-database-fallback', $runtime->apply());
+        $this->assertSame('database', config('cache.default'));
     }
 
     public function test_disabled_application_mail_uses_the_no_delivery_driver(): void

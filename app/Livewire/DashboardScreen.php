@@ -22,7 +22,7 @@ class DashboardScreen extends Component
             : (($user->can('quotations.view_own') || $user->can('quotations.edit_own')) ? 'own' : null);
 
         $items = $this->count('mboq_items', $canSeeCatalog ? fn ($query) => $query->whereNull('archived_at') : null);
-        $approvedItems = $canSeeCatalog
+        $approvedItems = $user->can('mboq.rates.view')
             ? $this->count('mboq_items', fn ($query) => $query->whereNull('archived_at')->where('approval_status', 'approved'))
             : null;
         $pendingRates = $user->can('mboq.rates.view')
@@ -50,9 +50,15 @@ class DashboardScreen extends Component
             }
         }
 
-        $purchaseOrders = $user->can('purchase_orders.view')
-            ? $this->count('purchase_orders')
-            : null;
+        $purchaseOrders = null;
+        if ($user->can('purchase_orders.view') && $quotePermission && Schema::hasTable('purchase_orders')) {
+            $purchaseOrderQuery = DB::table('purchase_orders')
+                ->join('quotation_revisions', 'quotation_revisions.id', '=', 'purchase_orders.quotation_revision_id');
+            if ($quotePermission === 'own') {
+                $purchaseOrderQuery->where('quotation_revisions.prepared_by', $user->id);
+            }
+            $purchaseOrders = $purchaseOrderQuery->count();
+        }
         $recentQuotes = collect();
         if ($revisionQuery) {
             $recentQuotes = (clone $revisionQuery)

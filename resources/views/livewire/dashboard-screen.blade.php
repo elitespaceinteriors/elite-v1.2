@@ -7,9 +7,9 @@
     <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Workspace summaries">
         @can('mboq.items.view')
             <a class="panel block transition hover:border-blue-300" href="{{ route('mboq.items') }}"><div class="metric-label">MBOQ items</div><div class="metric-value">{{ number_format($items ?? 0) }}</div><div class="metric-note">Catalog records</div></a>
-            <a class="panel block transition hover:border-blue-300" href="{{ route('mboq.items', ['approvalFilter' => 'approved']) }}"><div class="metric-label">Approved items</div><div class="metric-value">{{ number_format($approvedItems ?? 0) }}</div><div class="metric-note">Approved catalog rates</div></a>
         @endcan
         @can('mboq.rates.view')
+            <a class="panel block transition hover:border-blue-300" href="{{ route('mboq.items', ['approvalFilter' => 'approved']) }}"><div class="metric-label">Approved items</div><div class="metric-value">{{ number_format($approvedItems ?? 0) }}</div><div class="metric-note">Approved catalog rates</div></a>
             <a class="panel block transition hover:border-blue-300" href="{{ route('mboq.rate-review') }}"><div class="metric-label">Items pending review</div><div class="metric-value">{{ number_format($pendingRates ?? 0) }}</div><div class="metric-note">Review rate evidence</div></a>
         @endcan
         @if(! is_null($drafts) && (auth()->user()->can('quotations.create') || auth()->user()->can('quotations.edit_own') || auth()->user()->can('quotations.edit_all')))

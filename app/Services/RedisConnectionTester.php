@@ -9,7 +9,7 @@ final class RedisConnectionTester
 {
     public function __construct(private readonly HostAddressResolver $resolver) {}
 
-    /** @return array{ok:bool,message:string} */
+    /** @return array{ok:bool,message:string,ip?:string} */
     public function test(SettingsService $settings): array
     {
         $host = strtolower(trim((string) $settings->get('redis.host')));
@@ -44,7 +44,7 @@ final class RedisConnectionTester
             $read = $connection->get($key);
             $connection->del($key);
             return $read === 'ok'
-                ? ['ok' => true, 'message' => 'Redis connection and scoped write/read/delete succeeded.']
+                ? ['ok' => true, 'message' => 'Redis connection and scoped write/read/delete succeeded.', 'ip' => $addresses[0]]
                 : ['ok' => false, 'message' => 'Redis connection succeeded but the scoped cache round-trip failed.'];
         } catch (\Throwable) {
             try {

@@ -39,6 +39,7 @@ class SystemHealth extends Component
                 ['Database', $database, $database === 'Connected' ? 'healthy' : 'failed'],
                 ['Storage', is_writable(storage_path()) ? 'Writable' : 'Not writable', is_writable(storage_path()) ? 'healthy' : 'failed'],
                 ['Cache', 'Configured driver: '.(string) config('cache.default'), 'info'],
+                ['Redis cache mode', (string) config('operations.cache_status', 'deployment-managed'), 'info'],
                 ['Redis', $redis, str_contains($redis, 'passed') || str_starts_with($redis, 'Disabled') ? 'healthy' : 'warning'],
                 ['SMTP', $smtp, str_contains($smtp, 'passed') || str_starts_with($smtp, 'Disabled') ? 'healthy' : 'warning'],
                 ['Queue', 'Configured driver: '.(string) config('queue.default').'; worker status is deployment-managed.', 'info'],

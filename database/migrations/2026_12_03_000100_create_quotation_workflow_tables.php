@@ -76,6 +76,7 @@ return new class extends Migration
             $table->string('review_status', 24)->default('draft')->index();
             $table->text('terms')->nullable();
             $table->text('inclusions')->nullable();
+            $table->text('exclusions')->nullable();
             $table->text('internal_notes')->nullable();
             $table->foreignId('prepared_by')->constrained('users')->restrictOnDelete();
             $table->foreignId('reviewed_by')->nullable()->constrained('users')->nullOnDelete();

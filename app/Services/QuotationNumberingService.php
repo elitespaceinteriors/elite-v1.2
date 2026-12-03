@@ -13,13 +13,13 @@ use Illuminate\Validation\ValidationException;
 final class QuotationNumberingService
 {
     /** Allocate only within the transaction that creates the first committed revision. */
-    public function allocate(): array
+    public function allocate(string $seriesName = 'standard'): array
     {
         $today = now();
         $startYear = $today->month >= 4 ? $today->year : $today->year - 1;
         $financialYear = substr((string) $startYear, -2).'-'.substr((string) ($startYear + 1), -2);
 
-        $series = QuotationNumberSeries::query()->where('is_active', true)->orderBy('id')->lockForUpdate()->first();
+        $series = QuotationNumberSeries::query()->where('series_name', $seriesName)->where('is_active', true)->lockForUpdate()->first();
         if ($series === null) throw ValidationException::withMessages(['quotation_number' => 'Activate a quotation number series before committing a quotation.']);
 
         $sequence = QuotationSequence::query()->where('quotation_number_series_id', $series->id)->where('financial_year', $financialYear)->lockForUpdate()->first();
@@ -74,7 +74,7 @@ final class QuotationNumberingService
             if ($hasAllocations && ($locked->display_prefix !== $data['display_prefix'] || (int) $locked->start_sequence !== $data['start_sequence'])) {
                 throw ValidationException::withMessages(['series' => 'Prefix and starting sequence are locked after a number has been allocated. Create a separate series for future quotations.']);
             }
-            if ($locked->is_active && ! $active && ! QuotationNumberSeries::query()->where('is_active', true)->whereKeyNot($locked->id)->exists()) {
+            if ($locked->is_active && ! $active && ! QuotationNumberSeries::query()->where('is_active', true)->where('id', '!=', $locked->id)->exists()) {
                 throw ValidationException::withMessages(['is_active' => 'At least one quotation number series must remain active.']);
             }
             $locked->fill($data + ['is_active' => $active])->save();

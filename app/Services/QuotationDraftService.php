@@ -24,6 +24,8 @@ final class QuotationDraftService
         $this->access->assertMayCreate($user);
         $payload = $this->emptyPayload();
         $payload['tax_percent'] = (string) app(SettingsService::class)->get('commercial.default_tax_percent');
+        $defaultTemplate = \App\Models\CommercialTemplate::query()->where('is_active', true)->where('is_default', true)->first();
+        if ($defaultTemplate) $payload = $this->applyTemplate($payload, $defaultTemplate);
         return QuotationDraft::query()->create(['created_by' => $user->id, 'payload' => $payload, 'last_saved_at' => now()]);
     }
 
@@ -43,6 +45,10 @@ final class QuotationDraftService
             'tax_percent' => (string) $source->tax_percent,
             'terms' => $source->terms,
             'inclusions' => $source->inclusions,
+            'exclusions' => $source->exclusions,
+            'commercial_template_id' => $source->commercial_template_id,
+            'commercial_template_snapshot' => $source->commercial_template_snapshot,
+            'series_name' => $source->family->numberSeries?->series_name ?? 'standard',
             'internal_notes' => $source->internal_notes,
             'revision_reason' => $reason,
             'lines' => $source->lines()->with('customValues')->get()->map(function ($line) use ($columns): array {
@@ -122,13 +128,16 @@ final class QuotationDraftService
     /** @return array<string, mixed> */
     public function emptyPayload(): array
     {
-        return ['client_id' => null, 'project_name' => '', 'location' => '', 'subject' => '', 'reference' => '', 'tax_percent' => '0', 'terms' => '', 'inclusions' => '', 'internal_notes' => '', 'revision_reason' => '', 'lines' => [], 'custom_columns' => []];
+        return ['client_id' => null, 'commercial_template_id' => null, 'commercial_template_snapshot' => null, 'series_name' => 'standard', 'project_name' => '', 'location' => '', 'subject' => '', 'reference' => '', 'tax_percent' => '0', 'terms' => '', 'inclusions' => '', 'exclusions' => '', 'internal_notes' => '', 'revision_reason' => '', 'lines' => [], 'custom_columns' => []];
     }
 
     private function rules(): array
     {
         return [
             'client_id' => ['nullable', 'integer', 'exists:clients,id'],
+            'commercial_template_id' => ['nullable', 'integer', 'exists:commercial_templates,id'],
+            'commercial_template_snapshot' => ['nullable', 'array'],
+            'series_name' => ['required', 'string', 'max:64', 'exists:quotation_number_series,series_name'],
             'project_name' => ['nullable', 'string', 'max:180'],
             'location' => ['nullable', 'string', 'max:180'],
             'subject' => ['nullable', 'string', 'max:240'],
@@ -136,6 +145,7 @@ final class QuotationDraftService
             'tax_percent' => ['required', 'numeric', 'between:0,100', 'decimal:0,4'],
             'terms' => ['nullable', 'string', 'max:20000'],
             'inclusions' => ['nullable', 'string', 'max:20000'],
+            'exclusions' => ['nullable', 'string', 'max:20000'],
             'internal_notes' => ['nullable', 'string', 'max:10000'],
             'revision_reason' => ['nullable', 'string', 'max:500'],
             'lines' => ['required', 'array', 'max:500'],
@@ -200,6 +210,17 @@ final class QuotationDraftService
             $line['rate_approval_status'] = (string) $item->approval_status;
         }
         unset($line);
+        return $payload;
+    }
+
+    /** @param array<string, mixed> $payload @return array<string, mixed> */
+    public function applyTemplate(array $payload, \App\Models\CommercialTemplate $template): array
+    {
+        $payload['commercial_template_id'] = $template->id;
+        $payload['commercial_template_snapshot'] = ['name' => $template->name, 'terms' => $template->terms, 'inclusions' => $template->inclusions, 'exclusions' => $template->exclusions];
+        $payload['terms'] = $template->terms ?? '';
+        $payload['inclusions'] = $template->inclusions ?? '';
+        $payload['exclusions'] = $template->exclusions ?? '';
         return $payload;
     }
 }

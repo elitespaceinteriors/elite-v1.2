@@ -39,6 +39,9 @@ final class QuotationWorkflowService
             if (empty($payload['lines'])) throw ValidationException::withMessages(['lines' => 'Add at least one line before saving the quotation.']);
             $payload = Validator::make($payload, [
                 'client_id' => ['required', 'integer', 'exists:clients,id'],
+                'commercial_template_id' => ['nullable', 'integer', 'exists:commercial_templates,id'],
+                'commercial_template_snapshot' => ['nullable', 'array'],
+                'series_name' => ['required', 'string', 'max:64', 'exists:quotation_number_series,series_name'],
                 'project_name' => ['nullable', 'string', 'max:180'],
                 'location' => ['nullable', 'string', 'max:180'],
                 'subject' => ['nullable', 'string', 'max:240'],
@@ -46,10 +49,12 @@ final class QuotationWorkflowService
                 'tax_percent' => ['required', 'numeric', 'between:0,100', 'decimal:0,4'],
                 'terms' => ['nullable', 'string', 'max:20000'],
                 'inclusions' => ['nullable', 'string', 'max:20000'],
+                'exclusions' => ['nullable', 'string', 'max:20000'],
                 'internal_notes' => ['nullable', 'string', 'max:10000'],
                 'revision_reason' => ['nullable', 'string', 'max:500'],
                 'lines' => ['required', 'array', 'min:1', 'max:500'],
                 'lines.*.mboq_item_id' => ['nullable', 'integer', 'exists:mboq_items,id'],
+                'lines.*.source_line_id' => ['nullable', 'integer', 'exists:quotation_lines,id'],
                 'lines.*.item_code' => ['nullable', 'string', 'max:80'],
                 'lines.*.title' => ['required', 'string', 'max:240'],
                 'lines.*.description' => ['nullable', 'string', 'max:10000'],
@@ -77,8 +82,10 @@ final class QuotationWorkflowService
                 $revisionNumber = ((int) $family->revisions()->max('revision_number')) + 1;
             } else {
                 $this->access->assertMayCreate($user);
+                $allocation = $this->numbering->allocate($payload['series_name'] ?? 'standard');
                 $family = QuotationFamily::query()->create([
-                    'quotation_number' => $this->numbering->nextBaseNumber(),
+                    'quotation_number' => $allocation['quotation_number'],
+                    'quotation_number_series_id' => $allocation['series_id'],
                     'client_id' => $client->id,
                     'created_by' => $user->id,
                 ]);
@@ -90,6 +97,8 @@ final class QuotationWorkflowService
                 'revision_number' => $revisionNumber,
                 'source_revision_id' => $source?->id,
                 'client_id' => $client->id,
+                'commercial_template_id' => $payload['commercial_template_id'] ?? null,
+                'commercial_template_snapshot' => $payload['commercial_template_snapshot'] ?? null,
                 'client_snapshot' => $this->clientSnapshot($client),
                 'project_name' => $payload['project_name'] ?? null,
                 'location' => $payload['location'] ?? null,
@@ -101,6 +110,7 @@ final class QuotationWorkflowService
                 'review_status' => 'draft',
                 'terms' => $payload['terms'] ?? null,
                 'inclusions' => $payload['inclusions'] ?? null,
+                'exclusions' => $payload['exclusions'] ?? null,
                 'internal_notes' => $payload['internal_notes'] ?? null,
                 'prepared_by' => $user->id,
                 'revision_reason' => $payload['revision_reason'] ?? null,

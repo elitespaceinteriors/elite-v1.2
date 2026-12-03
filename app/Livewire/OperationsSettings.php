@@ -97,7 +97,7 @@ class OperationsSettings extends Component
             (string) $settings->get('email.encryption'),
             (int) $settings->get('email.timeout'),
         );
-        $this->storeCheck('smtp', $result['ok'], $result['message']);
+        $this->storeCheck('smtp', $result['ok'], $result['message'], $result['ip'] ?? null);
         $this->notice = $result['message'];
         $this->noticeTone = $result['ok'] ? 'success' : 'warning';
     }
@@ -174,7 +174,7 @@ class OperationsSettings extends Component
         abort_if(RateLimiter::tooManyAttempts('ops-redis-test:'.auth()->id(), 5), 429, 'Redis diagnostics are rate limited.');
         RateLimiter::hit('ops-redis-test:'.auth()->id(), 60);
         $result = app(RedisConnectionTester::class)->test(app(SettingsService::class));
-        $this->storeCheck('redis', $result['ok'], $result['message']);
+        $this->storeCheck('redis', $result['ok'], $result['message'], $result['ip'] ?? null);
         $this->notice = $result['message'];
         $this->noticeTone = $result['ok'] ? 'success' : 'warning';
     }
@@ -298,12 +298,14 @@ class OperationsSettings extends Component
             ->mapWithKeys(fn (array $definition, string $key): array => [$key => isset($stored[$key])])->all();
     }
 
-    private function storeCheck(string $service, bool $ok, string $message): void
+    private function storeCheck(string $service, bool $ok, string $message, ?string $resolvedAddress = null): void
     {
         OperationalCheck::query()->create([
             'service' => $service,
             'outcome' => $ok ? 'passed' : 'failed',
             'message' => Str::limit($message, 240, ''),
+            'configuration_fingerprint' => app(SettingsService::class)->configurationFingerprint($service),
+            'resolved_address' => $resolvedAddress,
             'actor_id' => auth()->id(),
             'created_at' => now(),
         ]);

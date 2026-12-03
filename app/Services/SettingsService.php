@@ -25,7 +25,11 @@ final class SettingsService
             return ($definition['secret'] ?? false) ? null : $definition['default'];
         }
 
-        $value = $row->is_encrypted ? Crypt::decryptString((string) $row->value) : (string) $row->value;
+        try {
+            $value = $row->is_encrypted ? Crypt::decryptString((string) $row->value) : (string) $row->value;
+        } catch (\Throwable) {
+            return null;
+        }
 
         return match ($definition['type']) {
             'boolean' => $value === '1',
@@ -41,7 +45,16 @@ final class SettingsService
         $definition = SettingsCatalog::definitions()[$key] ?? null;
         abort_if($definition === null || ! ($definition['secret'] ?? false), 404);
 
-        return SystemSetting::query()->where('key', $key)->whereNotNull('value')->exists();
+        $row = SystemSetting::query()->where('key', $key)->whereNotNull('value')->first();
+        if (! $row) {
+            return false;
+        }
+        try {
+            Crypt::decryptString((string) $row->value);
+            return true;
+        } catch (\Throwable) {
+            return false;
+        }
     }
 
     public function configurationFingerprint(string $service): string
