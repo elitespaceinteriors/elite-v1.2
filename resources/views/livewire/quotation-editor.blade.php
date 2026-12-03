@@ -1,4 +1,4 @@
-<div class="space-y-5">
+<div class="min-w-0 space-y-5">
     <header class="flex flex-wrap items-start justify-between gap-4">
         <div>
             <p class="text-xs uppercase tracking-wide text-slate-500">Quotations / Working draft</p>
@@ -23,8 +23,8 @@
         </div>
     @endif
 
-    <div class="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <div class="space-y-5">
+    <div class="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(280px,360px)]">
+        <div class="min-w-0 space-y-5">
             <section class="rounded-md border border-slate-200 bg-white p-4">
                 <h2 class="mb-3 text-base font-semibold text-slate-900">Quotation details</h2>
                 <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -140,7 +140,7 @@
             </section>
         </div>
 
-        <aside class="self-start rounded-md border border-slate-200 bg-white p-4 xl:sticky xl:top-4">
+        <aside class="min-w-0 self-start rounded-md border border-slate-200 bg-white p-4 xl:sticky xl:top-4">
             <h2 class="text-base font-semibold text-slate-900">Live summary</h2>
             <dl class="mt-4 space-y-3 text-sm"><div class="flex justify-between gap-2"><dt class="text-slate-600">Subtotal</dt><dd class="font-medium tabular-nums">{{ $totals['subtotal'] ?? '—' }}</dd></div><div class="flex justify-between gap-2"><dt class="text-slate-600">Tax amount</dt><dd class="font-medium tabular-nums">{{ $totals['tax_amount'] ?? '—' }}</dd></div><div class="flex justify-between gap-2 border-t border-slate-200 pt-3"><dt class="font-semibold text-slate-900">Grand total</dt><dd class="font-semibold tabular-nums text-slate-900">{{ $totals['grand_total'] ?? '—' }}</dd></div></dl>
             <p class="mt-4 text-xs text-slate-500">This preview is recalculated on the server. Committing the quotation stores a separate immutable revision.</p>

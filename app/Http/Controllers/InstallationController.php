@@ -105,6 +105,9 @@ final class InstallationController extends Controller
             } else {
                 $data = $request->validate(['tenant_id' => 'required|uuid', 'client_id' => 'required|uuid', 'client_secret' => 'required|string|max:2048', 'app_url' => 'required|url:https|max:1024']);
                 $url = rtrim($data['app_url'], '/');
+                if ($url !== $request->getSchemeAndHttpHost()) {
+                    return back()->with('setup_error', 'Application URL must match the HTTPS origin currently serving this installer. Configure trusted proxies correctly if HTTPS terminates at a proxy.');
+                }
                 // No arbitrary metadata endpoints: the OIDC service uses Microsoft's fixed origin and the validated tenant UUID.
                 $setup->writeEnvironment(['APP_URL' => $url, 'MICROSOFT_TENANT_ID' => strtolower($data['tenant_id']), 'MICROSOFT_TENANT_IDS' => strtolower($data['tenant_id']), 'MICROSOFT_CLIENT_ID' => $data['client_id'], 'MICROSOFT_CLIENT_SECRET' => $data['client_secret'], 'MICROSOFT_REDIRECT_URI' => $url.'/auth/microsoft/callback']);
                 config(['services.microsoft.tenant_id' => strtolower($data['tenant_id']), 'services.microsoft.tenant_ids' => [strtolower($data['tenant_id'])], 'services.microsoft.client_id' => $data['client_id'], 'services.microsoft.client_secret' => $data['client_secret'], 'services.microsoft.redirect' => $url.'/auth/microsoft/callback']);
@@ -138,12 +141,14 @@ final class InstallationController extends Controller
 
     public function localLogin(Request $request): mixed
     {
+        abort_unless($request->isSecure() || app()->environment(['local', 'testing']), 403, 'Administrator sign-in requires HTTPS.');
         abort_unless(is_file(app(InstallationService::class)->path('installed.lock')), 404);
         return view('installation.local-login');
     }
 
     public function authenticate(Request $request): mixed
     {
+        abort_unless($request->isSecure() || app()->environment(['local', 'testing']), 403, 'Administrator sign-in requires HTTPS.');
         abort_unless(app(InstallationService::class)->installed(), 404);
         $data = $request->validate(['email' => 'required|email|max:255', 'password' => 'required|string|max:1024']);
         $user = User::query()->where('email', strtolower($data['email']))->where('local_admin', true)->where('status', 'active')->first();

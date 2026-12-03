@@ -42,6 +42,8 @@ Restrained enterprise workspace: white and cool neutral surfaces, dark readable 
 | Page gutter | `24px` desktop, `16px` tablet, `12px` phone |
 | Breakpoints | `640px`, `768px`, `1024px`, `1280px` |
 
+Content panels and dashboard metric cards use **16px internal padding**. Page-level content uses 20px section spacing; form fields and compact grouped controls use 12px spacing. Wide data tables must scroll inside their own panel, and split layouts must set `min-width: 0` on grid children so they cannot create page-wide horizontal scrolling. At phone widths, multi-column forms and summary panels stack into one column.
+
 ## Status treatment
 
 Pair a short text label with a subtle tinted background and border. Approved/success uses green, review/warning uses amber, rejected/denied/error uses red, informational/draft uses blue or neutral. Contrast must remain readable; color never carries meaning alone.
