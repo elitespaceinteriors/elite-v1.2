@@ -69,7 +69,7 @@ final class InstallationController extends Controller
                 }
                 $state['step']++;
             } elseif ($state['step'] === 5) {
-                $data = $request->validate(['name' => 'required|string|max:255', 'email' => 'required|email|max:255', 'password' => ['required', 'confirmed', Password::min(14)->mixedCase()->numbers()->symbols()]]);
+                $data = $request->validate(['name' => 'required|string|max:255', 'email' => 'required|email|max:255', 'password' => ['required', 'string', 'max:1024', 'confirmed', Password::min(14)->mixedCase()->numbers()->symbols()]]);
                 if (User::query()->exists()) { return back()->with('setup_error', 'This database already has user accounts. Setup will not replace an administrator.'); }
                 $state['admin'] = ['name' => $data['name'], 'email' => strtolower($data['email']), 'password' => Hash::make($data['password'])];
                 $state['step'] = 6;

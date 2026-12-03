@@ -112,4 +112,12 @@ class InstallationSecurityTest extends TestCase
         $this->get('http://localhost/administrator/login')->assertForbidden();
         $this->post('http://localhost/administrator/login', ['email' => 'owner@example.test', 'password' => 'secret'])->assertForbidden();
     }
+
+    public function test_database_retry_cannot_switch_to_another_target(): void
+    {
+        $state = $this->atStep(2, ['database_fingerprint' => hash('sha256', 'db.example.test|3306|first_database')]);
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('same selected database');
+        $this->setup->database(['host' => 'db.example.test', 'port' => 3306, 'database' => 'different_database', 'username' => 'synthetic', 'password' => 'synthetic'], $state);
+    }
 }

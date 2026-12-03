@@ -90,6 +90,10 @@ final class InstallationService
 
     public function database(array $data, array &$state): void
     {
+        $fingerprint = hash('sha256', $data['host'].'|'.$data['port'].'|'.$data['database']);
+        if (isset($state['database_fingerprint']) && ! hash_equals($state['database_fingerprint'], $fingerprint)) {
+            throw new RuntimeException('An interrupted installation must resume on the same selected database.');
+        }
         $local = in_array($data['host'], ['localhost', '127.0.0.1', '::1'], true);
         $ca = $data['ca'] ?? '';
         if (! $local && (! $ca || ! is_file($ca) || ! is_readable($ca))) { throw new RuntimeException('Remote databases require a readable server CA bundle.'); }
@@ -97,7 +101,6 @@ final class InstallationService
         if ($ca) { $options[PDO::MYSQL_ATTR_SSL_CA] = $ca; $options[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = true; }
         $pdo = new PDO('mysql:host='.$data['host'].';port='.$data['port'].';dbname='.$data['database'].';charset=utf8mb4', $data['username'], $data['password'], $options);
         if (! $local && ! ($pdo->query("SHOW SESSION STATUS LIKE 'Ssl_cipher'")->fetch(PDO::FETCH_NUM)[1] ?? '')) { throw new RuntimeException('Encrypted database transport is required.'); }
-        $fingerprint = hash('sha256', $data['host'].'|'.$data['port'].'|'.$data['database']);
         $count = (int) $pdo->query('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()')->fetchColumn();
         if ($count > 0 && ($state['database_fingerprint'] ?? null) !== $fingerprint) { throw new RuntimeException('Select a new empty database. Existing databases are never overwritten.'); }
         $state['database_fingerprint'] = $fingerprint;

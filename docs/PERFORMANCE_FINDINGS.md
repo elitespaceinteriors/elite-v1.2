@@ -15,7 +15,7 @@ The resolver now holds a snapshot only in a request-scoped service, keyed by the
 
 Dashboard catalog totals now use one aggregate query rather than three count queries; quotation status totals use one grouped query rather than five. Repeated table-existence probes were removed from the migrated application dashboard. Unauthorized catalog/quotation counts are neither queried nor exposed. Tenant/owner scoping remains on quotation, draft, purchase-order and activity queries. The new dashboard authorization regression test passed together with the resolver tests (9 tests, 25 assertions).
 
-The full existing suite passed after the performance changes (61 tests, 246 assertions); the additional dashboard regression was then run in the focused set above. The integration owner runs the final combined suite after other agents finish.
+The final combined suite passed after installer hardening (72 tests, 301 assertions). This includes the authorization resolver and dashboard regression coverage.
 
 ## Local synthetic catalog benchmark
 

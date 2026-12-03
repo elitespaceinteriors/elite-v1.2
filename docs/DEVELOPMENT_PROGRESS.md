@@ -1,7 +1,7 @@
 # Development progress
 
 **Current phase:** Phases 1, 2 and 3 implemented locally.
-**Gate status:** Implementation and local automated checks are complete. A local browser smoke check reached the sign-in screen and synthetic demo dashboard. Full workflow/browser acceptance and production-runtime checks remain outstanding; no deployment was performed.
+**Gate status:** Phases 2 and 3 are implemented locally. Automated and installer security checks pass. Browser checks covered all Phase 2/3 route surfaces, quotation draft editing/autosave, and administrative settings/read-only screens. Empty catalog/rate/PO/resource/source/saved-register states prevented exercising several record-driven flows. Responsive breakpoint, keyboard and accessibility acceptance remain outstanding. No application deployment was performed.
 
 ## Phase 1 — Foundation, UI and access control
 
@@ -36,14 +36,14 @@
 
 ## Verification and limits
 
-- Automated suite: **60 tests, 242 assertions passed** on local synthetic SQLite data.
+- Automated suite: **72 tests, 301 assertions passed** on local synthetic SQLite data, including installation unlock/security, retry, and completion safeguards.
 - The user-designated fresh Hostinger MariaDB 11.8.9 database was confirmed empty, migrated successfully, and seeded with synthetic reference/access data: 39 tables; 7 roles, 36 permissions, 9 categories, 11 billing units; no client or MBOQ business records. A certificate-verified TLS connection and Laravel migration status check succeeded.
 - Phase 3 focused coverage: 23 tests, 80 assertions; views compiled and admin routes were listed.
 - Frontend build passed; the local catalog benchmark is recorded in `PERFORMANCE_FINDINGS.md`.
 - No SMTP/Redis endpoints or Microsoft tenant were configured or contacted. The Hostinger database has schema and synthetic seed data only; no app deployment or historical data import occurred.
-- Browser login and synthetic demo dashboard rendered successfully on the local preview. Full browser acceptance across business workflows and responsive/accessibility checks remains outstanding.
+- Browser checks: dashboard, catalog, rate review, categories/units, clients, drafts, saved quotations, purchase orders, resources, sources, and all admin routes rendered. A synthetic client and custom-line quotation draft were created in the local preview; the draft showed a saved state and server-calculated summary. Admin forms and filters rendered without saving changes. The quotation layout was constrained to prevent page-wide overflow and keep the line table in a local scroller. Empty data prevented exercising catalog/rate approval, quotation approval/issue, PO, resource and source record workflows. Explicit mobile/keyboard/accessibility checks remain outstanding.
 - No export file was opened, parsed, imported, modified, or used as a fixture. Historical source field mappings remain unverified.
 
 ## Remaining before deployment
 
-Complete browser verification across business workflows, responsive layouts, keyboard and accessibility behavior; validate target hosting PHP/runtime behavior, concurrency and query plans; configure and test the approved Entra tenant; validate SMTP/Redis only after authorized endpoint allowlisting; exercise backup restore; and obtain owner review of unresolved commercial details and manual data mappings. The Hostinger schema and synthetic seeding are verified, but deployment and historical data work remain separate actions.
+Complete browser verification of record-driven workflows with synthetic catalog/rate/PO/resource/source records, responsive layouts, keyboard and accessibility behavior; validate target hosting PHP/runtime behavior, concurrency and query plans; configure and test the approved Entra tenant; validate SMTP/Redis only after authorized endpoint allowlisting; exercise backup restore; and obtain owner review of unresolved commercial details and manual data mappings. Local browser QA used synthetic records only. Deployment and historical data work remain separate actions.
