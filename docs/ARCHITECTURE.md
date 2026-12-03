@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** Implemented locally as a modular Laravel monolith. No production services are configured.
+**Status:** Implemented locally as a modular Laravel monolith. A user-designated fresh Hostinger MariaDB is configured in ignored local `.env` and contains only the migrated schema and synthetic reference/access data. The application is not deployed.
 
 ## Runtime
 

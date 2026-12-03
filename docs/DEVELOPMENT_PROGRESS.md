@@ -37,12 +37,13 @@
 ## Verification and limits
 
 - Automated suite: **60 tests, 242 assertions passed** on local synthetic SQLite data.
+- The user-designated fresh Hostinger MariaDB 11.8.9 database was confirmed empty, migrated successfully, and seeded with synthetic reference/access data: 41 tables; 7 roles, 36 permissions, 9 categories, 11 billing units; no client or MBOQ business records.
 - Phase 3 focused coverage: 23 tests, 80 assertions; views compiled and admin routes were listed.
 - Frontend build passed; the local catalog benchmark is recorded in `PERFORMANCE_FINDINGS.md`.
-- No SMTP/Redis endpoints, Microsoft tenant, production database, or live hosting were configured or contacted.
-- Browser login request reached Laravel but failed while reading the SQLite-backed session table because the web PHP SAPI could not load the SQLite PDO driver. No screenshot or successful browser acceptance is claimed.
+- No SMTP/Redis endpoints or Microsoft tenant were configured or contacted. The Hostinger database has schema and synthetic seed data only; no app deployment or historical data import occurred.
+- Browser login request reached Laravel but failed while reading the MariaDB-backed session table because the web PHP SAPI could not load `pdo_mysql`. CLI PDO drivers work. No screenshot or successful browser acceptance is claimed.
 - No export file was opened, parsed, imported, modified, or used as a fixture. Historical source field mappings remain unverified.
 
 ## Remaining before deployment
 
-Complete a browser run with the correct PHP server extension configuration; verify on the target MySQL/MariaDB and hosting class; configure and test the approved Entra tenant; validate SMTP/Redis only after authorized endpoint allowlisting; exercise backup restore; and obtain owner review of unresolved commercial details and manual data mappings. Deployment and production data work require a separate explicit request.
+Complete browser verification after enabling `pdo_mysql` in the web PHP SAPI; validate target hosting PHP/runtime behavior, concurrency and query plans; configure and test the approved Entra tenant; validate SMTP/Redis only after authorized endpoint allowlisting; exercise backup restore; and obtain owner review of unresolved commercial details and manual data mappings. The Hostinger database migration is verified, but deployment and historical data work remain separate actions.

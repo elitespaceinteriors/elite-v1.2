@@ -28,7 +28,7 @@
 ## D-006 — Deployment runtime
 
 - **Decision needed:** Confirm host, PHP/extensions, database, HTTPS, scheduler/queue, secrets and backup support.
-- **State:** Pending; no deployment or production connection has occurred.
+- **State:** App deployment remains pending. A fresh Hostinger MariaDB 11.8.9 database was supplied by the user, confirmed empty, then migrated and seeded with synthetic reference/access rows. No production business data or app deployment occurred.
 
 ## D-007 — Quotation numbering
 

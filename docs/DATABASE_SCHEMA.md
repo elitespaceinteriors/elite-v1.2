@@ -1,6 +1,6 @@
 # Database schema
 
-**Status:** Implemented schema for the local Laravel application. No production database is configured. This document reflects the current migrations and synthetic fixtures only.
+**Status:** Implemented locally and migrated to the user-designated fresh Hostinger MariaDB 11.8.9 database. The database was empty before migration and contains synthetic access/reference seed data only, with no client or MBOQ records. No application deployment occurred.
 
 ## Table groups
 
@@ -48,4 +48,4 @@ erDiagram
 
 ## Operational considerations
 
-SQLite is used only for local automated tests and synthetic checks. Validate the full migration set, uniqueness behavior, locking/concurrency, query plans, decimal behavior and backup/restore against the selected MySQL/MariaDB version before production use. The export files were not opened or used.
+SQLite is used for automated tests; MariaDB 11.8.9 schema creation and synthetic seeding were also verified. Still validate concurrent locking behavior, query plans, decimal behavior under application traffic, hosting limits and backup/restore before operational use. The export files were not opened or used.

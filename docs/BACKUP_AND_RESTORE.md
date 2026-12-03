@@ -2,7 +2,7 @@
 
 ## Scope and current verification
 
-Backups must cover the relational database, private uploaded files (resources, quotation images, and customer PO attachments), retained generated documents, deployment configuration, and the Laravel encryption key. Phase 3 does not run or configure production backups. No production database or file storage was available in this workspace, so restore has not been executed; perform the first restore in an isolated staging environment before launch.
+Backups must cover the relational database, private uploaded files (resources, quotation images, and customer PO attachments), retained generated documents, deployment configuration, and the Laravel encryption key. Phase 3 does not run or configure backups. A fresh Hostinger MariaDB database now contains the migrated schema and synthetic reference/access data only; no production records or private files were loaded. No backup or restore drill has been executed; perform the first restore in an isolated staging environment before launch.
 
 ## Backup set
 
@@ -49,5 +49,5 @@ Rotate database, Entra, SMTP, and storage credentials through the secret manager
 ## Operations not yet configured
 
 - Backup schedule, retention duration, off-site destination, encryption mechanism, and recovery-time/objectives require organization decisions.
-- Hostinger plan, command-line access, database limits, and persistent worker support have not been verified.
+- Hostinger MariaDB 11.8.9 connection and schema migration were verified. Hosting plan limits, web runtime, command-line access, private storage, and persistent worker support remain unverified.
 - No backup job, restore command, production backup, or restore drill was run in this task.

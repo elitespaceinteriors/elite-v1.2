@@ -13,16 +13,17 @@
 | Admin route list | Present | Settings, audit, queue and health routes. |
 | `npm run build` | Passed after final UI integration | Local Vite production build. |
 | Catalog synthetic benchmark | See `PERFORMANCE_FINDINGS.md` | 10,000 synthetic rows, SQLite only; transaction rolled back. |
+| Hostinger MariaDB migration | Passed: 8 migration files, 41 tables | User-designated database was empty before migration. MariaDB 11.8.9; seeded 7 roles, 36 permissions, 9 categories and 11 billing units. No client/item business rows. Credentials remain in ignored local `.env` only. |
 
 ## Acceptance not yet exercised
 
-- Browser verification and screenshots for login, dashboard, each business workflow, admin screens, responsive layouts, keyboard and accessibility behavior. The local browser reached `/login` but Laravel failed on the SQLite-backed session query because the web PHP SAPI could not load SQLite PDO. The integrated app has not had a successful browser run.
+- Browser verification and screenshots for login, dashboard, each business workflow, admin screens, responsive layouts, keyboard and accessibility behavior. The browser reached `/login`, but the web PHP SAPI could not load `pdo_mysql` for the MariaDB-backed session query. CLI PDO drivers work; no successful browser run is claimed.
 - Real Microsoft Entra login; no tenant credentials or callback registration are configured.
-- MySQL/MariaDB behavior, concurrent users, hosting limits or database query plans.
+- Concurrent-user behavior, hosting limits or database query plans. Schema creation and synthetic seeding did pass against Hostinger MariaDB 11.8.9.
 - Live SMTP or Redis connectivity, email delivery, queue worker operation or real failover.
 - Backup creation/restore drill.
 - Manual historical migration or source reconciliation. Export files were removed and not opened, parsed, imported, modified or used as fixtures.
 
 ## Test environment
 
-PHPUnit runs against synthetic SQLite fixtures. Application data, settings and audit tests do not use production records. SMTP/Redis diagnostics are injected fakes; the automated suite does not make external network connections. Deployment remains planning only.
+PHPUnit runs against synthetic in-memory SQLite fixtures regardless of the local `.env` connection. Application data, settings and audit tests do not use production records. SMTP/Redis diagnostics are injected fakes; the automated suite does not make external network connections. Only schema migrations and synthetic seeders were applied to the user-designated fresh Hostinger database; the Laravel app was not deployed.
