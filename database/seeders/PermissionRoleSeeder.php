@@ -1,0 +1,34 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Auth\PermissionCatalog;
+use App\Models\Permission;
+use App\Models\Role;
+use Illuminate\Database\Seeder;
+
+class PermissionRoleSeeder extends Seeder
+{
+    public function run(): void
+    {
+        foreach (PermissionCatalog::all() as $key => $details) {
+            Permission::query()->firstOrCreate(['key' => $key], $details);
+        }
+
+        foreach ([
+            ['slug' => 'super-administrator', 'name' => 'Super Administrator', 'is_super_admin' => true],
+            ['slug' => 'administrator', 'name' => 'Administrator', 'is_super_admin' => false],
+            ['slug' => 'manager', 'name' => 'Manager', 'is_super_admin' => false],
+            ['slug' => 'estimator', 'name' => 'Estimator', 'is_super_admin' => false],
+            ['slug' => 'reviewer', 'name' => 'Reviewer', 'is_super_admin' => false],
+            ['slug' => 'member', 'name' => 'Member', 'is_super_admin' => false],
+            ['slug' => 'viewer', 'name' => 'Viewer', 'is_super_admin' => false],
+        ] as $attributes) {
+            $role = Role::query()->firstOrCreate(['slug' => $attributes['slug']], $attributes + ['description' => 'Initial configurable role.']);
+
+            if ($role->wasRecentlyCreated && $role->is_super_admin) {
+                $role->permissions()->sync(Permission::query()->pluck('id'));
+            }
+        }
+    }
+}
