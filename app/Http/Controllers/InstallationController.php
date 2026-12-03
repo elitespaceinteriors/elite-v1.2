@@ -21,15 +21,21 @@ final class InstallationController extends Controller
     {
         abort_unless($request->isSecure() || app()->environment(['local', 'testing']), 403, 'Installation requires HTTPS.');
         $state = $setup->state();
-        abort_unless(hash_equals($state['token_hash'], (string) $request->session()->get('installation.authorization', '')), 403, 'Unlock setup with the token generated on the server.');
+        abort_unless(hash_equals($state['token_hash'], (string) $request->session()->get('installation.authorization', '')), 403, 'This installer session is not authorized. Open setup in the browser that claimed it.');
         return $state;
     }
 
     public function show(Request $request, InstallationService $setup): mixed
     {
         abort_unless($request->isSecure() || app()->environment(['local', 'testing']), 403, 'Installation requires HTTPS.');
-        $state = $setup->state();
+        $fingerprint = hash_hmac('sha256', (string) $request->ip().'|'.(string) $request->userAgent(), (string) config('app.key'));
+        $state = $setup->claimForWeb($fingerprint, (string) $request->session()->get('installation.authorization', ''));
         $unlocked = hash_equals($state['token_hash'], (string) $request->session()->get('installation.authorization', ''));
+        if (! $unlocked) {
+            $request->session()->regenerate();
+            $request->session()->put('installation.authorization', $state['token_hash']);
+            $unlocked = true;
+        }
         return view('installation.wizard', ['step' => $unlocked ? $state['step'] : 0, 'requirements' => $unlocked ? $setup->requirements() : [], 'entraTested' => (bool) ($state['entra_tested'] ?? false)]);
     }
 

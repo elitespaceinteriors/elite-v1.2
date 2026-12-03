@@ -32,11 +32,51 @@ final class InstallationService
         return $token;
     }
 
+    /** Claim fresh setup from the first browser that opens the HTTPS installer. */
+    public function claimForWeb(string $fingerprint, string $sessionAuthorization): array
+    {
+        if (! is_dir($this->path('')) && ! @mkdir($this->path(''), 0700, true) && ! is_dir($this->path(''))) {
+            throw new RuntimeException('Could not create private installer storage.');
+        }
+
+        return $this->exclusively(function () use ($fingerprint, $sessionAuthorization): array {
+            if ($this->installed()) { abort(404); }
+            if (! is_file($this->path('state'))) { $this->prepare(); }
+
+            $state = $this->state(false);
+            $authorizedSession = $sessionAuthorization !== ''
+                && hash_equals((string) $state['token_hash'], $sessionAuthorization);
+            $claimedFingerprint = $state['web_claim_fingerprint'] ?? null;
+
+            if (! $authorizedSession && is_string($claimedFingerprint) && ! hash_equals($claimedFingerprint, $fingerprint)) {
+                abort(423, 'Setup is already claimed in another browser. Continue in the browser that opened it.');
+            }
+
+            $changed = false;
+            if (($state['expires_at'] ?? 0) < now()->timestamp) {
+                $state['token_hash'] = hash('sha256', Str::random(64));
+                $state['expires_at'] = now()->addMinutes((int) config('installation.token_lifetime_minutes'))->timestamp;
+                $changed = true;
+            }
+
+            if (! is_string($claimedFingerprint)) {
+                $state['web_claim_fingerprint'] = $fingerprint;
+                if (! $authorizedSession) {
+                    $state['token_hash'] = hash('sha256', Str::random(64));
+                }
+                $changed = true;
+            }
+
+            if ($changed) { $this->save($state); }
+            return $state;
+        });
+    }
+
     public function state(bool $checkExpiry = true): array
     {
         if ($this->installed() || ! is_file($this->path('state'))) { abort(404); }
         $state = json_decode(Crypt::decryptString(file_get_contents($this->path('state'))), true, 512, JSON_THROW_ON_ERROR);
-        if ($checkExpiry && ($state['expires_at'] ?? 0) < now()->timestamp) { abort(403, 'Setup expired. Run php artisan install:prepare to resume.'); }
+        if ($checkExpiry && ($state['expires_at'] ?? 0) < now()->timestamp) { abort(403, 'Setup expired. Reload the installer from the browser that claimed setup.'); }
         return $state;
     }
 

@@ -17,19 +17,13 @@ The guided installer prepares a new Elite MBOQ workspace. It checks the server, 
 
 5. On a fresh deployment, the first web request or Artisan command creates `.env` from `.env.example` when no installation lock or saved installer state exists. It sets production mode, disables debug output, generates a unique application key, and uses file-backed sessions/cache until setup is complete. The initial `APP_URL` is a placeholder; enter the HTTPS URL in the Microsoft Entra installer step. Keep `.env` private and writable while setup is running. Do not cache configuration yet; the installer checks that configuration cache is clear. A missing `.env` is never recreated automatically when saved installer state or an installation lock exists, because its original key protects that state and stored secrets; restore the matching environment file from a secure backup.
 6. Make Laravel's `storage/` and `bootstrap/cache/` writable by the application process. Protect `storage/app/private/installation` from public access; it stores encrypted temporary installer state and the completion lock.
-7. Run the installer on a single application node before adding load-balanced nodes. The setup token, progress and permanent installation lock are stored on that node's private local storage; the wizard is not a distributed setup lock.
+7. Run the installer on a single application node before adding load-balanced nodes. Installer progress and the permanent installation lock are stored on that node's private local storage; the wizard is not a distributed setup lock.
 8. Create a new, empty MySQL/MariaDB database and a least-privilege application account that can create and alter that database's tables. Prepare a readable CA bundle on the server when connecting to a remote database. Remote database TLS certificate verification is enforced.
 9. In Microsoft Entra, register a single-tenant web application. The exact redirect URI is `https://<your-domain>/auth/microsoft/callback`. Keep the tenant ID, client ID, and a current client secret available for the final installer step. The person completing the connection test must sign in with the administrator email entered in step 5.
 
-## Open and unlock the guided setup
+## Open the guided setup
 
-Run this command from the project directory on the production server:
-
-```sh
-php artisan install:prepare
-```
-
-The command creates a random, one-hour setup token and prints it once. Open `https://<your-domain>/install` and enter the token. If it expires or is lost, run the command again; it rotates the token and retains saved progress. Setup actions are serialized so two operators cannot run the same step at once.
+Visit `https://<your-domain>/install` (or the site root) in the browser you will use for setup. The first HTTPS visit creates private installer state and claims the wizard for that browser; no terminal command or setup token is required. Keep using the same browser through completion. If setup takes longer than the one-hour session, reload `/install` in that browser to renew it. Setup actions are serialized so two operators cannot run the same step at once.
 
 ## Complete the six steps
 
@@ -48,11 +42,11 @@ After the successful test, select **Complete installation**. The installer creat
 - Confirm the application sign-in page, dashboard, database connection, storage access, and Microsoft Entra sign-in. Confirm debug mode is off and HTTPS is enforced.
 - Configure and test Redis and SMTP in Administration settings if they were skipped. Redis is optional; email stays suppressed until its connection passes the endpoint checks.
 - Configure queue workers, scheduled tasks, log rotation, monitoring, and encrypted database/storage backups. Perform a restore drill before accepting business data.
-- Keep the setup token private. The wizard cannot be reopened after the installation lock is created; keep the local administrator password in the organization's password manager and use normal administrator controls for future changes.
+- The wizard cannot be reopened after the installation lock is created; keep the local administrator password in the organization's password manager and use normal administrator controls for future changes.
 
 ## Recovery and limitations
 
-If the setup token expires, rerun `php artisan install:prepare` on the server. The command refuses to prepare an already completed installation. Correct failed PHP or database checks and resume the same setup. To abandon a partial setup, have an operator with server access remove the private installer state and completion files only after confirming the selected database contains no valuable data; then prepare a fresh, empty database.
+If the browser setup session expires, reload `/install` from the browser that claimed setup. Correct failed PHP or database checks and resume the same setup. To abandon a partial setup, have an operator with server access remove the private installer state and completion files only after confirming the selected database contains no valuable data; then prepare a fresh, empty database.
 
 The wizard does not provision DNS, TLS certificates, Entra app registrations, hosting plans, backups, queue workers, or scheduled tasks. It does not import historical commercial records. Use the documented manual data-mapping process for any future migration.
 
