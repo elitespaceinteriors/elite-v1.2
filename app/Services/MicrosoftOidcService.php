@@ -37,7 +37,7 @@ final class MicrosoftOidcService
         $metadata = $http->get("{$root}/.well-known/openid-configuration")->throw()->json();
         $expectedIssuer = "https://login.microsoftonline.com/{$tenant}/v2.0";
 
-        if (($metadata['issuer'] ?? null) !== $expectedIssuer || ! $this->trustedJwksUri($metadata['jwks_uri'] ?? null)) {
+        if (($metadata['issuer'] ?? null) !== $expectedIssuer || ! $this->trustedJwksUri($metadata['jwks_uri'] ?? null, $tenant)) {
             throw new RuntimeException('Microsoft identity metadata is not trusted.');
         }
 
@@ -106,7 +106,7 @@ final class MicrosoftOidcService
         return strtolower($tenant);
     }
 
-    private function trustedJwksUri(mixed $uri): bool
+    private function trustedJwksUri(mixed $uri, string $tenant): bool
     {
         if (! is_string($uri)) {
             return false;
@@ -114,8 +114,8 @@ final class MicrosoftOidcService
 
         $parts = parse_url($uri);
         return ($parts['scheme'] ?? null) === 'https'
-            && ($parts['host'] ?? null) === 'login.microsoftonline.com'
-            && ($parts['path'] ?? null) === '/common/discovery/v2.0/keys';
+            && strtolower((string) ($parts['host'] ?? '')) === 'login.microsoftonline.com'
+            && strtolower((string) ($parts['path'] ?? '')) === '/'.strtolower($tenant).'/discovery/v2.0/keys';
     }
 
     private function base64Url(string $value): string

@@ -171,10 +171,10 @@ class MicrosoftAuthTest extends TestCase
         Http::fake([
             'https://login.microsoftonline.com/'.self::TENANT.'/v2.0/.well-known/openid-configuration' => Http::response([
                 'issuer' => 'https://login.microsoftonline.com/'.self::TENANT.'/v2.0',
-                'jwks_uri' => 'https://login.microsoftonline.com/common/discovery/v2.0/keys',
+                'jwks_uri' => 'https://login.microsoftonline.com/'.self::TENANT.'/discovery/v2.0/keys',
             ]),
             'https://login.microsoftonline.com/'.self::TENANT.'/oauth2/v2.0/token' => Http::response(['id_token' => $idToken, 'token_type' => 'Bearer']),
-            'https://login.microsoftonline.com/common/discovery/v2.0/keys' => Http::response($jwks),
+            'https://login.microsoftonline.com/'.self::TENANT.'/discovery/v2.0/keys' => Http::response($jwks),
         ]);
     }
 
