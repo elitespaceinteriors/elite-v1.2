@@ -1,0 +1,33 @@
+ELITE MBOQ — HOSTINGER INSTALLATION
+
+This release includes Laravel's Composer dependencies and the built browser assets. Do not run Composer, Artisan, npm, or shell commands on the hosting account.
+
+1. HOSTING REQUIREMENTS
+   Use PHP 8.3 or newer with the extensions detected by the setup wizard, an HTTPS domain, Apache mod_rewrite, and writable application storage. Create a new empty MySQL/MariaDB database in hPanel and allow the Hostinger database server to accept the website connection.
+
+2. UPLOAD THE APPLICATION
+   Extract every file and folder in this ZIP into the website's application directory. Keep the supplied root .htaccess and folder structure. Do not upload a local .env, database export, SQLite database, or installed.lock file. Ensure the web account can write .env, storage/, and bootstrap/cache/.
+
+3. OPEN THE INSTALLER
+   Visit https://YOUR-DOMAIN/install. On first load the application creates a protected .env with a fresh application key. The wizard checks the PHP version and required extensions. Fix any reported hosting requirement before continuing.
+
+4. DATABASE
+   Enter the MySQL/MariaDB host, port, database name, username, and password from hPanel. Use the database TLS hostname and CA details if the provider requires verified TLS. The installer requires an empty database; it creates the tables and reference rows.
+
+5. REDIS (OPTIONAL)
+   Configure and test Redis if available, or skip this step. Redis can be configured later in Administration settings.
+
+6. SMTP (OPTIONAL)
+   Configure and test SMTP if available, or skip this step. Email remains disabled until later configured and tested in Administration settings.
+
+7. SUPER ADMINISTRATOR
+   Enter the administrator's name, Microsoft account email, and a strong password. Setup will not replace existing user accounts.
+
+8. MICROSOFT ENTRA
+   Enter the HTTPS site URL, single-tenant directory ID, application ID, and client secret. In Entra, register the exact callback URL shown by the wizard and grant the required consent. Run the connection test and sign in with the administrator email entered in step 7.
+
+9. FINISH
+   Select Complete installation only after the Entra connection test succeeds. Sign in using the administrator account. Keep .env and storage/app/private/installation/ private; never include installed.lock in a fresh installation package.
+
+DEPLOYING AN UPDATE
+   Preserve the existing .env, database, storage/app/private/installation/installed.lock, customer uploads, and other runtime files. Replace application code and public/build assets without deleting persistent storage. Do not rerun the fresh-install wizard against an existing database.
