@@ -1,3 +1,4 @@
+<x-layouts.app>
 <div class="space-y-5">
     <header class="flex flex-wrap items-end justify-between gap-4">
         <div><p class="text-xs uppercase tracking-wide text-slate-500">Quotations</p><h1 class="mt-1 text-xl font-semibold text-slate-900">{{ $mode === 'drafts' ? 'Working drafts' : 'Saved quotations' }}</h1><p class="mt-1 text-sm text-slate-600">{{ $mode === 'drafts' ? 'Resume your saved work; each draft has a visible last-save time.' : 'Committed immutable quotation revisions and their commercial status.' }}</p></div>
@@ -23,3 +24,4 @@
         <div class="border-t border-slate-200 p-4">{{ $records->links() }}</div>
     </div>
 </div>
+</x-layouts.app>
