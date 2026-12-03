@@ -16,6 +16,7 @@ return [
     'name' => env('APP_NAME', 'Laravel'),
 
     'dev_auth_enabled' => (bool) env('DEV_AUTH_ENABLED', false),
+    'ui_showcase_enabled' => (bool) env('UI_SHOWCASE_ENABLED', false),
 
     /*
     |--------------------------------------------------------------------------
