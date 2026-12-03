@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** Implemented locally as a modular Laravel monolith. A user-designated fresh Hostinger MariaDB is configured in ignored local `.env` and contains only the migrated schema and synthetic reference/access data. The application is not deployed.
+**Status:** Implemented locally as a modular Laravel monolith. The user-designated fresh Hostinger MariaDB contains the migrated schema and synthetic reference/access data. Local `.env` currently uses SQLite; the remote connection is not configured until a verified TLS connection can be established. The application is not deployed.
 
 ## Runtime
 
