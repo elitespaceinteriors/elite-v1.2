@@ -10,7 +10,9 @@ use App\Services\InstallationService;
 use App\Services\MicrosoftOidcService;
 use Illuminate\Support\Facades\Route;
 
-Route::redirect('/', '/dashboard');
+Route::get('/', function (InstallationService $setup) {
+    return redirect()->route($setup->installed() ? 'dashboard' : 'installation.show');
+});
 
 Route::middleware('guest')->group(function (): void {
     Route::get('/login', [MicrosoftAuthController::class, 'login'])->name('login');
