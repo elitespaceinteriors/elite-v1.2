@@ -28,7 +28,8 @@ final class InstallationController extends Controller
     public function show(Request $request, InstallationService $setup): mixed
     {
         abort_unless($request->isSecure() || app()->environment(['local', 'testing']), 403, 'Installation requires HTTPS.');
-        $fingerprint = hash_hmac('sha256', (string) $request->ip().'|'.(string) $request->userAgent(), (string) config('app.key'));
+        // Browser identity must survive proxy/IP rotation during a long installer session.
+        $fingerprint = hash_hmac('sha256', (string) $request->userAgent(), (string) config('app.key'));
         $state = $setup->claimForWeb($fingerprint, (string) $request->session()->get('installation.authorization', ''));
         $unlocked = hash_equals($state['token_hash'], (string) $request->session()->get('installation.authorization', ''));
         if (! $unlocked) {

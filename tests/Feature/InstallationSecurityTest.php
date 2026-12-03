@@ -8,6 +8,7 @@ use Database\Seeders\PermissionRoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 class InstallationSecurityTest extends TestCase
@@ -38,6 +39,32 @@ class InstallationSecurityTest extends TestCase
         $this->setup->save($state);
         $this->withSession(['installation.authorization' => $state['token_hash']]);
         return $state;
+    }
+
+    public function test_web_setup_claim_survives_network_changes_and_can_be_reclaimed_before_database_setup(): void
+    {
+        $firstClaim = $this->setup->claimForWeb('browser-agent-a', '');
+        $this->assertSame(2, $firstClaim['web_claim_version']);
+
+        $reclaimed = $this->setup->claimForWeb('browser-agent-b', '');
+        $this->assertSame('browser-agent-b', $reclaimed['web_claim_fingerprint']);
+        $this->assertSame(1, $reclaimed['step']);
+    }
+
+    public function test_web_setup_cannot_be_claimed_by_a_different_browser_after_database_step(): void
+    {
+        $this->setup->claimForWeb('browser-agent-a', '');
+        $state = $this->setup->state();
+        $state['step'] = 2;
+        $state['database_fingerprint'] = hash('sha256', 'db.example.test|3306|workspace');
+        $this->setup->save($state);
+
+        try {
+            $this->setup->claimForWeb('browser-agent-b', '');
+            $this->fail('A different browser must not take over after database setup begins.');
+        } catch (HttpException $exception) {
+            $this->assertSame(423, $exception->getStatusCode());
+        }
     }
 
     public function test_expired_or_rotated_token_cannot_advance(): void

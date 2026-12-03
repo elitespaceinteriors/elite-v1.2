@@ -60,12 +60,24 @@ final class InstallationService
             $authorizedSession = $sessionAuthorization !== ''
                 && hash_equals((string) $state['token_hash'], $sessionAuthorization);
             $claimedFingerprint = $state['web_claim_fingerprint'] ?? null;
+            $changed = false;
 
             if (! $authorizedSession && is_string($claimedFingerprint) && ! hash_equals($claimedFingerprint, $fingerprint)) {
-                abort(423, 'Setup is already claimed in another browser. Continue in the browser that opened it.');
+                $claimVersion = (int) ($state['web_claim_version'] ?? 1);
+                $canSafelyReclaim = $claimVersion < 2
+                    || ((int) ($state['step'] ?? 1) === 1 && ! isset($state['database_fingerprint']));
+                if (! $canSafelyReclaim) {
+                    abort(423, 'Setup has progressed in another browser. Continue in the browser that claimed it.');
+                }
+
+                $state['web_claim_fingerprint'] = $fingerprint;
+                $state['web_claim_version'] = 2;
+                $state['token_hash'] = hash('sha256', Str::random(64));
+                $state['expires_at'] = now()->addMinutes((int) config('installation.token_lifetime_minutes'))->timestamp;
+                $changed = true;
+                $claimedFingerprint = $fingerprint;
             }
 
-            $changed = false;
             if (($state['expires_at'] ?? 0) < now()->timestamp) {
                 $state['token_hash'] = hash('sha256', Str::random(64));
                 $state['expires_at'] = now()->addMinutes((int) config('installation.token_lifetime_minutes'))->timestamp;
@@ -74,9 +86,13 @@ final class InstallationService
 
             if (! is_string($claimedFingerprint)) {
                 $state['web_claim_fingerprint'] = $fingerprint;
+                $state['web_claim_version'] = 2;
                 if (! $authorizedSession) {
                     $state['token_hash'] = hash('sha256', Str::random(64));
                 }
+                $changed = true;
+            } elseif ((int) ($state['web_claim_version'] ?? 0) !== 2) {
+                $state['web_claim_version'] = 2;
                 $changed = true;
             }
 
