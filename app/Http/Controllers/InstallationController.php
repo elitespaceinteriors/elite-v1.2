@@ -75,16 +75,29 @@ final class InstallationController extends Controller
                 $state['step'] = 6;
             } elseif ($request->input('action') === 'finish') {
                 abort_unless($state['entra_tested'] ?? false, 422, 'Complete the Microsoft sign-in connection test first.');
-                DB::transaction(function () use ($state) {
-                    abort_if(User::query()->lockForUpdate()->exists(), 409, 'This database already has a user.');
-                    $user = new User;
-                    $user->forceFill($state['admin'] + ['status' => 'active', 'local_admin' => true, 'entra_tenant_id' => $state['identity']['tenant'], 'entra_object_id' => $state['identity']['object']])->save();
-                    $user->roles()->attach(Role::query()->where('is_super_admin', true)->sole()->id, ['assigned_by' => $user->id]);
-                    Auth::setUser($user);
-                    foreach ($state['settings'] ?? [] as $key => $value) { app(SettingsService::class)->set($key, $value); }
-                });
-                file_put_contents($setup->path('installed.lock'), now()->toIso8601String(), LOCK_EX);
-                @chmod($setup->path('installed.lock'), 0600);
+                $lockPath = $setup->path('installed.lock');
+                try {
+                    DB::transaction(function () use ($state, $lockPath) {
+                        abort_if(User::query()->lockForUpdate()->exists(), 409, 'This database already has a user.');
+                        $user = new User;
+                        $user->forceFill($state['admin'] + ['status' => 'active', 'local_admin' => true, 'entra_tenant_id' => $state['identity']['tenant'], 'entra_object_id' => $state['identity']['object']])->save();
+                        $user->roles()->attach(Role::query()->where('is_super_admin', true)->sole()->id, ['assigned_by' => $user->id]);
+                        Auth::setUser($user);
+                        foreach ($state['settings'] ?? [] as $key => $value) { app(SettingsService::class)->set($key, $value); }
+
+                        $handle = fopen($lockPath, 'x');
+                        if (! $handle) { throw new \RuntimeException('Could not create the permanent installation lock.'); }
+                        try {
+                            $written = fwrite($handle, now()->toIso8601String());
+                            if ($written === false || ! fflush($handle)) { throw new \RuntimeException('Could not write the permanent installation lock.'); }
+                            if (function_exists('fsync')) { fsync($handle); }
+                        } finally { fclose($handle); }
+                        @chmod($lockPath, 0600);
+                    });
+                } catch (Throwable $exception) {
+                    @unlink($lockPath);
+                    throw $exception;
+                }
                 @unlink($setup->path('state'));
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();

@@ -1,10 +1,13 @@
 <?php
 
 use App\Http\Controllers\Auth\MicrosoftAuthController;
+use App\Http\Controllers\InstallationController;
 use App\Livewire\DashboardScreen;
 use App\Livewire\PrototypeScreen;
 use App\Livewire\RoleManager;
 use App\Livewire\UserManager;
+use App\Services\InstallationService;
+use App\Services\MicrosoftOidcService;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/dashboard');
@@ -12,7 +15,13 @@ Route::redirect('/', '/dashboard');
 Route::middleware('guest')->group(function (): void {
     Route::get('/login', [MicrosoftAuthController::class, 'login'])->name('login');
     Route::get('/auth/microsoft/redirect', [MicrosoftAuthController::class, 'redirect'])->middleware('throttle:10,1')->name('auth.microsoft.redirect');
-    Route::get('/auth/microsoft/callback', [MicrosoftAuthController::class, 'callback'])->middleware('throttle:10,1')->name('auth.microsoft.callback');
+    Route::get('/auth/microsoft/callback', function (\Illuminate\Http\Request $request, InstallationService $setup, MicrosoftAuthController $auth, InstallationController $installer, MicrosoftOidcService $oidc) {
+        if (! $setup->installed() && $request->session()->has('installation.oauth')) {
+            return $installer->entraCallback($request, $setup, $oidc);
+        }
+
+        return $auth->callback($request, $oidc);
+    })->middleware('throttle:10,1')->name('auth.microsoft.callback');
 });
 
 if (app()->environment('local')) {
