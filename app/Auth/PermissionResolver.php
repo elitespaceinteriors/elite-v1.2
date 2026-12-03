@@ -7,25 +7,54 @@ use App\Models\User;
 
 final class PermissionResolver
 {
+    private \WeakMap $snapshots;
+
+    public function __construct()
+    {
+        $this->snapshots = new \WeakMap;
+    }
+
+    /** Discard request-local snapshots after an administrative permission write. */
+    public function forget(): void
+    {
+        $this->snapshots = new \WeakMap;
+    }
+
+    private function snapshot(User $user): array
+    {
+        if (! isset($this->snapshots[$user])) {
+            $roles = $user->roles()->with('permissions:id,key')->get();
+            $permissions = Permission::query()->pluck('id', 'key')->all();
+            $overrides = $user->permissionOverrides()->pluck('decision', 'permission_id')->all();
+            $this->snapshots[$user] = [
+                'super' => $roles->contains('is_super_admin', true),
+                'permissions' => $permissions,
+                'grants' => $roles->flatMap(fn ($role) => $role->permissions)->pluck('id')->flip()->all(),
+                'overrides' => $overrides,
+            ];
+        }
+
+        return $this->snapshots[$user];
+    }
+
     public function allows(User $user, string $key): bool
     {
         if (! $user->isApproved() || ! array_key_exists($key, PermissionCatalog::all())) {
             return false;
         }
 
-        if ($user->roles()->where('is_super_admin', true)->exists()
+        $snapshot = $this->snapshot($user);
+        if ($snapshot['super']
             && in_array($key, PermissionCatalog::protectedSuperAdminPermissions(), true)) {
             return true;
         }
 
-        $permission = Permission::query()->where('key', $key)->first();
+        $permission = $snapshot['permissions'][$key] ?? null;
         if (! $permission) {
             return false;
         }
 
-        $override = $user->permissionOverrides()
-            ->where('permission_id', $permission->id)
-            ->value('decision');
+        $override = $snapshot['overrides'][$permission] ?? null;
 
         if ($override === 'deny') {
             return false;
@@ -35,22 +64,17 @@ final class PermissionResolver
             return true;
         }
 
-        return $user->roles()
-            ->whereHas('permissions', fn ($query) => $query->whereKey($permission->id))
-            ->exists();
+        return isset($snapshot['grants'][$permission]);
     }
 
     /** @return array{inherited: bool, override: string, effective: bool, source: string} */
     public function explain(User $user, string $key): array
     {
-        $permission = Permission::query()->where('key', $key)->first();
-        $inherited = $permission !== null && $user->roles()
-            ->whereHas('permissions', fn ($query) => $query->whereKey($permission->id))
-            ->exists();
-        $override = $permission === null ? null : $user->permissionOverrides()
-            ->where('permission_id', $permission->id)
-            ->value('decision');
-        $superAdminProtection = $user->isSuperAdministrator()
+        $snapshot = $this->snapshot($user);
+        $permission = $snapshot['permissions'][$key] ?? null;
+        $inherited = $permission !== null && isset($snapshot['grants'][$permission]);
+        $override = $snapshot['overrides'][$permission] ?? null;
+        $superAdminProtection = $user->isApproved() && $snapshot['super']
             && in_array($key, PermissionCatalog::protectedSuperAdminPermissions(), true);
 
         $source = match (true) {

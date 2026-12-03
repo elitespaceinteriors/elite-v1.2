@@ -5,7 +5,6 @@ namespace App\Livewire;
 use App\Models\AuditEvent;
 use App\Models\QuotationRevision;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Livewire\Component;
 
 class DashboardScreen extends Component
@@ -21,15 +20,18 @@ class DashboardScreen extends Component
             ? 'all'
             : (($user->can('quotations.view_own') || $user->can('quotations.edit_own')) ? 'own' : null);
 
-        $items = $this->count('mboq_items', $canSeeCatalog ? fn ($query) => $query->whereNull('archived_at') : null);
-        $approvedItems = $user->can('mboq.rates.view')
-            ? $this->count('mboq_items', fn ($query) => $query->whereNull('archived_at')->where('approval_status', 'approved'))
-            : null;
-        $pendingRates = $user->can('mboq.rates.view')
-            ? $this->count('mboq_items', fn ($query) => $query->whereNull('archived_at')->where('approval_status', 'pending'))
-            : null;
+        $canSeeRates = $user->can('mboq.rates.view');
+        $items = $approvedItems = $pendingRates = null;
+        if ($canSeeCatalog || $canSeeRates) {
+            $counts = DB::table('mboq_items')->whereNull('archived_at')
+                ->selectRaw("COUNT(*) AS total, SUM(CASE WHEN approval_status = 'approved' THEN 1 ELSE 0 END) AS approved, SUM(CASE WHEN approval_status = 'pending' THEN 1 ELSE 0 END) AS pending")
+                ->first();
+            $items = $canSeeCatalog ? (int) $counts->total : null;
+            $approvedItems = $canSeeRates ? (int) $counts->approved : null;
+            $pendingRates = $canSeeRates ? (int) $counts->pending : null;
+        }
 
-        $draftQuery = Schema::hasTable('quotation_drafts') && $draftPermission
+        $draftQuery = $draftPermission
             ? DB::table('quotation_drafts')
             : null;
         if ($draftQuery && $draftPermission === 'own') {
@@ -37,7 +39,7 @@ class DashboardScreen extends Component
         }
         $drafts = $draftQuery?->count();
 
-        $revisionQuery = Schema::hasTable('quotation_revisions') && $quotePermission
+        $revisionQuery = $quotePermission
             ? QuotationRevision::query()
             : null;
         if ($revisionQuery && $quotePermission === 'own') {
@@ -45,13 +47,16 @@ class DashboardScreen extends Component
         }
         $commercial = [];
         if ($revisionQuery) {
+            $counts = (clone $revisionQuery)->whereNotNull('committed_at')
+                ->selectRaw('commercial_status, COUNT(*) AS total')->groupBy('commercial_status')
+                ->pluck('total', 'commercial_status');
             foreach (['Prepared', 'Submitted', 'Negotiating', 'PO Received', 'Other'] as $status) {
-                $commercial[$status] = (clone $revisionQuery)->where('commercial_status', $status)->whereNotNull('committed_at')->count();
+                $commercial[$status] = (int) ($counts[$status] ?? 0);
             }
         }
 
         $purchaseOrders = null;
-        if ($user->can('purchase_orders.view') && $quotePermission && Schema::hasTable('purchase_orders')) {
+        if ($user->can('purchase_orders.view') && $quotePermission) {
             $purchaseOrderQuery = DB::table('purchase_orders')
                 ->join('quotation_revisions', 'quotation_revisions.id', '=', 'purchase_orders.quotation_revision_id');
             if ($quotePermission === 'own') {
@@ -68,7 +73,7 @@ class DashboardScreen extends Component
         }
 
         $recentActivity = collect();
-        if ($user->can('administration.audit.view') || Schema::hasTable('audit_events')) {
+        {
             $activityQuery = AuditEvent::query()->latest('created_at')->limit(6);
             if (! $user->can('administration.audit.view')) {
                 $activityQuery->where('actor_id', $user->id);
@@ -81,17 +86,4 @@ class DashboardScreen extends Component
         ))->layout('components.layouts.app', ['title' => 'Dashboard']);
     }
 
-    private function count(string $table, ?callable $constraint = null): ?int
-    {
-        if (! Schema::hasTable($table)) {
-            return null;
-        }
-
-        $query = DB::table($table);
-        if ($constraint) {
-            $constraint($query);
-        }
-
-        return $query->count();
-    }
 }

@@ -5,7 +5,7 @@
     </header>
 
     @if (session('resource_status')) <div class="alert alert-success" role="status">{{ session('resource_status') }}</div> @endif
-    <section class="panel space-y-3">
+    <section class="panel panel-padded space-y-3">
         <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_220px]">
             <label class="field-label">Search resources <input class="form-input mt-1 w-full" type="search" wire:model.live.debounce.300ms="search" placeholder="Name, category or description"></label>
             <label class="field-label">Category <select class="form-input mt-1 w-full" wire:model.live="categoryFilter"><option value="">All categories</option>@foreach($categories as $category)<option value="{{ $category }}">{{ $category }}</option>@endforeach</select></label>
@@ -25,7 +25,7 @@
 
     @if($showForm)
         <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4" role="presentation" wire:click.self="$set('showForm', false)">
-            <section class="panel w-full max-w-xl space-y-4" role="dialog" aria-modal="true" aria-labelledby="resource-form-heading">
+            <section class="panel panel-padded resource-dialog w-full max-w-xl space-y-4" role="dialog" aria-modal="true" aria-labelledby="resource-form-heading">
                 <header><h2 id="resource-form-heading" class="section-title">{{ $editingId ? 'Edit resource' : 'Add resource' }}</h2><p class="text-sm text-muted">Files are stored privately and require sign-in to download.</p></header>
                 <label class="field-label">Name <input class="form-input mt-1 w-full" wire:model="name" maxlength="180">@error('name')<span class="field-error">{{ $message }}</span>@enderror</label>
                 <label class="field-label">Category <input class="form-input mt-1 w-full" wire:model="category" maxlength="80">@error('category')<span class="field-error">{{ $message }}</span>@enderror</label>

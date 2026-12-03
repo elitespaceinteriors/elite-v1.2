@@ -22,7 +22,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->scoped(\App\Auth\PermissionResolver::class);
     }
 
     /**
@@ -33,8 +33,12 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(CacheFailedOver::class, RecordRedisCacheFailure::class);
         Mail::extend('operations-suppressed', static fn () => new SuppressedMailTransport());
         Mail::extend('operations-smtp-pinned', static fn (array $config) => app(PinnedSmtpTransportFactory::class)->create($config));
-        app(RuntimeMailConfiguration::class)->apply();
-        app(RuntimeCacheConfiguration::class)->apply();
+        $installRequest = ! $this->app->runningInConsole() && request()->is('install', 'install/*');
+        $installCommand = $this->app->runningInConsole() && in_array('install:prepare', $_SERVER['argv'] ?? [], true);
+        if (! $installRequest && ! $installCommand) {
+            app(RuntimeMailConfiguration::class)->apply();
+            app(RuntimeCacheConfiguration::class)->apply();
+        }
 
         foreach (array_keys(PermissionCatalog::all()) as $permission) {
             Gate::define($permission, fn (User $user): bool => $user->hasPermission($permission));

@@ -97,6 +97,29 @@ class PermissionResolverTest extends TestCase
         $this->assertTrue($role->fresh()->permissions()->whereKey($permission->id)->exists());
     }
 
+    public function test_permission_grid_uses_one_snapshot_and_refreshes_after_invalidation(): void
+    {
+        $user = $this->activeUser();
+        $role = Role::query()->where('slug', 'estimator')->firstOrFail();
+        $permission = Permission::query()->where('key', 'clients.view')->firstOrFail();
+        $role->permissions()->syncWithoutDetaching([$permission->id]);
+        $user->roles()->attach($role);
+        $resolver = app(PermissionResolver::class);
+        \Illuminate\Support\Facades\DB::enableQueryLog();
+        \Illuminate\Support\Facades\DB::flushQueryLog();
+        foreach (array_keys(PermissionCatalog::all()) as $key) {
+            $resolver->explain($user, $key);
+            $resolver->allows($user, $key);
+        }
+        $this->assertCount(4, \Illuminate\Support\Facades\DB::getQueryLog());
+        \Illuminate\Support\Facades\DB::disableQueryLog();
+        $this->assertTrue($resolver->allows($user, 'clients.view'));
+        $user->permissionOverrides()->create(['permission_id' => $permission->id, 'decision' => 'deny', 'reason' => 'Synthetic revocation']);
+        $resolver->forget();
+        $this->assertFalse($resolver->allows($user, 'clients.view'));
+        $this->assertFalse((new PermissionResolver)->allows($user, 'clients.view'));
+    }
+
     private function activeUser(array $overrides = []): User
     {
         return User::factory()->create($overrides + [

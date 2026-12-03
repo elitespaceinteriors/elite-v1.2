@@ -62,6 +62,7 @@ class UserManager extends Component
             return;
         }
 
+        app(PermissionResolver::class)->forget();
         $this->notice = 'Account state updated. The user may need to sign in again.';
     }
 
@@ -71,6 +72,7 @@ class UserManager extends Component
         $this->validate(['roleToAssign' => ['required', 'integer', 'exists:roles,id']]);
         $user = User::query()->findOrFail($this->selectedUserId);
         $user->roles()->syncWithoutDetaching([$this->roleToAssign => ['assigned_by' => auth()->id()]]);
+        app(PermissionResolver::class)->forget();
         $this->roleToAssign = null;
         $this->notice = 'Role assigned.';
     }
@@ -88,6 +90,7 @@ class UserManager extends Component
             return true;
         });
 
+        app(PermissionResolver::class)->forget();
         $this->notice = $removed
             ? 'Role assignment removed.'
             : 'The final active Super Administrator role cannot be removed.';
@@ -135,6 +138,7 @@ class UserManager extends Component
                 ['decision' => $this->decision, 'reason' => trim($this->reason), 'changed_by' => auth()->id()],
             );
         }
+        app(PermissionResolver::class)->forget();
         $this->notice = 'Direct permission override updated.';
     }
 

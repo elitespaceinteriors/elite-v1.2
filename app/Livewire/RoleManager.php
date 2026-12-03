@@ -84,6 +84,7 @@ class RoleManager extends Component
             if ($enabled) $role->permissions()->syncWithoutDetaching([$permission->id]);
             else $role->permissions()->detach($permission->id);
         });
+        app(\App\Auth\PermissionResolver::class)->forget();
         $this->notice = 'Role permissions updated.';
     }
 
