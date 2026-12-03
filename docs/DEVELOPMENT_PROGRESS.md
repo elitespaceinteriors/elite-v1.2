@@ -1,7 +1,7 @@
 # Development progress
 
 **Current phase:** Phases 1, 2 and 3 implemented locally.
-**Gate status:** Phases 2 and 3 are implemented locally. Automated and installer security checks pass. Browser checks covered all Phase 2/3 route surfaces, quotation draft editing/autosave, and administrative settings/read-only screens. Empty catalog/rate/PO/resource/source/saved-register states prevented exercising several record-driven flows. Responsive breakpoint, keyboard and accessibility acceptance remain outstanding. No application deployment was performed.
+**Gate status:** Phases 2 and 3 are implemented locally. The full automated suite and production asset build pass. An explicitly isolated SQLite browser pass exercised catalog/source/rate approval, quotation commit/review/status, PO recording/amendment, resource and commercial administration flows. Responsive breakpoint, keyboard and accessibility acceptance remain outstanding. No application deployment was performed.
 
 ## Phase 1 — Foundation, UI and access control
 
@@ -36,14 +36,15 @@
 
 ## Verification and limits
 
-- Automated suite: **72 tests, 301 assertions passed** on local synthetic SQLite data, including installation unlock/security, retry, and completion safeguards.
-- The user-designated fresh Hostinger MariaDB 11.8.9 database was confirmed empty, migrated successfully, and seeded with synthetic reference/access data: 39 tables; 7 roles, 36 permissions, 9 categories, 11 billing units; no client or MBOQ business records. A certificate-verified TLS connection and Laravel migration status check succeeded.
+- Automated suite: **73 tests, 305 assertions passed** on local synthetic SQLite data, including installer security and the quotation editor save/commit regression.
+- At initial migration time, the user-designated fresh Hostinger MariaDB 11.8.9 database was confirmed empty, migrated, and seeded with synthetic reference/access data: 39 tables; 7 roles, 36 permissions, 9 categories, 11 billing units. A certificate-verified TLS connection and migration status check succeeded.
 - Phase 3 focused coverage: 23 tests, 80 assertions; views compiled and admin routes were listed.
 - Frontend build passed; the local catalog benchmark is recorded in `PERFORMANCE_FINDINGS.md`.
-- No SMTP/Redis endpoints or Microsoft tenant were configured or contacted. The Hostinger database has schema and synthetic seed data only; no app deployment or historical data import occurred.
-- Browser checks: dashboard, catalog, rate review, categories/units, clients, drafts, saved quotations, purchase orders, resources, sources, and all admin routes rendered. A synthetic client and custom-line quotation draft were created in the local preview; the draft showed a saved state and server-calculated summary. Admin forms and filters rendered without saving changes. The quotation layout was constrained to prevent page-wide overflow and keep the line table in a local scroller. Empty data prevented exercising catalog/rate approval, quotation approval/issue, PO, resource and source record workflows. Explicit mobile/keyboard/accessibility checks remain outstanding.
+- No SMTP/Redis endpoints or Microsoft tenant were configured or contacted. No app deployment or historical data import occurred.
+- Isolated port-8014 browser checks exercised synthetic client/item/source creation, source approval, reviewed-rate proposal/approval, quotation commit with number allocation, review submission, default self-approval denial, configurable self-approval and restoration to default-off, commercial status, PO recording/amendment, resource creation, commercial template/number-series creation, and admin route rendering. Quote calculation showed subtotal 1,250.00 + tax 62.50 = 1,312.50. Dashboard spacing and quotation overflow were visually checked. Explicit mobile/keyboard/accessibility checks remain outstanding.
+- An earlier port-8013 browser QA pass used an incorrect assumption that the server pointed to `.dev/browser-qa.sqlite`; that file had no corresponding records. Some synthetic QA writes may have reached the configured Hostinger database. The owner asked that it remain unchanged; no further remote DB access or cleanup was attempted. See `TESTING_REPORT.md` for details and uncertainty.
 - No export file was opened, parsed, imported, modified, or used as a fixture. Historical source field mappings remain unverified.
 
 ## Remaining before deployment
 
-Complete browser verification of record-driven workflows with synthetic catalog/rate/PO/resource/source records, responsive layouts, keyboard and accessibility behavior; validate target hosting PHP/runtime behavior, concurrency and query plans; configure and test the approved Entra tenant; validate SMTP/Redis only after authorized endpoint allowlisting; exercise backup restore; and obtain owner review of unresolved commercial details and manual data mappings. Local browser QA used synthetic records only. Deployment and historical data work remain separate actions.
+Complete responsive, keyboard and accessibility browser acceptance; validate target hosting PHP/runtime behavior, concurrency and query plans; configure and test the approved Entra tenant; validate SMTP/Redis only after authorized endpoint allowlisting; exercise backup restore; and obtain owner review of unresolved commercial details and manual data mappings. Deployment and historical data work remain separate actions.
