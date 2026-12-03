@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Contracts\Encryption\DecryptException;
 use RuntimeException;
+use Throwable;
 use PDO;
 
 final class InstallationService
@@ -17,7 +18,30 @@ final class InstallationService
         return rtrim((string) config('installation.directory'), '/\\').DIRECTORY_SEPARATOR.$file;
     }
 
-    public function installed(): bool { return is_file($this->path('installed.lock')); }
+    public function installed(): bool
+    {
+        if (is_file($this->path('installed.lock'))) {
+            return true;
+        }
+
+        // Hosting deployments can replace the storage directory while keeping
+        // .env and the database. The active Entra super-admin is the durable
+        // completion marker in that case; never treat an arbitrary database
+        // or a partially migrated install as complete.
+        try {
+            return DB::table('users')
+                ->join('role_user', 'role_user.user_id', '=', 'users.id')
+                ->join('roles', 'roles.id', '=', 'role_user.role_id')
+                ->where('users.status', 'active')
+                ->where('users.local_admin', true)
+                ->whereNotNull('users.entra_tenant_id')
+                ->whereNotNull('users.entra_object_id')
+                ->where('roles.is_super_admin', true)
+                ->exists();
+        } catch (Throwable) {
+            return false;
+        }
+    }
 
     public function prepare(): string
     {

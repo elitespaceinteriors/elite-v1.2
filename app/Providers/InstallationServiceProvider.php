@@ -2,13 +2,14 @@
 
 namespace App\Providers;
 
+use App\Services\InstallationService;
 use Illuminate\Support\ServiceProvider;
 
 final class InstallationServiceProvider extends ServiceProvider
 {
-    public function register(): void
+    public function boot(): void
     {
-        if (! is_file(storage_path('app/private/installation/installed.lock'))) {
+        if (! app(InstallationService::class)->installed()) {
             config(['session.driver' => 'file', 'cache.default' => 'file']);
         }
     }
