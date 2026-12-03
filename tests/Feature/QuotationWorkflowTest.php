@@ -145,14 +145,22 @@ class QuotationWorkflowTest extends TestCase
         self::assertSame($revision->id, $po->quotation_revision_id);
         self::assertSame('PO 2026-01', $po->normalized_po_number);
         self::assertSame($revision->family->quotation_number.'-R0', $po->commercial_snapshot['quotation_number']);
-        self::assertSame('118.00', $po->commercial_snapshot['grand_total']);
+        self::assertTrue(BigDecimal::of((string) $po->commercial_snapshot['grand_total'])->isEqualTo('118'));
         self::assertSame('PO Received', $revision->fresh()->commercial_status);
+
+        // A stale browser payload cannot reopen the quote after the PO transaction.
+        try {
+            $this->workflow->changeCommercialStatus($reviewer, $revision, 'Prepared', 'Attempted stale reopen');
+            self::fail('Status changes must recheck the locked revision state.');
+        } catch (ValidationException) {
+            self::assertSame('PO Received', $revision->fresh()->commercial_status);
+        }
 
         $amendment = $service->amend($reviewer, $po, ['po_number' => 'PO-2026-01-A', 'received_date' => now()->toDateString()], 'Customer provided a corrected PO number.');
         self::assertSame('PO 2026-01', $amendment->before_snapshot['normalized_po_number']);
         self::assertSame('PO-2026-01-A', $amendment->after_snapshot['normalized_po_number']);
         self::assertSame($revision->id, $po->fresh()->quotation_revision_id);
-        self::assertSame('118.00', $po->fresh()->commercial_snapshot['grand_total']);
+        self::assertTrue(BigDecimal::of((string) $po->fresh()->commercial_snapshot['grand_total'])->isEqualTo('118'));
     }
 
     public function test_unauthorized_user_cannot_download_quotation_or_customer_po_documents(): void

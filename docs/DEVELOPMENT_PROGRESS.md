@@ -1,6 +1,6 @@
 # Development progress
 
-**Current phase:** Phases 1, 2 and 3 implemented locally.  
+**Current phase:** Phases 1, 2 and 3 implemented locally.
 **Gate status:** Implementation and local automated checks are complete. Browser verification and production-runtime checks remain outstanding; no deployment was performed.
 
 ## Phase 1 — Foundation, UI and access control

@@ -31,7 +31,12 @@ class QuotationPdfRenderingTest extends TestCase
     {
         $revision = $this->revisionWithLines(1, true);
         $line = $revision->lines->first();
-        $line->customValues->first()->setAttribute('image_data_uri', 'data:image/jpeg;base64,'.base64_encode('synthetic-image-bytes'));
+        $image = imagecreatetruecolor(8, 8);
+        ob_start();
+        imagejpeg($image, null, 80);
+        $imageBytes = ob_get_clean();
+        imagedestroy($image);
+        $line->customValues->last()->setAttribute('image_data_uri', 'data:image/jpeg;base64,'.base64_encode($imageBytes));
         $html = view('quotations.pdf', ['revision' => $revision])->render();
         self::assertStringContainsString('Synthetic finish note', $html);
         self::assertStringContainsString('data:image/jpeg;base64,', $html);
@@ -59,7 +64,10 @@ class QuotationPdfRenderingTest extends TestCase
     {
         $pdf = Pdf::loadView('quotations.pdf', ['revision' => $revision])->setPaper('a4', 'portrait');
         $pdf->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'defaultFont' => 'DejaVu Sans']);
-        return $pdf->output();
+        $output = $pdf->output();
+        unset($pdf);
+        gc_collect_cycles();
+        return $output;
     }
 
     private function revisionWithLines(int $count, bool $withCustom = false): QuotationRevision
