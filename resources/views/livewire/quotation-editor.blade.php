@@ -7,7 +7,7 @@
         </div>
         <div class="flex items-center gap-3">
             <p role="status" aria-live="polite" class="text-sm {{ $saveState === 'Saved' ? 'text-emerald-700' : 'text-amber-700' }}"><strong>{{ $saveState }}</strong> <span>{{ $saveMessage }}</span></p>
-            <x-ui-button wire:click="commit" wire:loading.attr="disabled">Save quotation</x-ui-button>
+            <x-ui-button wire:click="saveQuotation" wire:loading.attr="disabled">Save quotation</x-ui-button>
         </div>
     </header>
 
@@ -144,7 +144,7 @@
             <h2 class="text-base font-semibold text-slate-900">Live summary</h2>
             <dl class="mt-4 space-y-3 text-sm"><div class="flex justify-between gap-2"><dt class="text-slate-600">Subtotal</dt><dd class="font-medium tabular-nums">{{ $totals['subtotal'] ?? '—' }}</dd></div><div class="flex justify-between gap-2"><dt class="text-slate-600">Tax amount</dt><dd class="font-medium tabular-nums">{{ $totals['tax_amount'] ?? '—' }}</dd></div><div class="flex justify-between gap-2 border-t border-slate-200 pt-3"><dt class="font-semibold text-slate-900">Grand total</dt><dd class="font-semibold tabular-nums text-slate-900">{{ $totals['grand_total'] ?? '—' }}</dd></div></dl>
             <p class="mt-4 text-xs text-slate-500">This preview is recalculated on the server. Committing the quotation stores a separate immutable revision.</p>
-            <button type="button" wire:click="commit" wire:loading.attr="disabled" class="mt-5 h-10 w-full rounded bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-60">Save quotation</button>
+            <button type="button" wire:click="saveQuotation" wire:loading.attr="disabled" class="mt-5 h-10 w-full rounded bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-60">Save quotation</button>
         </aside>
     </div>
 </div>

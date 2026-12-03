@@ -292,7 +292,7 @@ class QuotationEditor extends Component
         }
     }
 
-    public function commit(): mixed
+    public function saveQuotation(): mixed
     {
         $this->authorizeDraftEdit();
         try {

@@ -92,7 +92,7 @@ class QuotationWorkflowTest extends TestCase
             ]]);
 
         $draftId = $component->get('draftId');
-        $component->call('commit')->assertRedirect();
+        $component->call('saveQuotation')->assertRedirect();
         $revision = QuotationRevision::query()->whereHas('family', fn ($query) => $query->where('client_id', $this->client->id))->firstOrFail();
         $component->assertRedirect(route('quotations.show', $revision));
         self::assertSame($revision->id, QuotationDraft::query()->findOrFail($draftId)->committed_revision_id);
