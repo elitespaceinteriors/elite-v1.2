@@ -16,7 +16,7 @@ use Symfony\Component\Cache\Marshaller\MarshallerInterface;
 /**
  * @author Ahmed TAILOULOUTE <ahmed.tailouloute@gmail.com>
  */
-class MarshallingSessionHandler implements \SessionHandlerInterface, \SessionUpdateTimestampHandlerInterface, ClearableSessionHandlerInterface
+class MarshallingSessionHandler implements \SessionHandlerInterface, \SessionUpdateTimestampHandlerInterface
 {
     public function __construct(
         private AbstractSessionHandler $handler,
@@ -44,7 +44,10 @@ class MarshallingSessionHandler implements \SessionHandlerInterface, \SessionUpd
         return $this->handler->close();
     }
 
-    public function create_sid(): string
+    /**
+     * @return string
+     */
+    public function create_sid()
     {
         return session_create_id() ?: throw new \RuntimeException('Unable to create a session ID.');
     }
@@ -98,16 +101,5 @@ class MarshallingSessionHandler implements \SessionHandlerInterface, \SessionUpd
     public function updateTimestamp(#[\SensitiveParameter] string $sessionId, string $data): bool
     {
         return $this->handler->updateTimestamp($sessionId, $data);
-    }
-
-    public function clear(): void
-    {
-        if ($this->handler instanceof ClearableSessionHandlerInterface) {
-            $this->handler->clear();
-
-            return;
-        }
-
-        throw new \LogicException(\sprintf('The session handler "%s" does not support clearing all sessions.', get_debug_type($this->handler)));
     }
 }

@@ -19,8 +19,6 @@ use Symfony\Component\HttpFoundation\Exception\UnsignedUriException;
 use Symfony\Component\HttpFoundation\Exception\UnverifiedSignedUriException;
 
 /**
- * Signs URIs and checks their signature, with an optional expiration.
- *
  * @author Fabien Potencier <fabien@symfony.com>
  */
 class UriSigner
@@ -30,29 +28,19 @@ class UriSigner
     private const STATUS_MISSING = 3;
     private const STATUS_EXPIRED = 4;
 
-    private array $secrets;
-    private ?\DateInterval $defaultExpiration;
-
     /**
-     * @param string|non-empty-list<string> $secret              The secret, or a list of secrets to rotate it: the first one signs, all of them verify
-     * @param string                        $hashParameter       Query string parameter to use
-     * @param string                        $expirationParameter Query string parameter to use for expiration
-     * @param \DateInterval|int|null        $defaultExpiration   The expiration applied when none is passed to sign(); an int is a number of seconds
+     * @param string $hashParameter       Query string parameter to use
+     * @param string $expirationParameter Query string parameter to use for expiration
      */
     public function __construct(
-        #[\SensitiveParameter] string|array $secret,
+        #[\SensitiveParameter] private string $secret,
         private string $hashParameter = '_hash',
         private string $expirationParameter = '_expiration',
         private ?ClockInterface $clock = null,
-        \DateInterval|int|null $defaultExpiration = null,
     ) {
-        $this->secrets = \is_array($secret) ? array_values($secret) : [$secret];
-
-        if (!$this->secrets || \in_array('', $this->secrets, true)) {
+        if (!$secret) {
             throw new \InvalidArgumentException('A non-empty secret is required.');
         }
-
-        $this->defaultExpiration = \is_int($defaultExpiration) ? \DateInterval::createFromDateString("$defaultExpiration seconds") : $defaultExpiration;
     }
 
     /**
@@ -65,20 +53,20 @@ class UriSigner
      *                                                              If $expiration is a \DateTimeInterface, it's expected to be the exact date + time.
      *                                                              If $expiration is a \DateInterval, the interval is added to "now" to get the date + time.
      *                                                              If $expiration is an int, it's expected to be a timestamp in seconds of the exact date + time.
-     *                                                              If $expiration is null, the default expiration passed to the constructor is used.
-     * @param string|null                               $version    A token bound to the URI's state (e.g. a user's password hash, to invalidate a reset link
-     *                                                              when the password changes). It is folded into the signature and never exposed in the URI.
+     *                                                              If $expiration is null, no expiration.
      *
      * The expiration is added as a query string parameter.
      */
-    public function sign(string $uri, \DateTimeInterface|\DateInterval|int|null $expiration = null/* , #[\SensitiveParameter] ?string $version = null */): string
+    public function sign(string $uri/* , \DateTimeInterface|\DateInterval|int|null $expiration = null */): string
     {
-        $version = 2 < \func_num_args() ? func_get_arg(2) : null;
+        $expiration = null;
 
-        $expiration ??= $this->defaultExpiration;
+        if (1 < \func_num_args()) {
+            $expiration = func_get_arg(1);
+        }
 
-        if (null === $expiration) {
-            trigger_deprecation('symfony/http-foundation', '8.2', 'Not passing an expiration to "%s::sign()" is deprecated and will be required in 9.0; pass one explicitly, or set a default via the "$defaultExpiration" argument of "%s::__construct()".', self::class, self::class);
+        if (null !== $expiration && !$expiration instanceof \DateTimeInterface && !$expiration instanceof \DateInterval && !\is_int($expiration)) {
+            throw new \TypeError(\sprintf('The second argument of "%s()" must be an instance of "%s" or "%s", an integer or null (%s given).', __METHOD__, \DateTimeInterface::class, \DateInterval::class, get_debug_type($expiration)));
         }
 
         $url = parse_url($uri);
@@ -100,7 +88,8 @@ class UriSigner
             $params[$this->expirationParameter] = $this->getExpirationTime($expiration);
         }
 
-        $params[$this->hashParameter] = $this->computeHash($this->secrets[0], $this->buildUrl($url, $params), $version);
+        $uri = $this->buildUrl($url, $params);
+        $params[$this->hashParameter] = $this->computeHash($uri);
 
         return $this->buildUrl($url, $params);
     }
@@ -108,42 +97,29 @@ class UriSigner
     /**
      * Checks that a URI contains the correct hash.
      * Also checks if the URI has not expired (If you used expiration during signing).
-     *
-     * @param string|null $version Expected "state" for the given URI
      */
-    public function check(string $uri/* , #[\SensitiveParameter] ?string $version = null */): bool
+    public function check(string $uri): bool
     {
-        $version = 1 < \func_num_args() ? func_get_arg(1) : null;
-
-        return self::STATUS_VALID === $this->doVerify($uri, $version);
+        return self::STATUS_VALID === $this->doVerify($uri);
     }
 
-    /**
-     * @param string|null $version Expected "state" for the given URI
-     */
-    public function checkRequest(Request $request/* , #[\SensitiveParameter] ?string $version = null */): bool
+    public function checkRequest(Request $request): bool
     {
-        $version = 1 < \func_num_args() ? func_get_arg(1) : null;
-
-        return self::STATUS_VALID === $this->doVerify(self::normalize($request), $version);
+        return self::STATUS_VALID === $this->doVerify(self::normalize($request));
     }
 
     /**
      * Verify a Request or string URI.
-     *
-     * @param string|null $version Expected "state" for the given URI
      *
      * @throws UnsignedUriException         If the URI is not signed
      * @throws UnverifiedSignedUriException If the signature is invalid
      * @throws ExpiredSignedUriException    If the URI has expired
      * @throws SignedUriException
      */
-    public function verify(Request|string $uri/* , #[\SensitiveParameter] ?string $version = null */): void
+    public function verify(Request|string $uri): void
     {
-        $version = 1 < \func_num_args() ? func_get_arg(1) : null;
-
         $uri = self::normalize($uri);
-        $status = $this->doVerify($uri, $version);
+        $status = $this->doVerify($uri);
 
         match ($status) {
             self::STATUS_VALID => null,
@@ -153,15 +129,9 @@ class UriSigner
         };
     }
 
-    private function computeHash(#[\SensitiveParameter] string $secret, string $uri, #[\SensitiveParameter] ?string $version = null): string
+    private function computeHash(string $uri): string
     {
-        if (null !== $version) {
-            // the version is folded into the signature without ever being exposed in the URI;
-            // the NUL byte safely separates it from the URI, which can never contain one
-            $uri .= "\0".$version;
-        }
-
-        return strtr(rtrim(base64_encode(hash_hmac('sha256', $uri, $secret, true)), '='), ['/' => '_', '+' => '-']);
+        return strtr(rtrim(base64_encode(hash_hmac('sha256', $uri, $this->secret, true)), '='), ['/' => '_', '+' => '-']);
     }
 
     private function buildUrl(array $url, array $params = []): string
@@ -197,13 +167,13 @@ class UriSigner
 
     private function now(): \DateTimeImmutable
     {
-        return $this->clock?->now() ?? \DateTimeImmutable::createFromTimestamp(time());
+        return $this->clock?->now() ?? \DateTimeImmutable::createFromFormat('U', time());
     }
 
     /**
      * @return self::STATUS_*
      */
-    private function doVerify(string $uri, ?string $version): int
+    private function doVerify(string $uri): int
     {
         $url = parse_url($uri);
         $params = [];
@@ -217,10 +187,8 @@ class UriSigner
         }
 
         unset($params[$this->hashParameter]);
-        $unsignedUri = $this->buildUrl($url, $params);
-        $hash = strtr(rtrim($hash, '='), ['/' => '_', '+' => '-']);
 
-        if (!array_any($this->secrets, fn ($secret) => hash_equals($this->computeHash($secret, $unsignedUri, $version), $hash))) {
+        if (!hash_equals($this->computeHash($this->buildUrl($url, $params)), strtr(rtrim($hash, '='), ['/' => '_', '+' => '-']))) {
             return self::STATUS_INVALID;
         }
 

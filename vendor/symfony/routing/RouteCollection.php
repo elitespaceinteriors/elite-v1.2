@@ -102,7 +102,8 @@ class RouteCollection implements \IteratorAggregate, \Countable
     {
         if ($this->priorities) {
             $priorities = $this->priorities;
-            uksort($this->routes, static fn ($n1, $n2) => ($priorities[$n2] ?? 0) <=> ($priorities[$n1] ?? 0));
+            $keysOrder = array_flip(array_keys($this->routes));
+            uksort($this->routes, static fn ($n1, $n2) => (($priorities[$n2] ?? 0) <=> ($priorities[$n1] ?? 0)) ?: ($keysOrder[$n1] <=> $keysOrder[$n2]));
         }
 
         return $this->routes;
@@ -262,16 +263,6 @@ class RouteCollection implements \IteratorAggregate, \Countable
     {
         foreach ($this->routes as $route) {
             $route->setCondition($condition);
-        }
-    }
-
-    /**
-     * Adds a condition to all routes, combined with their existing one using "and".
-     */
-    public function addCondition(string $condition): void
-    {
-        foreach ($this->routes as $route) {
-            $route->addCondition($condition);
         }
     }
 

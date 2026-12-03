@@ -103,7 +103,19 @@ class MessageCatalogue implements MessageCatalogueInterface, MetadataAwareInterf
 
     public function get(string $id, string $domain = 'messages'): string
     {
-        return $this->messages[$domain.self::INTL_DOMAIN_SUFFIX][$id] ?? $this->messages[$domain][$id] ?? $this->fallbackCatalogue?->get($id, $domain) ?? $id;
+        if (isset($this->messages[$domain.self::INTL_DOMAIN_SUFFIX][$id])) {
+            return $this->messages[$domain.self::INTL_DOMAIN_SUFFIX][$id];
+        }
+
+        if (isset($this->messages[$domain][$id])) {
+            return $this->messages[$domain][$id];
+        }
+
+        if (null !== $this->fallbackCatalogue) {
+            return $this->fallbackCatalogue->get($id, $domain);
+        }
+
+        return $id;
     }
 
     public function replace(array $messages, string $domain = 'messages'): void

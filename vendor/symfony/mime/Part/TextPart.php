@@ -23,10 +23,10 @@ use Symfony\Component\Mime\Header\Headers;
  */
 class TextPart extends AbstractPart
 {
-    private const DEFAULT_ENCODERS = ['quoted-printable', 'base64', '8bit', 'binary'];
-    // "binary" is missing on purpose: it became a default encoder late, so projects
-    // that registered their own must keep being able to do so
-    private const NON_OVERRIDABLE_ENCODERS = ['quoted-printable', 'base64', '8bit'];
+    private const DEFAULT_ENCODERS = ['quoted-printable', 'base64', '8bit'];
+
+    /** @internal, to be removed in 8.0 */
+    protected Headers $_headers;
 
     private static array $encoders = [];
 
@@ -36,7 +36,7 @@ class TextPart extends AbstractPart
     private string $subtype;
     private ?string $disposition = null;
     private ?string $name = null;
-    private ?string $encoding;
+    private string $encoding;
     private ?bool $seekable = null;
 
     /**
@@ -62,12 +62,14 @@ class TextPart extends AbstractPart
         $this->subtype = $subtype;
         $this->seekable = \is_resource($body) ? stream_get_meta_data($body)['seekable'] && 0 === fseek($body, 0, \SEEK_CUR) : null;
 
-        if (null !== $encoding && !\in_array($encoding, self::DEFAULT_ENCODERS, true) && !\array_key_exists($encoding, self::$encoders)) {
-            throw new InvalidArgumentException(\sprintf('The encoding must be one of "%s" ("%s" given).', implode('", "', array_unique(array_merge(self::DEFAULT_ENCODERS, array_keys(self::$encoders)))), $encoding));
+        if (null === $encoding) {
+            $this->encoding = $this->chooseEncoding();
+        } else {
+            if (!\in_array($encoding, self::DEFAULT_ENCODERS, true) && !\array_key_exists($encoding, self::$encoders)) {
+                throw new InvalidArgumentException(\sprintf('The encoding must be one of "%s" ("%s" given).', implode('", "', array_unique(array_merge(self::DEFAULT_ENCODERS, array_keys(self::$encoders)))), $encoding));
+            }
+            $this->encoding = $encoding;
         }
-
-        // null means that the encoding is chosen from the disposition and the charset when rendering
-        $this->encoding = $encoding;
     }
 
     public function getMediaType(): string
@@ -176,7 +178,7 @@ class TextPart extends AbstractPart
         if (isset($this->name[0]) && 'form-data' !== $this->disposition) {
             $headers->setHeaderParameter('Content-Type', 'name', $this->name);
         }
-        $headers->setHeaderBody('Text', 'Content-Transfer-Encoding', $this->encoding ?? $this->chooseEncoding());
+        $headers->setHeaderBody('Text', 'Content-Transfer-Encoding', $this->encoding);
 
         if (!$headers->has('Content-Disposition') && null !== $this->disposition) {
             $headers->setHeaderBody('Parameterized', 'Content-Disposition', $this->disposition);
@@ -203,18 +205,24 @@ class TextPart extends AbstractPart
 
     private function getEncoder(): ContentEncoderInterface
     {
-        $encoding = $this->encoding ?? $this->chooseEncoding();
+        if ('8bit' === $this->encoding) {
+            return self::$encoders[$this->encoding] ??= new EightBitContentEncoder();
+        }
 
-        return self::$encoders[$encoding] ??= match ($encoding) {
-            '8bit', 'binary' => new EightBitContentEncoder(),
-            'quoted-printable' => new QpContentEncoder(),
-            'base64' => new Base64ContentEncoder(),
-        };
+        if ('quoted-printable' === $this->encoding) {
+            return self::$encoders[$this->encoding] ??= new QpContentEncoder();
+        }
+
+        if ('base64' === $this->encoding) {
+            return self::$encoders[$this->encoding] ??= new Base64ContentEncoder();
+        }
+
+        return self::$encoders[$this->encoding];
     }
 
     public static function addEncoder(ContentEncoderInterface $encoder): void
     {
-        if (\in_array($encoder->getName(), self::NON_OVERRIDABLE_ENCODERS, true)) {
+        if (\in_array($encoder->getName(), self::DEFAULT_ENCODERS, true)) {
             throw new InvalidArgumentException('You are not allowed to change the default encoders ("quoted-printable", "base64", and "8bit").');
         }
 
@@ -223,10 +231,6 @@ class TextPart extends AbstractPart
 
     private function chooseEncoding(): string
     {
-        if ('form-data' === $this->disposition) {
-            return '8bit';
-        }
-
         if (null === $this->charset) {
             return 'base64';
         }
@@ -236,22 +240,38 @@ class TextPart extends AbstractPart
 
     public function __serialize(): array
     {
-        // convert resources to strings for serialization
-        if (null !== $this->seekable) {
-            $this->body = $this->getBody();
-            $this->seekable = null;
+        if (self::class === (new \ReflectionMethod($this, '__sleep'))->class || self::class !== (new \ReflectionMethod($this, '__serialize'))->class) {
+            // convert resources to strings for serialization
+            if (null !== $this->seekable) {
+                $this->body = $this->getBody();
+                $this->seekable = null;
+            }
+
+            return [
+                '_headers' => $this->getHeaders(),
+                'body' => $this->body,
+                'charset' => $this->charset,
+                'subtype' => $this->subtype,
+                'disposition' => $this->disposition,
+                'name' => $this->name,
+                'encoding' => $this->encoding,
+            ];
         }
 
-        return [
-            '_headers' => $this->getHeaders(),
-            'body' => $this->body,
-            'charset' => $this->charset,
-            'subtype' => $this->subtype,
-            'disposition' => $this->disposition,
-            'name' => $this->name,
-            'encoding' => $this->encoding ?? $this->chooseEncoding(),
-            'explicitEncoding' => null !== $this->encoding,
-        ];
+        trigger_deprecation('symfony/mime', '7.4', 'Implementing "%s::__sleep()" is deprecated, use "__serialize()" instead.', get_debug_type($this));
+
+        $data = [];
+        foreach ($this->__sleep() as $key) {
+            try {
+                if (($r = new \ReflectionProperty($this, $key))->isInitialized($this)) {
+                    $data[$key] = $r->getValue($this);
+                }
+            } catch (\ReflectionException) {
+                $data[$key] = $this->$key;
+            }
+        }
+
+        return $data;
     }
 
     public function __unserialize(array $data): void
@@ -264,25 +284,101 @@ class TextPart extends AbstractPart
             }
         }
 
+        if ($wakeup = self::class !== (new \ReflectionMethod($this, '__wakeup'))->class && self::class === (new \ReflectionMethod($this, '__unserialize'))->class) {
+            trigger_deprecation('symfony/mime', '7.4', 'Implementing "%s::__wakeup()" is deprecated, use "__unserialize()" instead.', get_debug_type($this));
+        }
+
         if ($headers = $data['_headers'] ?? $data["\0*\0_headers"] ?? null) {
+            unset($data['_headers'], $data["\0*\0_headers"]);
             parent::__unserialize(['headers' => $headers]);
         }
 
-        $this->body = $data['body'] ?? $data["\0".self::class."\0body"];
-        $this->charset = $data['charset'] ?? $data["\0".self::class."\0charset"] ?? null;
-        $this->subtype = $data['subtype'] ?? $data["\0".self::class."\0subtype"];
-        $this->disposition = $data['disposition'] ?? $data["\0".self::class."\0disposition"] ?? null;
-        $this->name = $data['name'] ?? $data["\0".self::class."\0name"] ?? null;
-        $this->encoding = $data['encoding'] ?? $data["\0".self::class."\0encoding"];
+        if (['body', 'charset', 'subtype', 'disposition', 'name', 'encoding'] === array_keys($data)) {
+            parent::__unserialize(['headers' => $headers]);
+            $this->body = $data['body'];
+            $this->charset = $data['charset'];
+            $this->subtype = $data['subtype'];
+            $this->disposition = $data['disposition'];
+            $this->name = $data['name'];
+            $this->encoding = $data['encoding'];
 
-        // the resolved encoding is serialized for older versions, and payloads created
-        // before Symfony 8.2 have no "explicitEncoding" key: treat the default as implicit
-        if (true !== ($data['explicitEncoding'] ?? false) && $this->encoding === $this->chooseEncoding()) {
-            $this->encoding = null;
+            if ($wakeup) {
+                $this->__wakeup();
+            } elseif (!\is_string($this->body) && !$this->body instanceof File) {
+                throw new \BadMethodCallException('Cannot unserialize '.__CLASS__);
+            }
+
+            return;
         }
 
-        if (!\is_string($this->body) && !$this->body instanceof File) {
+        if (["\0".self::class."\0body", "\0".self::class."\0charset", "\0".self::class."\0subtype", "\0".self::class."\0disposition", "\0".self::class."\0name", "\0".self::class."\0encoding"] === array_keys($data)) {
+            $this->body = $data["\0".self::class."\0body"];
+            $this->charset = $data["\0".self::class."\0charset"];
+            $this->subtype = $data["\0".self::class."\0subtype"];
+            $this->disposition = $data["\0".self::class."\0disposition"];
+            $this->name = $data["\0".self::class."\0name"];
+            $this->encoding = $data["\0".self::class."\0encoding"];
+
+            if ($wakeup) {
+                $this->_headers = $headers;
+                $this->__wakeup();
+            } elseif (!\is_string($this->body) && !$this->body instanceof File) {
+                throw new \BadMethodCallException('Cannot unserialize '.__CLASS__);
+            }
+
+            return;
+        }
+
+        trigger_deprecation('symfony/mime', '7.4', 'Passing extra keys to "%s::__unserialize()" is deprecated, populate properties in "%s::__unserialize()" instead.', self::class, get_debug_type($this));
+
+        $state = [];
+        foreach (['body', 'charset', 'subtype', 'disposition', 'name', 'encoding'] as $name) {
+            $key = \array_key_exists($name, $data) ? $name : "\0".self::class."\0".$name;
+            $state[$name] = $data[$key] ?? null;
+            unset($data[$key]);
+        }
+
+        (new \ReflectionMethod(AbstractPart::class, 'setSubclassState'))->invoke($this, $data);
+
+        foreach ($state as $name => $value) {
+            $this->$name = $value;
+        }
+
+        if ($wakeup) {
+            $this->_headers = $headers;
+            $this->__wakeup();
+        } elseif (!\is_string($this->body) && !$this->body instanceof File) {
             throw new \BadMethodCallException('Cannot unserialize '.__CLASS__);
         }
+    }
+
+    /**
+     * @deprecated since Symfony 7.4, will be replaced by `__serialize()` in 8.0
+     */
+    public function __sleep(): array
+    {
+        trigger_deprecation('symfony/mime', '7.4', 'Calling "%s::__sleep()" is deprecated, use "__serialize()" instead.', get_debug_type($this));
+
+        // convert resources to strings for serialization
+        if (null !== $this->seekable) {
+            $this->body = $this->getBody();
+            $this->seekable = null;
+        }
+
+        $this->_headers = $this->getHeaders();
+
+        return ['_headers', 'body', 'charset', 'subtype', 'disposition', 'name', 'encoding'];
+    }
+
+    /**
+     * @deprecated since Symfony 7.4, will be replaced by `__unserialize()` in 8.0
+     */
+    public function __wakeup(): void
+    {
+        trigger_deprecation('symfony/mime', '7.4', 'Calling "%s::__wakeup()" is deprecated, use "__unserialize()" instead.', get_debug_type($this));
+
+        $r = new \ReflectionProperty(AbstractPart::class, 'headers');
+        $r->setValue($this, $this->_headers);
+        unset($this->_headers);
     }
 }

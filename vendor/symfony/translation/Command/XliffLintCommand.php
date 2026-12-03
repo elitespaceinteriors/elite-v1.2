@@ -64,19 +64,19 @@ class XliffLintCommand extends Command
 
                 You can validates XLIFF contents passed from STDIN:
 
-                  <info>cat filename | %command.invocation% -</info>
+                  <info>cat filename | php %command.full_name% -</info>
 
                 You can also validate the syntax of a file:
 
-                  <info>%command.invocation% filename</info>
+                  <info>php %command.full_name% filename</info>
 
                 Or of a whole directory:
 
-                  <info>%command.invocation% dirname</info>
+                  <info>php %command.full_name% dirname</info>
 
                 The <info>--format</info> option specifies the format of the command output:
 
-                  <info>%command.invocation% dirname --format=json</info>
+                  <info>php %command.full_name% dirname --format=json</info>
 
                 EOF
             )
@@ -124,7 +124,7 @@ class XliffLintCommand extends Command
         $internal = libxml_use_internal_errors(true);
 
         $document = new \DOMDocument();
-        $document->loadXML($content, \LIBXML_NONET);
+        $document->loadXML($content);
 
         if (null !== $targetLanguage = $this->getTargetLanguageFromFile($document)) {
             $normalizedLocalePattern = \sprintf('(%s|%s)', preg_quote($targetLanguage, '/'), preg_quote(str_replace('-', '_', $targetLanguage), '/'));
@@ -279,8 +279,6 @@ class XliffLintCommand extends Command
     {
         if ($input->mustSuggestOptionValuesFor('format')) {
             $suggestions->suggestValues($this->getAvailableFormatOptions());
-        } elseif ($input->mustSuggestArgumentValuesFor('filename') && method_exists($suggestions, 'suggestPaths')) {
-            $suggestions->suggestPaths();
         }
     }
 

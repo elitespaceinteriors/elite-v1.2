@@ -76,7 +76,7 @@ final class MailboxHeader extends AbstractHeader
      *
      * All "specials" must be encoded as the full header value will not be quoted
      *
-     * @see RFC 5322 3.2.3
+     * @see RFC 2822 3.2.1
      */
     protected function tokenNeedsEncoding(string $token): bool
     {

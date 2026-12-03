@@ -38,7 +38,6 @@ class TranslationLintCommand extends Command
         private TranslatorInterface&TranslatorBagInterface $translator,
         private array $enabledLocales = [],
     ) {
-        $this->enabledLocales = array_filter($enabledLocales);
         parent::__construct();
     }
 
@@ -58,7 +57,7 @@ class TranslationLintCommand extends Command
             ->setHelp(<<<'EOF'
                 The <info>%command.name%</> command lint translations.
 
-                  <info>%command.invocation%</>
+                  <info>php %command.full_name%</>
                 EOF
             );
     }

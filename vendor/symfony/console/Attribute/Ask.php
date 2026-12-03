@@ -14,14 +14,10 @@ namespace Symfony\Component\Console\Attribute;
 use Symfony\Component\Console\Attribute\Reflection\ReflectionMember;
 use Symfony\Component\Console\Exception\InvalidArgumentException;
 use Symfony\Component\Console\Exception\LogicException;
-use Symfony\Component\Console\Input\File\InputFile;
-use Symfony\Component\Console\Input\File\InputFileType;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Question\ConfirmationQuestion;
-use Symfony\Component\Console\Question\FileQuestion;
 use Symfony\Component\Console\Question\Question;
 use Symfony\Component\Console\Style\SymfonyStyle;
-use Symfony\Component\Validator\Constraint;
 
 #[\Attribute(\Attribute::TARGET_PARAMETER | \Attribute::TARGET_PROPERTY)]
 class Ask implements InteractiveAttributeInterface
@@ -51,8 +47,6 @@ class Ask implements InteractiveAttributeInterface
         ?callable $normalizer = null,
         ?callable $validator = null,
         public ?int $maxAttempts = null,
-        /** @var Constraint[] */
-        public array $constraints = [],
     ) {
         $this->normalizer = $normalizer ? $normalizer(...) : null;
         $this->validator = $validator ? $validator(...) : null;
@@ -88,32 +82,7 @@ class Ask implements InteractiveAttributeInterface
                 return;
             }
 
-            $typeName = $type->getName();
-            $collection = InputFileType::isInputFileCollection($reflection);
-
-            // A collection keeps prompting until an empty answer, so a single call returns every
-            // file dropped at once or stacked across answers.
-            if ($collection || InputFile::class === $typeName) {
-                $question = new FileQuestion($self->question, multiple: $collection);
-                $question->setValidator($self->validator);
-                $question->setMaxAttempts($self->maxAttempts);
-                $question->setConstraints($self->constraints);
-                $value = $io->askQuestion($question);
-
-                if (!$collection && null === $value && !$reflection->isNullable()) {
-                    return;
-                }
-
-                if ($reflection->isProperty()) {
-                    $this->{$reflection->getName()} = $value;
-                } else {
-                    $input->setArgument($name, $value);
-                }
-
-                return;
-            }
-
-            if ('bool' === $typeName) {
+            if ('bool' === $type->getName()) {
                 $self->default ??= false;
 
                 if (!\is_bool($self->default)) {
@@ -131,14 +100,14 @@ class Ask implements InteractiveAttributeInterface
 
             $validator = $self->validator;
 
-            if (!$validator && $reflection->isProperty() && 'array' !== $typeName) {
-                $validator = function (mixed $value) use ($reflection, $name, $typeName): mixed {
+            if (!$validator && $reflection->isProperty() && 'array' !== $type->getName()) {
+                $validator = function (mixed $value) use ($reflection, $name, $type): mixed {
                     try {
                         return $this->{$reflection->getName()} = $value;
                     } catch (\TypeError $e) {
                         throw match (true) {
                             null === $value => new InvalidArgumentException(\sprintf('The "%s" argument requires a value.', $name)),
-                            \is_string($value) => InvalidArgumentException::fromInvalidType($name, $value, $typeName),
+                            \is_string($value) => InvalidArgumentException::fromInvalidType($name, $value, $type->getName()),
                             default => $e,
                         };
                     }
@@ -147,11 +116,10 @@ class Ask implements InteractiveAttributeInterface
 
             $question->setValidator($validator);
             $question->setMaxAttempts($self->maxAttempts);
-            $question->setConstraints($self->constraints);
 
             if ($self->normalizer) {
                 $question->setNormalizer($self->normalizer);
-            } elseif (is_subclass_of($typeName, \BackedEnum::class)) {
+            } elseif (is_subclass_of($type->getName(), \BackedEnum::class)) {
                 /** @var class-string<\BackedEnum> $backedType */
                 $backedType = $reflection->getType()->getName();
                 $question->setNormalizer(static function (string|int|null $value) use ($backedType, $reflection): ?\BackedEnum {
@@ -169,7 +137,7 @@ class Ask implements InteractiveAttributeInterface
                 });
             }
 
-            if ('array' === $typeName) {
+            if ('array' === $type->getName()) {
                 $value = [];
                 while (null !== $v = $io->askQuestion($question)) {
                     if ($question->isTrimmable()) {

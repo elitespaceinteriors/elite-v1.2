@@ -66,6 +66,133 @@ class Request
     public const METHOD_CONNECT = 'CONNECT';
     public const METHOD_QUERY = 'QUERY';
 
+    /**
+     * @var string[]
+     */
+    protected static array $trustedProxies = [];
+
+    /**
+     * @var string[]
+     */
+    protected static array $trustedHostPatterns = [];
+
+    /**
+     * @var string[]
+     */
+    protected static array $trustedHosts = [];
+
+    protected static bool $httpMethodParameterOverride = false;
+
+    /**
+     * The HTTP methods that can be overridden.
+     *
+     * @var uppercase-string[]|null
+     */
+    protected static ?array $allowedHttpMethodOverride = null;
+
+    /**
+     * Custom parameters.
+     */
+    public ParameterBag $attributes;
+
+    /**
+     * Request body parameters ($_POST).
+     *
+     * @see getPayload() for portability between content types
+     */
+    public InputBag $request;
+
+    /**
+     * Query string parameters ($_GET).
+     *
+     * @var InputBag<string>
+     */
+    public InputBag $query;
+
+    /**
+     * Server and execution environment parameters ($_SERVER).
+     */
+    public ServerBag $server;
+
+    /**
+     * Uploaded files ($_FILES).
+     */
+    public FileBag $files;
+
+    /**
+     * Cookies ($_COOKIE).
+     *
+     * @var InputBag<string>
+     */
+    public InputBag $cookies;
+
+    /**
+     * Headers (taken from the $_SERVER).
+     */
+    public HeaderBag $headers;
+
+    /**
+     * @var string|resource|false|null
+     */
+    protected $content;
+
+    /**
+     * @var string[]|null
+     */
+    protected ?array $languages = null;
+
+    /**
+     * @var string[]|null
+     */
+    protected ?array $charsets = null;
+
+    /**
+     * @var string[]|null
+     */
+    protected ?array $encodings = null;
+
+    /**
+     * @var string[]|null
+     */
+    protected ?array $acceptableContentTypes = null;
+
+    protected ?string $pathInfo = null;
+    protected ?string $requestUri = null;
+    protected ?string $baseUrl = null;
+    protected ?string $basePath = null;
+    protected ?string $method = null;
+    protected ?string $format = null;
+    protected SessionInterface|\Closure|null $session = null;
+    protected ?string $locale = null;
+    protected string $defaultLocale = 'en';
+
+    /**
+     * @var array<string, string[]>|null
+     */
+    protected static ?array $formats = null;
+
+    protected static ?\Closure $requestFactory = null;
+
+    private ?string $preferredFormat = null;
+
+    private bool $isHostValid = true;
+    private bool $isForwardedValid = true;
+    private bool $isSafeContentPreferred;
+
+    private array $trustedValuesCache = [];
+
+    private static int $trustedHeaderSet = -1;
+
+    /**
+     * @var array<string, true>
+     */
+    private static array $trustedHostsLiterals = [];
+
+    /**
+     * @var string[]
+     */
+    private static array $trustedHostsRegexps = [];
+
     private const FORWARDED_PARAMS = [
         self::HEADER_X_FORWARDED_FOR => 'for',
         self::HEADER_X_FORWARDED_HOST => 'host',
@@ -113,194 +240,7 @@ class Request
         'yaml' => 'yaml',
     ];
 
-    /**
-     * Custom parameters.
-     */
-    public ParameterBag $attributes {
-        set {
-            if (!self::$writingBags) {
-                trigger_deprecation('symfony/http-foundation', '8.1', 'Directly setting property "attributes" of "%s" is deprecated; pass attributes as a constructor argument or call "initialize()" instead.', static::class);
-            }
-
-            $this->attributes = $value;
-        }
-    }
-
-    /**
-     * Request body parameters ($_POST).
-     *
-     * @see getPayload() for portability between content types
-     */
-    public InputBag $request {
-        set {
-            if (!self::$writingBags) {
-                trigger_deprecation('symfony/http-foundation', '8.1', 'Directly setting property "request" of "%s" is deprecated; pass the POST data as a constructor argument or call "initialize()" instead.', static::class);
-            }
-
-            $this->request = $value;
-        }
-    }
-
-    /**
-     * Query string parameters ($_GET).
-     *
-     * @var InputBag<string>
-     */
-    public InputBag $query {
-        set {
-            if (!self::$writingBags) {
-                trigger_deprecation('symfony/http-foundation', '8.1', 'Directly setting property "query" of "%s" is deprecated; pass query parameters as a constructor argument or call "initialize()" instead.', static::class);
-            }
-
-            $this->query = $value;
-        }
-    }
-
-    /**
-     * Server and execution environment parameters ($_SERVER).
-     */
-    public ServerBag $server {
-        set {
-            if (!self::$writingBags) {
-                trigger_deprecation('symfony/http-foundation', '8.1', 'Directly setting property "server" of "%s" is deprecated; pass server parameters as a constructor argument or call "initialize()" instead.', static::class);
-            }
-
-            $this->server = $value;
-        }
-    }
-
-    /**
-     * Uploaded files ($_FILES).
-     */
-    public FileBag $files {
-        set {
-            if (!self::$writingBags) {
-                trigger_deprecation('symfony/http-foundation', '8.1', 'Directly setting property "files" of "%s" is deprecated; pass files as a constructor argument or call "initialize()" instead.', static::class);
-            }
-
-            $this->files = $value;
-        }
-    }
-
-    /**
-     * Cookies ($_COOKIE).
-     *
-     * @var InputBag<string>
-     */
-    public InputBag $cookies {
-        set {
-            if (!self::$writingBags) {
-                trigger_deprecation('symfony/http-foundation', '8.1', 'Directly setting property "cookies" of "%s" is deprecated; pass cookies as a constructor argument or call "initialize()" instead.', static::class);
-            }
-
-            $this->cookies = $value;
-        }
-    }
-
-    /**
-     * Headers (taken from the $_SERVER).
-     */
-    public HeaderBag $headers {
-        set {
-            if (!self::$writingBags) {
-                trigger_deprecation('symfony/http-foundation', '8.1', 'Directly setting property "headers" of "%s" is deprecated; pass header parameters as a constructor argument or call "initialize()" instead.', static::class);
-            }
-
-            $this->headers = $value;
-        }
-    }
-
-    /**
-     * @var string|resource|false|null
-     */
-    protected $content;
-
-    /**
-     * @var string[]|null
-     */
-    protected ?array $languages = null;
-
-    /**
-     * @var string[]|null
-     */
-    protected ?array $charsets = null;
-
-    /**
-     * @var string[]|null
-     */
-    protected ?array $encodings = null;
-
-    /**
-     * @var string[]|null
-     */
-    protected ?array $acceptableContentTypes = null;
-
-    protected ?string $pathInfo = null;
-    protected ?string $requestUri = null;
-    protected ?string $baseUrl = null;
-    protected ?string $basePath = null;
-    protected ?string $method = null;
-    protected ?string $format = null;
-    protected SessionInterface|\Closure|null $session = null;
-    protected ?string $locale = null;
-    protected string $defaultLocale = 'en';
-
-    /**
-     * @var array<string, string[]>|null
-     */
-    protected static ?array $formats = null;
-
-    /**
-     * @var string[]
-     */
-    protected static array $trustedProxies = [];
-
-    /**
-     * @var string[]
-     */
-    protected static array $trustedHostPatterns = [];
-
-    /**
-     * @var string[]
-     *
-     * @deprecated since Symfony 8.2, this property is never populated anymore
-     */
-    protected static array $trustedHosts = [];
-
-    protected static bool $httpMethodParameterOverride = false;
-
-    /**
-     * The HTTP methods that can be overridden.
-     *
-     * @var uppercase-string[]|null
-     */
-    protected static ?array $allowedHttpMethodOverride = null;
-
-    protected static ?\Closure $requestFactory = null;
-
-    private ?string $preferredFormat = null;
-
-    private bool $isHostValid = true;
-    private bool $isForwardedValid = true;
-    private bool $isSafeContentPreferred;
-
-    private array $trustedValuesCache = [];
-
-    private static int $trustedHeaderSet = -1;
-
-    /**
-     * @var array<string, true>
-     */
-    private static array $trustedHostsLiterals = [];
-
-    /**
-     * @var string[]
-     */
-    private static array $trustedHostsRegexps = [];
-
     private bool $isIisRewrite = false;
-
-    private static bool $writingBags = false;
 
     /**
      * @param array                $query      The GET parameters
@@ -331,18 +271,13 @@ class Request
      */
     public function initialize(array $query = [], array $request = [], array $attributes = [], array $cookies = [], array $files = [], array $server = [], $content = null): void
     {
-        self::$writingBags = true;
-        try {
-            $this->request = new InputBag($request);
-            $this->query = new InputBag($query);
-            $this->attributes = new ParameterBag($attributes);
-            $this->cookies = new InputBag($cookies);
-            $this->files = new FileBag($files);
-            $this->server = new ServerBag($server);
-            $this->headers = new HeaderBag($this->server->getHeaders());
-        } finally {
-            self::$writingBags = false;
-        }
+        $this->request = new InputBag($request);
+        $this->query = new InputBag($query);
+        $this->attributes = new ParameterBag($attributes);
+        $this->cookies = new InputBag($cookies);
+        $this->files = new FileBag($files);
+        $this->server = new ServerBag($server);
+        $this->headers = new HeaderBag($this->server->getHeaders());
 
         $this->content = $content;
         $this->languages = null;
@@ -364,6 +299,18 @@ class Request
     {
         if (!\in_array($_SERVER['REQUEST_METHOD'] ?? null, ['PUT', 'DELETE', 'PATCH', 'QUERY'], true)) {
             return self::createRequestFromFactory($_GET, $_POST, [], $_COOKIE, $_FILES, $_SERVER);
+        }
+
+        if (\PHP_VERSION_ID < 80400) {
+            if (!isset($_SERVER['CONTENT_TYPE']) || str_starts_with($_SERVER['CONTENT_TYPE'], 'application/x-www-form-urlencoded')) {
+                $content = file_get_contents('php://input');
+                @parse_str($content, $post);
+            } else {
+                $content = null;
+                $post = $_POST;
+            }
+
+            return self::createRequestFromFactory($_GET, $post, [], $_COOKIE, $_FILES, $_SERVER, $content);
         }
 
         try {
@@ -543,29 +490,24 @@ class Request
     public function duplicate(?array $query = null, ?array $request = null, ?array $attributes = null, ?array $cookies = null, ?array $files = null, ?array $server = null): static
     {
         $dup = clone $this;
-        self::$writingBags = true;
-        try {
-            if (null !== $query) {
-                $dup->query = new InputBag($query);
-            }
-            if (null !== $request) {
-                $dup->request = new InputBag($request);
-            }
-            if (null !== $attributes) {
-                $dup->attributes = new ParameterBag($attributes);
-            }
-            if (null !== $cookies) {
-                $dup->cookies = new InputBag($cookies);
-            }
-            if (null !== $files) {
-                $dup->files = new FileBag($files);
-            }
-            if (null !== $server) {
-                $dup->server = new ServerBag($server);
-                $dup->headers = new HeaderBag($dup->server->getHeaders());
-            }
-        } finally {
-            self::$writingBags = false;
+        if (null !== $query) {
+            $dup->query = new InputBag($query);
+        }
+        if (null !== $request) {
+            $dup->request = new InputBag($request);
+        }
+        if (null !== $attributes) {
+            $dup->attributes = new ParameterBag($attributes);
+        }
+        if (null !== $cookies) {
+            $dup->cookies = new InputBag($cookies);
+        }
+        if (null !== $files) {
+            $dup->files = new FileBag($files);
+        }
+        if (null !== $server) {
+            $dup->server = new ServerBag($server);
+            $dup->headers = new HeaderBag($dup->server->getHeaders());
         }
         $dup->languages = null;
         $dup->charsets = null;
@@ -597,18 +539,13 @@ class Request
      */
     public function __clone()
     {
-        self::$writingBags = true;
-        try {
-            $this->query = clone $this->query;
-            $this->request = clone $this->request;
-            $this->attributes = clone $this->attributes;
-            $this->cookies = clone $this->cookies;
-            $this->files = clone $this->files;
-            $this->server = clone $this->server;
-            $this->headers = clone $this->headers;
-        } finally {
-            self::$writingBags = false;
-        }
+        $this->query = clone $this->query;
+        $this->request = clone $this->request;
+        $this->attributes = clone $this->attributes;
+        $this->cookies = clone $this->cookies;
+        $this->files = clone $this->files;
+        $this->server = clone $this->server;
+        $this->headers = clone $this->headers;
     }
 
     public function __toString(): string
@@ -825,6 +762,36 @@ class Request
     }
 
     /**
+     * Gets a "parameter" value from any bag.
+     *
+     * This method is mainly useful for libraries that want to provide some flexibility. If you don't need the
+     * flexibility in controllers, it is better to explicitly get request parameters from the appropriate
+     * public property instead (attributes, query, request).
+     *
+     * Order of precedence: PATH (routing placeholders or custom attributes), GET, POST
+     *
+     * @deprecated since Symfony 7.4, use properties `->attributes`, `query` or `request` directly instead
+     */
+    public function get(string $key, mixed $default = null): mixed
+    {
+        trigger_deprecation('symfony/http-foundation', '7.4', 'Request::get() is deprecated, use properties ->attributes, query or request directly instead.');
+
+        if ($this !== $result = $this->attributes->get($key, $this)) {
+            return $result;
+        }
+
+        if ($this->query->has($key)) {
+            return $this->query->all()[$key];
+        }
+
+        if ($this->request->has($key)) {
+            return $this->request->all()[$key];
+        }
+
+        return $default;
+    }
+
+    /**
      * Gets the Session.
      *
      * @throws SessionNotFoundException When session is not set properly
@@ -850,8 +817,7 @@ class Request
     public function hasPreviousSession(): bool
     {
         // the check for $this->session avoids malicious users trying to fake a session cookie with proper name
-        // counting cookies first avoids creating the session when the request has no cookie at all
-        return $this->hasSession() && $this->cookies->count() && $this->cookies->has($this->getSession()->getName());
+        return $this->hasSession() && $this->cookies->has($this->getSession()->getName());
     }
 
     /**
@@ -1255,10 +1221,6 @@ class Request
         if (self::$trustedHostsLiterals || self::$trustedHostsRegexps) {
             // to avoid host header injection attacks, you should provide a list of trusted host patterns
 
-            if (self::$trustedHosts) {
-                trigger_deprecation('symfony/http-foundation', '8.2', 'Populating the "%s::$trustedHosts" property is deprecated; it has no effect anymore.', self::class);
-            }
-
             if (isset(self::$trustedHostsLiterals[$host])) {
                 return $host;
             }
@@ -1327,7 +1289,7 @@ class Request
         $method = strtoupper($method);
 
         if (\in_array($method, ['GET', 'HEAD', 'CONNECT', 'TRACE'], true)) {
-            return $this->method;
+            trigger_deprecation('symfony/http-foundation', '7.4', 'HTTP method override is deprecated for methods GET, HEAD, CONNECT and TRACE; it will be ignored in Symfony 8.0.', $method);
         }
 
         if (self::$allowedHttpMethodOverride && !\in_array($method, self::$allowedHttpMethodOverride, true)) {
@@ -1392,8 +1354,9 @@ class Request
      * @param string|null $mimeType        The mime type to check
      * @param bool        $subtypeFallback Whether to fall back to the subtype if no exact match is found
      */
-    public function getFormat(?string $mimeType, bool $subtypeFallback = false): ?string
+    public function getFormat(?string $mimeType/* , bool $subtypeFallback = false */): ?string
     {
+        $subtypeFallback = 2 <= \func_num_args() ? func_get_arg(1) : false;
         $canonicalMimeType = null;
         if ($mimeType && false !== $pos = strpos($mimeType, ';')) {
             $canonicalMimeType = trim(substr($mimeType, 0, $pos));
@@ -1423,8 +1386,11 @@ class Request
             return null;
         }
 
-        if (null !== $suffixFormat = self::getStructuredSuffixFormat($canonicalMimeType)) {
-            return $suffixFormat;
+        if (str_starts_with($canonicalMimeType, 'application/') && str_contains($canonicalMimeType, '+')) {
+            $suffix = substr(strrchr($canonicalMimeType, '+'), 1);
+            if (isset(self::STRUCTURED_SUFFIX_FORMATS[$suffix])) {
+                return self::STRUCTURED_SUFFIX_FORMATS[$suffix];
+            }
         }
 
         if ($subtypeFallback && str_contains($canonicalMimeType, '/')) {
@@ -1441,39 +1407,18 @@ class Request
     }
 
     /**
-     * Gets the format associated with the structured syntax suffix of the mime type.
-     *
-     * Unlike getFormat(), registered formats take no part in the resolution: only
-     * the "+suffix" of an "application/*" mime type is considered, e.g.
-     * "application/vnd.api+json" -> "json". Use it when the underlying
-     * serialization format matters more than the registered alias.
-     *
-     * @see https://datatracker.ietf.org/doc/html/rfc6839
-     */
-    public static function getStructuredSuffixFormat(?string $mimeType): ?string
-    {
-        if (!$mimeType) {
-            return null;
-        }
-
-        if (false !== $pos = strpos($mimeType, ';')) {
-            $mimeType = trim(substr($mimeType, 0, $pos));
-        }
-
-        if (!str_starts_with($mimeType, 'application/') || false === $suffix = strrchr($mimeType, '+')) {
-            return null;
-        }
-
-        return self::STRUCTURED_SUFFIX_FORMATS[substr($suffix, 1)] ?? null;
-    }
-
-    /**
      * Associates a format with mime types.
      *
+     * @param string          $format    The format to set
      * @param string|string[] $mimeTypes The associated mime types (the preferred one must be the first as it will be used as the content type)
      */
-    public function setFormat(string $format, string|array $mimeTypes): void
+    public function setFormat(?string $format, string|array $mimeTypes): void
     {
+        if (null === $format) {
+            trigger_deprecation('symfony/http-foundation', '7.4', 'Passing "null" as the first argument of "%s()" is deprecated. The argument will be non-nullable in Symfony 8.0.', __METHOD__);
+            $format = '';
+        }
+
         if (null === static::$formats) {
             static::initializeFormats();
         }
@@ -1713,7 +1658,7 @@ class Request
     }
 
     /**
-     * @return list<string>
+     * Gets the Etags.
      */
     public function getETags(): array
     {

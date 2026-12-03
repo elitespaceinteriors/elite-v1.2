@@ -38,7 +38,7 @@ interface AttributeBagInterface extends SessionBagInterface
     /**
      * Returns attributes.
      *
-     * @return array<mixed>
+     * @return array<string, mixed>
      */
     public function all(): array;
 

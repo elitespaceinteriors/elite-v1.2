@@ -36,7 +36,7 @@ class LocaleListener implements EventSubscriberInterface
         private bool $useAcceptLanguageHeader = false,
         private array $enabledLocales = [],
     ) {
-        $this->enabledLocales = $enabledLocales ? array_values(array_unique(array_merge([$defaultLocale], array_filter($enabledLocales)))) : [];
+        $this->enabledLocales = $enabledLocales ? array_values(array_unique(array_merge([$defaultLocale], $enabledLocales))) : [];
     }
 
     public function setDefaultLocale(KernelEvent $event): void
@@ -80,8 +80,8 @@ class LocaleListener implements EventSubscriberInterface
         return [
             KernelEvents::REQUEST => [
                 ['setDefaultLocale', 100],
-                // needs the _locale attribute set by the router
-                ['method' => 'onKernelRequest', 'priority' => 16, 'after' => RouterListener::class],
+                // must be registered after the Router to have access to the _locale
+                ['onKernelRequest', 16],
             ],
             KernelEvents::FINISH_REQUEST => [['onKernelFinishRequest', 0]],
         ];

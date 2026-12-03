@@ -16,7 +16,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Contracts\Service\ResetInterface;
 
 /**
- * Collects data about a request and its response, for the profiler.
+ * DataCollectorInterface.
  *
  * @author Fabien Potencier <fabien@symfony.com>
  */
@@ -24,11 +24,15 @@ interface DataCollectorInterface extends ResetInterface
 {
     /**
      * Collects data for the given Request and Response.
+     *
+     * @return void
      */
-    public function collect(Request $request, Response $response, ?\Throwable $exception = null): void;
+    public function collect(Request $request, Response $response, ?\Throwable $exception = null);
 
     /**
      * Returns the name of the collector.
+     *
+     * @return string
      */
-    public function getName(): string;
+    public function getName();
 }

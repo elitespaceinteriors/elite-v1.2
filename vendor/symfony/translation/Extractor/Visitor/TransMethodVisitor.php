@@ -48,12 +48,10 @@ final class TransMethodVisitor extends AbstractVisitor implements NodeVisitor
                 return null;
             }
 
-            $domains = $this->getStringArguments($node, 2 < $firstNamedArgumentIndex ? 2 : 'domain') ?: [null];
+            $domain = $this->getStringArguments($node, 2 < $firstNamedArgumentIndex ? 2 : 'domain')[0] ?? null;
 
             foreach ($messages as $message) {
-                foreach ($domains as $domain) {
-                    $this->addMessageToCatalogue($message, $domain, $node->getStartLine());
-                }
+                $this->addMessageToCatalogue($message, $domain, $node->getStartLine());
             }
         }
 

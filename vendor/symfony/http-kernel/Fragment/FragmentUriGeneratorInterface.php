@@ -15,7 +15,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Controller\ControllerReference;
 
 /**
- * Generates the URL of a fragment that renders a given controller.
+ * Interface implemented by rendering strategies able to generate a URL for a fragment.
  *
  * @author Kévin Dunglas <kevin@dunglas.fr>
  */

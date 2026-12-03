@@ -20,10 +20,6 @@ abstract class AbstractUid implements \JsonSerializable, \Stringable, HashableIn
 {
     /**
      * The identifier in its canonic representation.
-     *
-     * @var non-empty-string
-     *
-     * @phpstan-var non-empty-string&non-decimal-int-string
      */
     protected string $uid;
 
@@ -45,7 +41,7 @@ abstract class AbstractUid implements \JsonSerializable, \Stringable, HashableIn
     public static function fromBinary(string $uid): static
     {
         if (16 !== \strlen($uid)) {
-            throw new InvalidArgumentException('Invalid binary uid provided.', $uid);
+            throw new InvalidArgumentException('Invalid binary uid provided.');
         }
 
         return static::fromString($uid);
@@ -57,7 +53,7 @@ abstract class AbstractUid implements \JsonSerializable, \Stringable, HashableIn
     public static function fromBase58(string $uid): static
     {
         if (22 !== \strlen($uid)) {
-            throw new InvalidArgumentException('Invalid base-58 uid provided.', $uid);
+            throw new InvalidArgumentException('Invalid base-58 uid provided.');
         }
 
         return static::fromString($uid);
@@ -69,7 +65,7 @@ abstract class AbstractUid implements \JsonSerializable, \Stringable, HashableIn
     public static function fromBase32(string $uid): static
     {
         if (26 !== \strlen($uid)) {
-            throw new InvalidArgumentException('Invalid base-32 uid provided.', $uid);
+            throw new InvalidArgumentException('Invalid base-32 uid provided.');
         }
 
         return static::fromString($uid);
@@ -83,7 +79,7 @@ abstract class AbstractUid implements \JsonSerializable, \Stringable, HashableIn
     public static function fromRfc4122(string $uid): static
     {
         if (36 !== \strlen($uid)) {
-            throw new InvalidArgumentException('Invalid RFC4122 uid provided.', $uid);
+            throw new InvalidArgumentException('Invalid RFC4122 uid provided.');
         }
 
         return static::fromString($uid);
@@ -120,21 +116,15 @@ abstract class AbstractUid implements \JsonSerializable, \Stringable, HashableIn
     public function toBase32(): string
     {
         $uid = bin2hex($this->toBinary());
-
-        if (\PHP_INT_SIZE >= 8) {
-            // 15 hex digits make 60 bits, which base_convert() handles exactly and which make 12 base-32 digits
-            $uid = \sprintf('%02s%012s%012s', base_convert(substr($uid, 0, 2), 16, 32), base_convert(substr($uid, 2, 15), 16, 32), base_convert(substr($uid, 17), 16, 32));
-        } else {
-            $uid = \sprintf('%02s%04s%04s%04s%04s%04s%04s',
-                base_convert(substr($uid, 0, 2), 16, 32),
-                base_convert(substr($uid, 2, 5), 16, 32),
-                base_convert(substr($uid, 7, 5), 16, 32),
-                base_convert(substr($uid, 12, 5), 16, 32),
-                base_convert(substr($uid, 17, 5), 16, 32),
-                base_convert(substr($uid, 22, 5), 16, 32),
-                base_convert(substr($uid, 27, 5), 16, 32)
-            );
-        }
+        $uid = \sprintf('%02s%04s%04s%04s%04s%04s%04s',
+            base_convert(substr($uid, 0, 2), 16, 32),
+            base_convert(substr($uid, 2, 5), 16, 32),
+            base_convert(substr($uid, 7, 5), 16, 32),
+            base_convert(substr($uid, 12, 5), 16, 32),
+            base_convert(substr($uid, 17, 5), 16, 32),
+            base_convert(substr($uid, 22, 5), 16, 32),
+            base_convert(substr($uid, 27, 5), 16, 32)
+        );
 
         return strtr($uid, 'abcdefghijklmnopqrstuv', 'ABCDEFGHJKMNPQRSTVWXYZ');
     }
@@ -147,8 +137,6 @@ abstract class AbstractUid implements \JsonSerializable, \Stringable, HashableIn
      * @example 09748193-048a-4bfb-b825-8528cf74fdc1 (len=36)
      *
      * @return non-empty-string
-     *
-     * @phpstan-return non-empty-string&non-decimal-int-string
      */
     public function toRfc4122(): string
     {
@@ -167,8 +155,6 @@ abstract class AbstractUid implements \JsonSerializable, \Stringable, HashableIn
      * @example 0x09748193048a4bfbb8258528cf74fdc1 (len=34)
      *
      * @return non-empty-string
-     *
-     * @phpstan-return non-empty-string&non-decimal-int-string
      */
     public function toHex(): string
     {
@@ -189,8 +175,6 @@ abstract class AbstractUid implements \JsonSerializable, \Stringable, HashableIn
 
     /**
      * @return non-empty-string
-     *
-     * @phpstan-return non-empty-string&non-decimal-int-string
      */
     public function hash(): string
     {
@@ -204,8 +188,6 @@ abstract class AbstractUid implements \JsonSerializable, \Stringable, HashableIn
 
     /**
      * @return non-empty-string
-     *
-     * @phpstan-return non-empty-string&non-decimal-int-string
      */
     final public function toString(): string
     {
@@ -214,8 +196,6 @@ abstract class AbstractUid implements \JsonSerializable, \Stringable, HashableIn
 
     /**
      * @return non-empty-string
-     *
-     * @phpstan-return non-empty-string&non-decimal-int-string
      */
     public function __toString(): string
     {
@@ -224,8 +204,6 @@ abstract class AbstractUid implements \JsonSerializable, \Stringable, HashableIn
 
     /**
      * @return non-empty-string
-     *
-     * @phpstan-return non-empty-string&non-decimal-int-string
      */
     public function jsonSerialize(): string
     {

@@ -18,7 +18,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Stores the responses cached by the HttpCache reverse proxy.
+ * Interface implemented by HTTP cache stores.
  *
  * @author Fabien Potencier <fabien@symfony.com>
  */

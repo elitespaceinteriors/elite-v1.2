@@ -85,8 +85,6 @@ class ReStructuredTextDescriptor extends Descriptor
             .'- **Is value required**: '.($option->isValueRequired() ? 'yes' : 'no')."\n"
             .'- **Is multiple**: '.($option->isArray() ? 'yes' : 'no')."\n"
             .'- **Is negatable**: '.($option->isNegatable() ? 'yes' : 'no')."\n"
-            .'- **Is deprecated**: '.($option->isDeprecated() ? 'yes' : 'no')."\n"
-            .'- **Is hidden**: '.($option->isHidden() ? 'yes' : 'no')."\n"
             .'- **Default**: ``'.str_replace("\n", '', var_export($option->getDefault(), true)).'``'."\n"
         );
     }
@@ -97,18 +95,18 @@ class ReStructuredTextDescriptor extends Descriptor
             $this->write("Arguments\n".str_repeat($this->subsubsectionChar, 9));
             foreach ($definition->getArguments() as $argument) {
                 $this->write("\n\n");
-                $this->describeInputArgument($argument, $options);
+                $this->describeInputArgument($argument);
             }
         }
 
-        if ($inputOptions = $this->removeHiddenOptions($this->getNonDefaultOptions($definition), $options)) {
+        if ($nonDefaultOptions = $this->getNonDefaultOptions($definition)) {
             if ($showArguments) {
                 $this->write("\n\n");
             }
 
             $this->write("Options\n".str_repeat($this->subsubsectionChar, 7)."\n\n");
-            foreach ($inputOptions as $option) {
-                $this->describeInputOption($option, $options);
+            foreach ($nonDefaultOptions as $option) {
+                $this->describeInputOption($option);
                 $this->write("\n");
             }
         }
@@ -147,9 +145,9 @@ class ReStructuredTextDescriptor extends Descriptor
         }
 
         $definition = $command->getDefinition();
-        if ($this->removeHiddenOptions($definition->getOptions(), $options) || $definition->getArguments()) {
+        if ($definition->getOptions() || $definition->getArguments()) {
             $this->write("\n\n");
-            $this->describeInputDefinition($definition, $options);
+            $this->describeInputDefinition($definition);
         }
     }
 

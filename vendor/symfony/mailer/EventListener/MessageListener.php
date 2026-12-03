@@ -103,11 +103,12 @@ class MessageListener implements EventSubscriberInterface
                     }
 
                     $h = $headers->get($name);
-                    if (!$h instanceof MailboxListHeader || !$header instanceof MailboxListHeader) {
+                    if (!$h instanceof MailboxListHeader) {
                         throw new RuntimeException(\sprintf('Unable to set header "%s".', $name));
                     }
 
-                    foreach ($header->getAddressList() as $address) {
+                    Headers::checkHeaderClass($header);
+                    foreach ($header->getAddresses() as $address) {
                         $h->addAddress($address);
                     }
             }

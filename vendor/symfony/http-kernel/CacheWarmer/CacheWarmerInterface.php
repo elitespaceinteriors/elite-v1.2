@@ -12,7 +12,7 @@
 namespace Symfony\Component\HttpKernel\CacheWarmer;
 
 /**
- * Fills a cache before the app needs it.
+ * Interface for classes able to warm up the cache.
  *
  * @author Fabien Potencier <fabien@symfony.com>
  */

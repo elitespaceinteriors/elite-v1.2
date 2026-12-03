@@ -23,7 +23,7 @@ use Symfony\Component\VarDumper\Exception\ThrowingCasterException;
  *
  * @final
  *
- * @internal
+ * @internal since Symfony 7.3
  */
 class ExceptionCaster
 {
@@ -51,12 +51,12 @@ class ExceptionCaster
 
     public static function castError(\Error $e, array $a, Stub $stub, bool $isNested, int $filter = 0): array
     {
-        return self::filterExceptionArray($stub, $a, "\0Error\0", $filter);
+        return self::filterExceptionArray($stub->class, $a, "\0Error\0", $filter);
     }
 
     public static function castException(\Exception $e, array $a, Stub $stub, bool $isNested, int $filter = 0): array
     {
-        return self::filterExceptionArray($stub, $a, "\0Exception\0", $filter);
+        return self::filterExceptionArray($stub->class, $a, "\0Exception\0", $filter);
     }
 
     public static function castErrorException(\ErrorException $e, array $a, Stub $stub, bool $isNested): array
@@ -74,9 +74,9 @@ class ExceptionCaster
         $prefix = Caster::PREFIX_PROTECTED;
         $xPrefix = "\0Exception\0";
 
-        if (isset($a[$xPrefix.'previous'], $a[$trace]) && ($previous = $e->getPrevious()) instanceof \Exception) {
-            $b = (array) $previous;
-            $class = get_debug_type($previous);
+        if (isset($a[$xPrefix.'previous'], $a[$trace]) && $a[$xPrefix.'previous'] instanceof \Exception) {
+            $b = (array) $a[$xPrefix.'previous'];
+            $class = get_debug_type($a[$xPrefix.'previous']);
             self::traceUnshift($b[$xPrefix.'trace'], $class, $b[$prefix.'file'], $b[$prefix.'line']);
             $a[$trace] = new TraceStub($b[$xPrefix.'trace'], false, 0, -\count($a[$trace]->value));
         }
@@ -120,7 +120,6 @@ class ExceptionCaster
         }
         $stub->class = '';
         $stub->handle = 0;
-        $stub->cut = $trace->cut;
         $frames = $trace->value;
         $prefix = Caster::PREFIX_VIRTUAL;
 
@@ -132,15 +131,11 @@ class ExceptionCaster
         if (!isset($trace->value[$i])) {
             return [];
         }
-        $length = $j - $i;
-        if (null !== $trace->sliceLength) {
-            $length = 0 > $trace->sliceLength ? $length + $trace->sliceLength : min($length, $trace->sliceLength);
-        }
         $lastCall = isset($frames[$i]['function']) ? (isset($frames[$i]['class']) ? $frames[0]['class'].$frames[$i]['type'] : '').$frames[$i]['function'].'()' : '';
         $frames[] = ['function' => ''];
         $collapse = false;
 
-        for ($j += $trace->numberingOffset - $i++; 0 < $length-- && isset($frames[$i]); ++$i, --$j) {
+        for ($j += $trace->numberingOffset - $i++; isset($frames[$i]); ++$i, --$j) {
             $f = $frames[$i];
             $call = isset($f['function']) ? (isset($f['class']) ? $f['class'].$f['type'] : '').$f['function'] : '???';
 
@@ -152,8 +147,7 @@ class ExceptionCaster
                     'function' => $f['function'] ?? null,
                 ] + $frames[$i - 1],
                 false,
-                true,
-                $trace->srcContext,
+                true
             );
             $f = self::castFrameStub($frame, [], $frame, true);
             if (isset($f[$prefix.'src'])) {
@@ -186,6 +180,9 @@ class ExceptionCaster
 
             $lastCall = $call;
         }
+        if (null !== $trace->sliceLength) {
+            $a = \array_slice($a, 0, $trace->sliceLength, true);
+        }
 
         return $a;
     }
@@ -197,10 +194,9 @@ class ExceptionCaster
         }
         $f = $frame->value;
         $prefix = Caster::PREFIX_VIRTUAL;
-        $srcContext = $frame->srcContext ?? self::$srcContext;
 
         if (isset($f['file'], $f['line'])) {
-            $cacheKey = "{$f['file']}-{$f['line']}-".($f['class'] ?? '').'-'.($f['type'] ?? '').'-'.($f['function'] ?? '').'-'.$srcContext;
+            $cacheKey = "{$f['file']}-{$f['line']}-".($f['class'] ?? '').'-'.($f['type'] ?? '').'-'.($f['function'] ?? '').'-'.self::$srcContext;
 
             if (isset(self::$framesCache[$cacheKey])) {
                 $a[$prefix.'src'] = self::$framesCache[$cacheKey];
@@ -216,10 +212,7 @@ class ExceptionCaster
                 $ellipsisTail = $ellipsis->attr['ellipsis-tail'] ?? 0;
                 $ellipsis = $ellipsis->attr['ellipsis'] ?? 0;
 
-                if (!is_file($f['file'])) {
-                    $srcAttr .= '&separator=:';
-                } else {
-                    $templatePath = null;
+                if (is_file($f['file']) && 0 <= self::$srcContext) {
                     if (!empty($f['class']) && is_subclass_of($f['class'], 'Twig\Template')) {
                         $template = null;
                         if (isset($f['object'])) {
@@ -235,28 +228,23 @@ class ExceptionCaster
                                 if (!method_exists($template, 'getSourceContext') || !is_file($templatePath = $template->getSourceContext()->getPath())) {
                                     $templatePath = null;
                                 }
-                                if (0 > $srcContext) {
-                                    $src = $templateInfo[$f['line']];
-                                    $srcKey = $templatePath ?: $template->getTemplateName();
-                                } elseif ($templateSrc) {
-                                    $src = self::extractSource($templateSrc, $templateInfo[$f['line']], $srcContext, 'twig', $templatePath, $f);
+                                if ($templateSrc) {
+                                    $src = self::extractSource($templateSrc, $templateInfo[$f['line']], self::$srcContext, 'twig', $templatePath, $f);
                                     $srcKey = ($templatePath ?: $template->getTemplateName()).':'.$templateInfo[$f['line']];
                                 }
                             }
                         }
                     }
-                    if ($srcKey == $f['file'] && 0 <= $srcContext) {
-                        $src = self::extractSource(file_get_contents($f['file']), $f['line'], $srcContext, 'php', $f['file'], $f);
+                    if ($srcKey == $f['file']) {
+                        $src = self::extractSource(file_get_contents($f['file']), $f['line'], self::$srcContext, 'php', $f['file'], $f);
                         $srcKey .= ':'.$f['line'];
                         if ($ellipsis) {
                             $ellipsis += 1 + \strlen($f['line']);
                         }
                     }
-                    if (0 > $srcContext) {
-                        $srcAttr .= \sprintf('&separator=:&file=%s&line=%d', rawurlencode($templatePath ?? $f['file']), $templatePath ? $src : $f['line']);
-                    } else {
-                        $srcAttr .= \sprintf('&separator= &file=%s&line=%d', rawurlencode($f['file']), $f['line']);
-                    }
+                    $srcAttr .= \sprintf('&separator= &file=%s&line=%d', rawurlencode($f['file']), $f['line']);
+                } else {
+                    $srcAttr .= '&separator=:';
                 }
                 $srcAttr .= $ellipsis ? '&ellipsis-type=path&ellipsis='.$ellipsis.'&ellipsis-tail='.$ellipsisTail : '';
                 self::$framesCache[$cacheKey] = $a[$prefix.'src'] = new EnumStub(["\0~$srcAttr\0$srcKey" => $src]);
@@ -289,7 +277,7 @@ class ExceptionCaster
         return $a;
     }
 
-    private static function filterExceptionArray(Stub $stub, array $a, string $xPrefix, int $filter): array
+    private static function filterExceptionArray(string $xClass, array $a, string $xPrefix, int $filter): array
     {
         if (isset($a[$xPrefix.'trace'])) {
             $trace = $a[$xPrefix.'trace'];
@@ -299,18 +287,10 @@ class ExceptionCaster
         }
 
         if (!($filter & Caster::EXCLUDE_VERBOSE) && $trace) {
-            if (($previous = $a[$xPrefix.'previous'] ?? null) instanceof \Throwable && $sharedFrames = self::countSharedFrames($previous->getTrace(), $trace)) {
-                $a[$xPrefix.'previous'] = new PreviousExceptionStub($previous, $sharedFrames);
-            }
             if (isset($a[Caster::PREFIX_PROTECTED.'file'], $a[Caster::PREFIX_PROTECTED.'line'])) {
-                self::traceUnshift($trace, $stub->class, $a[Caster::PREFIX_PROTECTED.'file'], $a[Caster::PREFIX_PROTECTED.'line']);
+                self::traceUnshift($trace, $xClass, $a[Caster::PREFIX_PROTECTED.'file'], $a[Caster::PREFIX_PROTECTED.'line']);
             }
-            $a[Caster::PREFIX_VIRTUAL.'trace'] = $trace = new TraceStub($trace, self::$traceArgs);
-
-            if ($stub->value instanceof PreviousExceptionStub) {
-                $trace->sliceLength = -$stub->value->sharedFrames;
-                $trace->cut = $stub->value->sharedFrames;
-            }
+            $a[Caster::PREFIX_VIRTUAL.'trace'] = new TraceStub($trace, self::$traceArgs);
         }
         if (empty($a[$xPrefix.'previous'])) {
             unset($a[$xPrefix.'previous']);
@@ -326,34 +306,6 @@ class ExceptionCaster
         }
 
         return $a;
-    }
-
-    private static function countSharedFrames(array $trace, array $parentTrace): int
-    {
-        if (!array_is_list($trace) || !array_is_list($parentTrace)) {
-            return 0;
-        }
-
-        $sharedFrames = 0;
-        $i = \count($trace);
-        $j = \count($parentTrace);
-
-        while ($i && $j) {
-            $frame = $trace[--$i];
-            $parentFrame = $parentTrace[--$j];
-
-            if (($frame['file'] ?? null) !== ($parentFrame['file'] ?? null)
-                || ($frame['line'] ?? null) !== ($parentFrame['line'] ?? null)
-                || ($frame['class'] ?? null) !== ($parentFrame['class'] ?? null)
-                || ($frame['function'] ?? null) !== ($parentFrame['function'] ?? null)
-            ) {
-                break;
-            }
-
-            ++$sharedFrames;
-        }
-
-        return $sharedFrames;
     }
 
     private static function traceUnshift(array &$trace, ?string $class, string $file, int $line): void

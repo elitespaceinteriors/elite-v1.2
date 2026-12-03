@@ -24,7 +24,7 @@ use Symfony\Component\HttpFoundation\Exception\UnexpectedValueException;
 class ParameterBag implements \IteratorAggregate, \Countable
 {
     /**
-     * @param array<mixed> $parameters
+     * @param array<string, mixed> $parameters
      */
     public function __construct(
         protected array $parameters = [],
@@ -34,9 +34,11 @@ class ParameterBag implements \IteratorAggregate, \Countable
     /**
      * Returns the parameters.
      *
-     * @param string|null $key The name of the parameter to return or null to get them all
+     * @template TKey of string|null
      *
-     * @return array<mixed>
+     * @param TKey $key The name of the parameter to return or null to get them all
+     *
+     * @return (TKey is null ? array<string, mixed> : array<mixed>)
      *
      * @throws BadRequestException if the value is not an array
      */
@@ -60,18 +62,13 @@ class ParameterBag implements \IteratorAggregate, \Countable
      */
     public function keys(): array
     {
-        $keys = [];
-        foreach ($this->parameters as $key => $value) {
-            $keys[] = (string) $key;
-        }
-
-        return $keys;
+        return array_keys($this->parameters);
     }
 
     /**
      * Replaces the current parameters by a new set.
      *
-     * @param array<mixed> $parameters
+     * @param array<string, mixed> $parameters
      */
     public function replace(array $parameters = []): void
     {
@@ -81,7 +78,7 @@ class ParameterBag implements \IteratorAggregate, \Countable
     /**
      * Adds parameters.
      *
-     * @param array<mixed> $parameters
+     * @param array<string, mixed> $parameters
      */
     public function add(array $parameters = []): void
     {
@@ -166,7 +163,7 @@ class ParameterBag implements \IteratorAggregate, \Countable
      */
     public function getInt(string $key, int $default = 0): int
     {
-        return $this->filter($key, $default, \FILTER_VALIDATE_INT, ['flags' => \FILTER_REQUIRE_SCALAR | \FILTER_NULL_ON_FAILURE]) ?? throw new UnexpectedValueException(\sprintf('Parameter value "%s" cannot be converted to "int".', $key));
+        return $this->filter($key, $default, \FILTER_VALIDATE_INT, ['flags' => \FILTER_REQUIRE_SCALAR]);
     }
 
     /**
@@ -176,7 +173,7 @@ class ParameterBag implements \IteratorAggregate, \Countable
      */
     public function getBoolean(string $key, bool $default = false): bool
     {
-        return $this->filter($key, $default, \FILTER_VALIDATE_BOOL, ['flags' => \FILTER_REQUIRE_SCALAR | \FILTER_NULL_ON_FAILURE]) ?? throw new UnexpectedValueException(\sprintf('Parameter value "%s" cannot be converted to "bool".', $key));
+        return $this->filter($key, $default, \FILTER_VALIDATE_BOOL, ['flags' => \FILTER_REQUIRE_SCALAR]);
     }
 
     /**
@@ -195,7 +192,9 @@ class ParameterBag implements \IteratorAggregate, \Countable
      */
     public function getEnum(string $key, string $class, ?\BackedEnum $default = null): ?\BackedEnum
     {
-        if (null === $value = $this->get($key)) {
+        $value = $this->get($key);
+
+        if (null === $value) {
             return $default;
         }
 
@@ -209,8 +208,8 @@ class ParameterBag implements \IteratorAggregate, \Countable
     /**
      * Filter key.
      *
-     * @param int                                              $filter  FILTER_* constant
-     * @param int|array{flags?: int, options?: array|\Closure} $options Flags from FILTER_* constants, and a Closure when using FILTER_CALLBACK
+     * @param int                                     $filter  FILTER_* constant
+     * @param int|array{flags?: int, options?: array} $options Flags from FILTER_* constants
      *
      * @see https://php.net/filter-var
      *
@@ -270,42 +269,13 @@ class ParameterBag implements \IteratorAggregate, \Countable
     }
 
     /**
-     * Filters the value of a parameter through a callback.
-     *
-     * Per FILTER_CALLBACK semantics, the callback receives the value cast to a string:
-     * e.g. 42 arrives as "42", and a missing key with a null default arrives as "".
-     *
-     * An array value is mapped entry by entry, unless $flags is passed without FILTER_REQUIRE_ARRAY.
-     *
-     * @param \Closure(string): mixed                                                                               $callback
-     * @param int-mask<\FILTER_REQUIRE_SCALAR, \FILTER_REQUIRE_ARRAY, \FILTER_FORCE_ARRAY, \FILTER_NULL_ON_FAILURE> $flags
-     */
-    public function filterCallback(string $key, \Closure $callback, mixed $default = null, int $flags = 0): mixed
-    {
-        $options = ['options' => $callback];
-
-        if ($flags) {
-            $options['flags'] = $flags;
-        }
-
-        return $this->filter($key, $default, \FILTER_CALLBACK, $options);
-    }
-
-    /**
      * Returns an iterator for parameters.
      *
      * @return \ArrayIterator<string, mixed>
      */
     public function getIterator(): \ArrayIterator
     {
-        return new
-            /** @extends \ArrayIterator<string, mixed> */
-            class($this->parameters) extends \ArrayIterator {
-                public function key(): string
-                {
-                    return (string) parent::key();
-                }
-            };
+        return new \ArrayIterator($this->parameters);
     }
 
     /**

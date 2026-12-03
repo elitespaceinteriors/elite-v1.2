@@ -15,7 +15,7 @@ use Symfony\Component\Translation\Exception\InvalidArgumentException;
 use Symfony\Component\Translation\MessageCatalogue;
 
 /**
- * Writes translation messages to translation files.
+ * TranslationWriter writes translation messages.
  *
  * @author Michel Salib <michelsalib@hotmail.com>
  */

@@ -20,7 +20,7 @@ namespace Symfony\Component\HttpFoundation\Session\Storage\Handler;
  * @author Ross Motley <ross.motley@amara.com>
  * @author Oliver Radwell <oliver.radwell@amara.com>
  */
-class MigratingSessionHandler implements \SessionHandlerInterface, \SessionUpdateTimestampHandlerInterface, ClearableSessionHandlerInterface
+class MigratingSessionHandler implements \SessionHandlerInterface, \SessionUpdateTimestampHandlerInterface
 {
     private \SessionHandlerInterface&\SessionUpdateTimestampHandlerInterface $currentHandler;
     private \SessionHandlerInterface&\SessionUpdateTimestampHandlerInterface $writeOnlyHandler;
@@ -48,7 +48,10 @@ class MigratingSessionHandler implements \SessionHandlerInterface, \SessionUpdat
         throw new \BadMethodCallException('Cannot unserialize '.__CLASS__);
     }
 
-    public function create_sid(): string
+    /**
+     * @return string
+     */
+    public function create_sid()
     {
         return session_create_id() ?: throw new \RuntimeException('Unable to create a session ID.');
     }
@@ -111,18 +114,5 @@ class MigratingSessionHandler implements \SessionHandlerInterface, \SessionUpdat
         $this->writeOnlyHandler->updateTimestamp($sessionId, $sessionData);
 
         return $result;
-    }
-
-    public function clear(): void
-    {
-        if ($this->currentHandler instanceof ClearableSessionHandlerInterface) {
-            $this->currentHandler->clear();
-        } else {
-            throw new \LogicException(\sprintf('The session handler "%s" does not support clearing all sessions.', get_debug_type($this->currentHandler)));
-        }
-
-        if ($this->writeOnlyHandler instanceof ClearableSessionHandlerInterface) {
-            $this->writeOnlyHandler->clear();
-        }
     }
 }

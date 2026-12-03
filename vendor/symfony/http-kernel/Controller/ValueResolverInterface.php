@@ -15,7 +15,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
 
 /**
- * Resolves the value of a controller argument from its metadata and the request.
+ * Responsible for resolving the value of an argument based on its metadata.
  *
  * @author Nicolas Grekas <p@tchwork.com>
  */

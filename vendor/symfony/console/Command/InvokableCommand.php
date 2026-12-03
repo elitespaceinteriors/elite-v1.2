@@ -12,19 +12,16 @@
 namespace Symfony\Component\Console\Command;
 
 use Symfony\Component\Console\Application;
-use Symfony\Component\Console\ArgumentResolver\ArgumentResolver;
-use Symfony\Component\Console\ArgumentResolver\ArgumentResolverInterface;
 use Symfony\Component\Console\Attribute\Argument;
-use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Attribute\Interact;
 use Symfony\Component\Console\Attribute\MapInput;
 use Symfony\Component\Console\Attribute\Option;
-use Symfony\Component\Console\CommandChain;
 use Symfony\Component\Console\Cursor;
+use Symfony\Component\Console\Exception\LogicException;
+use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputDefinition;
 use Symfony\Component\Console\Input\InputInterface;
-use Symfony\Component\Console\Input\RawInputInterface;
 use Symfony\Component\Console\Interaction\Interaction;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
@@ -49,19 +46,16 @@ class InvokableCommand implements SignalableCommandInterface
      * @var list<Interaction>|null
      */
     private ?array $interactions = null;
+    private bool $triggerDeprecations = false;
     private $code;
 
     public function __construct(
         private readonly Command $command,
         callable $code,
-        private ?ArgumentResolverInterface $argumentResolver = null,
     ) {
         $this->code = $code;
+        $this->signalableCommand = $code instanceof SignalableCommandInterface ? $code : null;
         $this->invokable = new \ReflectionFunction($this->getClosure($code));
-
-        // the container wraps the service in a closure; a closure bound to the command itself must not handle its signals
-        $code = $this->invokable->getClosureThis();
-        $this->signalableCommand = $code instanceof SignalableCommandInterface && !$code instanceof Command ? $code : null;
     }
 
     /**
@@ -78,6 +72,12 @@ class InvokableCommand implements SignalableCommandInterface
         }
 
         if (!\is_int($statusCode)) {
+            if ($this->triggerDeprecations) {
+                trigger_deprecation('symfony/console', '7.3', \sprintf('Returning a non-integer value from the command "%s" is deprecated and will throw an exception in Symfony 8.0.', $this->command->getName()));
+
+                return 0;
+            }
+
             throw new \TypeError(\sprintf('The command "%s" must return an integer value in the "%s" method, but "%s" was returned.', $this->command->getName(), $this->invokable->getName(), get_debug_type($statusCode)));
         }
 
@@ -118,19 +118,6 @@ class InvokableCommand implements SignalableCommandInterface
                 }
             }
         }
-
-        // the options listed in the attribute come after the ones the parameters declare
-        $class = $this->invokable->getClosureScopeClass();
-        $name = $this->invokable->getName();
-        $attribute = $class?->hasMethod($name) ? ($class->getMethod($name)->getAttributes(AsCommand::class)[0] ?? null)?->newInstance() : null;
-
-        if (!$attribute && '__invoke' === $name) {
-            $attribute = ($class?->getAttributes(AsCommand::class)[0] ?? null)?->newInstance();
-        }
-
-        foreach ($attribute->options ?? [] as $option) {
-            $definition->addOption($option);
-        }
     }
 
     public function getCode(): callable
@@ -158,6 +145,8 @@ class InvokableCommand implements SignalableCommandInterface
             return $code(...);
         }
 
+        $this->triggerDeprecations = true;
+
         if (null !== (new \ReflectionFunction($code))->getClosureThis()) {
             return $code;
         }
@@ -176,63 +165,49 @@ class InvokableCommand implements SignalableCommandInterface
 
     private function getParameters(\ReflectionFunction $function, InputInterface $input, OutputInterface $output): array
     {
-        $coreUtilities = [];
-        $needsArgumentResolver = false;
+        $parameters = [];
+        foreach ($function->getParameters() as $parameter) {
+            if ($argument = Argument::tryFrom($parameter)) {
+                $parameters[] = $argument->resolveValue($input);
 
-        foreach ($function->getParameters() as $index => $param) {
-            $type = $param->getType();
+                continue;
+            }
 
-            if ($type instanceof \ReflectionNamedType) {
-                $argument = match ($type->getName()) {
-                    InputInterface::class => $input,
-                    RawInputInterface::class => $input,
-                    OutputInterface::class => $output,
-                    SymfonyStyle::class => new SymfonyStyle($input, $output, $this->command->getApplication()?->getDispatcher()),
-                    Cursor::class => new Cursor($output),
-                    Application::class => $this->command->getApplication(),
-                    CommandChain::class => $this->getCommandChain($input),
-                    Command::class, self::class => $this->command,
-                    default => false,
-                };
+            if ($option = Option::tryFrom($parameter)) {
+                $parameters[] = $option->resolveValue($input);
 
-                if (false !== $argument) {
-                    $coreUtilities[$index] = $argument;
+                continue;
+            }
+
+            if ($in = MapInput::tryFrom($parameter)) {
+                $parameters[] = $in->resolveValue($input);
+
+                continue;
+            }
+
+            $type = $parameter->getType();
+
+            if (!$type instanceof \ReflectionNamedType) {
+                if ($this->triggerDeprecations) {
+                    trigger_deprecation('symfony/console', '7.3', \sprintf('Omitting the type declaration for the parameter "$%s" is deprecated and will throw an exception in Symfony 8.0.', $parameter->getName()));
+
                     continue;
                 }
+
+                throw new LogicException(\sprintf('The parameter "$%s" must have a named type. Untyped, Union or Intersection types are not supported.', $parameter->getName()));
             }
 
-            $needsArgumentResolver = true;
+            $parameters[] = match ($type->getName()) {
+                InputInterface::class => $input,
+                OutputInterface::class => $output,
+                Cursor::class => new Cursor($output),
+                SymfonyStyle::class => new SymfonyStyle($input, $output),
+                Application::class => $this->command->getApplication(),
+                default => throw new RuntimeException(\sprintf('Unsupported type "%s" for parameter "$%s".', $type->getName(), $parameter->getName())),
+            };
         }
 
-        if (!$needsArgumentResolver) {
-            return $coreUtilities;
-        }
-
-        if (null === $this->argumentResolver) {
-            $this->argumentResolver = $this->command->getApplication()?->getArgumentResolver() ?? new ArgumentResolver(
-                ArgumentResolver::getDefaultArgumentValueResolvers()
-            );
-        }
-
-        $closure = $function->getClosure();
-        $resolvedArgs = $this->argumentResolver->getArguments($input, $closure, $function);
-
-        $parameters = [];
-        $resolvedIndex = 0;
-
-        foreach ($function->getParameters() as $index => $param) {
-            if (\array_key_exists($index, $coreUtilities)) {
-                $parameters[] = $coreUtilities[$index];
-            } elseif ($param->isVariadic()) {
-                // Variadic parameters consume all remaining resolved arguments
-                $parameters = [...$parameters, ...\array_slice($resolvedArgs, $resolvedIndex)];
-                break;
-            } else {
-                $parameters[] = $resolvedArgs[$resolvedIndex++] ?? null;
-            }
-        }
-
-        return $parameters;
+        return $parameters ?: [$input, $output];
     }
 
     public function getSubscribedSignals(): array
@@ -293,22 +268,5 @@ class InvokableCommand implements SignalableCommandInterface
                 $this->interactions[] = new Interaction($invokableThis, $attribute);
             }
         }
-    }
-
-    /**
-     * The application's chain is stale when the command runs from another one, itself included.
-     */
-    private function getCommandChain(InputInterface $input): CommandChain
-    {
-        if ($chain = $this->command->getApplication()?->getCommandChain()) {
-            $commands = $chain->getCommands();
-            $inputs = $chain->getInputs();
-
-            if ($this->command === end($commands) && $input === end($inputs)) {
-                return $chain;
-            }
-        }
-
-        return new CommandChain([[$this->command, $input]]);
     }
 }

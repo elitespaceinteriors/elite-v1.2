@@ -42,7 +42,7 @@ class LocaleAwareListener implements EventSubscriberInterface
         if (!$event->isMainRequest()) {
             $locales = [];
 
-            foreach ($this->getLocaleAwareServices() as $key => $service) {
+            foreach ($this->localeAwareServices as $key => $service) {
                 // a service the listener never set can hold no locale to restore
                 if (isset($this->initializedServices[$key])) {
                     $locales[$key] = $service->getLocale();
@@ -61,7 +61,7 @@ class LocaleAwareListener implements EventSubscriberInterface
         unset($this->storedLocales[$id]);
 
         if (null === $parentRequest = $this->requestStack->getParentRequest()) {
-            foreach ($this->getLocaleAwareServices() as $service) {
+            foreach ($this->localeAwareServices as $service) {
                 $service->setLocale($event->getRequest()->getDefaultLocale());
             }
 
@@ -74,14 +74,15 @@ class LocaleAwareListener implements EventSubscriberInterface
     public static function getSubscribedEvents(): array
     {
         return [
-            KernelEvents::REQUEST => ['method' => 'onKernelRequest', 'priority' => 15, 'after' => LocaleListener::class.'::onKernelRequest'],
+            // must be registered after the Locale listener
+            KernelEvents::REQUEST => [['onKernelRequest', 15]],
             KernelEvents::FINISH_REQUEST => [['onKernelFinishRequest', -15]],
         ];
     }
 
     private function setLocale(string $locale, string $defaultLocale, array $storedLocales = []): void
     {
-        foreach ($this->getLocaleAwareServices() as $key => $service) {
+        foreach ($this->localeAwareServices as $key => $service) {
             try {
                 $service->setLocale($storedLocales[$key] ?? $locale);
             } catch (\InvalidArgumentException) {
@@ -90,11 +91,5 @@ class LocaleAwareListener implements EventSubscriberInterface
 
             $this->initializedServices[$key] = true;
         }
-    }
-
-    private function getLocaleAwareServices(): array
-    {
-        // a tagged iterator runs its generator again on every iteration, which costs much more than iterating an array
-        return \is_array($this->localeAwareServices) ? $this->localeAwareServices : $this->localeAwareServices = iterator_to_array($this->localeAwareServices);
     }
 }

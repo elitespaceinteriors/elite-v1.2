@@ -47,7 +47,7 @@ use Doctrine\DBAL\Types\Types;
  * @author Michael Williams <michael.williams@funsational.com>
  * @author Tobias Schultze <http://tobion.de>
  */
-class PdoSessionHandler extends AbstractSessionHandler implements ClearableSessionHandlerInterface
+class PdoSessionHandler extends AbstractSessionHandler
 {
     /**
      * No locking is done. This means sessions are prone to loss of data due to
@@ -187,9 +187,9 @@ class PdoSessionHandler extends AbstractSessionHandler implements ClearableSessi
     /**
      * Adds the Table to the Schema if it doesn't exist.
      *
-     * @param-immediately-invoked-callable $isSameDatabase
+     * @return Schema The (possibly new) schema with the table added
      */
-    public function configureSchema(Schema $schema, ?\Closure $isSameDatabase = null): Schema
+    public function configureSchema(Schema $schema, ?\Closure $isSameDatabase = null)
     {
         if ($schema->hasTable($this->table) || ($isSameDatabase && !$isSameDatabase($this->getConnection()->exec(...)))) {
             return $schema;
@@ -296,7 +296,12 @@ class PdoSessionHandler extends AbstractSessionHandler implements ClearableSessi
                 throw new \DomainException(\sprintf('Creating the session table is currently not implemented for PDO driver "%s".', $this->driver));
         }
 
-        $table->addPrimaryKeyConstraint(new PrimaryKeyConstraint(null, [new UnqualifiedName(Identifier::unquoted($this->idCol))], true));
+        if (class_exists(PrimaryKeyConstraint::class)) {
+            $table->addPrimaryKeyConstraint(new PrimaryKeyConstraint(null, [new UnqualifiedName(Identifier::unquoted($this->idCol))], true));
+        } else {
+            $table->setPrimaryKey([$this->idCol]);
+        }
+
         $table->addIndex([$this->lifetimeCol], $this->lifetimeCol.'_idx');
     }
 
@@ -981,11 +986,6 @@ class PdoSessionHandler extends AbstractSessionHandler implements ClearableSessi
     /**
      * Return a PDO instance.
      */
-    public function clear(): void
-    {
-        $this->getConnection()->exec("DELETE FROM $this->table");
-    }
-
     protected function getConnection(): \PDO
     {
         if (!isset($this->pdo)) {

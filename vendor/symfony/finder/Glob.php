@@ -79,7 +79,7 @@ class Glob
             if ($delimiter === $car || '.' === $car || '(' === $car || ')' === $car || '|' === $car || '+' === $car || '^' === $car || '$' === $car) {
                 $regex .= "\\$car";
             } elseif ('[' === $car && !$escaping) {
-                $regex .= self::bracketExpressionToRegex($glob, $i, $strictWildcardSlash, $delimiter, $bracketScanEnd);
+                $regex .= self::bracketExpressionToRegex($glob, $i, $delimiter, $bracketScanEnd);
             } elseif ('*' === $car) {
                 if ($escaping || $strictWildcardSlash || !str_ends_with($regex, '.*')) {
                     // ".*.*" matches the same as ".*" but backtracks quadratically
@@ -140,7 +140,7 @@ class Glob
      *
      * $scanEnd is where the last scan stopped without finding a "]": every "[" before that position gets the same result, except one that starts a POSIX class such as "[:alpha:]", which opens a bracket expression of its own.
      */
-    private static function bracketExpressionToRegex(string $glob, int &$i, bool $strictWildcardSlash, string $delimiter, int &$scanEnd): string
+    private static function bracketExpressionToRegex(string $glob, int &$i, string $delimiter, int &$scanEnd): string
     {
         $sizeGlob = \strlen($glob);
 
@@ -149,17 +149,11 @@ class Glob
         }
 
         $class = '[';
-        $start = $i + 1;
 
-        if (isset($glob[$start]) && ('!' === $glob[$start] || '^' === $glob[$start])) {
-            $class = ($strictWildcardSlash ? ('/' === $delimiter ? '(?!\/)' : '(?!/)') : '').'[^';
-            ++$start;
-        }
-
-        for ($j = $start; $j < $sizeGlob; ++$j) {
+        for ($j = $i + 1; $j < $sizeGlob; ++$j) {
             $car = $glob[$j];
 
-            if (']' === $car && $j > $start) {
+            if (']' === $car && $j > $i + 1) {
                 $i = $j;
                 $class .= ']';
 

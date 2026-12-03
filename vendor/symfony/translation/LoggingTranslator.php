@@ -60,19 +60,13 @@ class LoggingTranslator implements TranslatorInterface, TranslatorBagInterface, 
         return $this->translator->getCatalogues();
     }
 
+    /**
+     * Gets the fallback locales.
+     */
     public function getFallbackLocales(): array
     {
         if ($this->translator instanceof Translator || method_exists($this->translator, 'getFallbackLocales')) {
             return $this->translator->getFallbackLocales();
-        }
-
-        return [];
-    }
-
-    public function getGlobalParameters(): array
-    {
-        if ($this->translator instanceof Translator || method_exists($this->translator, 'getGlobalParameters')) {
-            return $this->translator->getGlobalParameters();
         }
 
         return [];

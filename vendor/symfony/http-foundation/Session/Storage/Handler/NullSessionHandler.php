@@ -16,7 +16,7 @@ namespace Symfony\Component\HttpFoundation\Session\Storage\Handler;
  *
  * @author Drak <drak@zikula.org>
  */
-class NullSessionHandler extends AbstractSessionHandler implements ClearableSessionHandlerInterface
+class NullSessionHandler extends AbstractSessionHandler
 {
     public function close(): bool
     {
@@ -46,9 +46,5 @@ class NullSessionHandler extends AbstractSessionHandler implements ClearableSess
     public function gc(int $maxlifetime): int|false
     {
         return 0;
-    }
-
-    public function clear(): void
-    {
     }
 }

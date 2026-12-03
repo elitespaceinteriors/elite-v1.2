@@ -1,27 +1,6 @@
 CHANGELOG
 =========
 
-8.2
----
-
- * Add `UidBundle`, which provides the `uid` configuration and the services previously provided by `FrameworkBundle` under `framework.uid`
- * Add `TimeOrderedUidInterface`, implemented by `Ulid`, `UuidV6` and `UuidV7`
- * Add `Ulid::createBoundaries()`, `UuidV6::createBoundaries()` and `UuidV7::createBoundaries()` returning the lowest and highest ids sharing a timestamp
- * Generate `UuidV1` and `UuidV6` without the `uuid` extension, with a random node instead of the MAC address of the host
- * Remove the dependency on `symfony/polyfill-uuid`
-
-8.1
----
-
- * Add `Uuid47Transformer` to convert between UUIDv7 and UUIDv4 using SipHash-2-4 timestamp masking
- * Add argument `$format` to `Ulid::isValid()`
- * Add `$invalidValue` property to `InvalidArgumentException` thrown by UID classes
-
-8.0
----
-
- * Add argument `$format` to `Uuid::isValid()`
-
 7.4
 ---
 

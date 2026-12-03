@@ -11,9 +11,9 @@
 
 namespace Symfony\Component\Routing\Attribute;
 
+use Symfony\Component\Routing\Exception\LogicException;
+
 /**
- * Defines a route for a controller method, or the common route options of a controller class.
- *
  * @author Fabien Potencier <fabien@symfony.com>
  * @author Alexander M. Turek <me@derrabus.de>
  */
@@ -47,7 +47,6 @@ class Route
      * @param string|null                                       $format       The format returned by the route (i.e. "json", "xml")
      * @param bool|null                                         $utf8         Whether the route accepts UTF-8 in its parameters
      * @param bool|null                                         $stateless    Whether the route is defined as stateless or stateful, @see https://symfony.com/doc/current/routing.html#stateless-routes
-     * @param string|null                                       $firewall     The firewall name to use for matching this route
      * @param string|string[]|null                              $env          The env(s) in which the route is defined (i.e. "dev", "test", "prod", ["dev", "test"])
      * @param string|DeprecatedAlias|(string|DeprecatedAlias)[] $alias        The list of aliases for this route
      */
@@ -66,7 +65,6 @@ class Route
         ?string $format = null,
         ?bool $utf8 = null,
         ?bool $stateless = null,
-        ?string $firewall = null,
         string|array|null $env = null,
         string|DeprecatedAlias|array $alias = [],
     ) {
@@ -91,9 +89,178 @@ class Route
         if (null !== $stateless) {
             $this->defaults['_stateless'] = $stateless;
         }
-
-        if (null !== $firewall) {
-            $this->defaults['_firewall'] = $firewall;
-        }
     }
+
+    #[\Deprecated('Use the "path" property instead', 'symfony/routing:7.4')]
+    public function setPath(string $path): void
+    {
+        $this->path = $path;
+    }
+
+    #[\Deprecated('Use the "path" property instead', 'symfony/routing:7.4')]
+    public function getPath(): ?string
+    {
+        return \is_array($this->path) ? null : $this->path;
+    }
+
+    #[\Deprecated('Use the "path" property instead', 'symfony/routing:7.4')]
+    public function setLocalizedPaths(array $localizedPaths): void
+    {
+        $this->path = $localizedPaths;
+    }
+
+    #[\Deprecated('Use the "path" property instead', 'symfony/routing:7.4')]
+    public function getLocalizedPaths(): array
+    {
+        return \is_array($this->path) ? $this->path : [];
+    }
+
+    #[\Deprecated('Use the "host" property instead', 'symfony/routing:7.4')]
+    public function setHost(string $pattern): void
+    {
+        $this->host = $pattern;
+    }
+
+    #[\Deprecated('Use the "host" property instead', 'symfony/routing:7.4')]
+    public function getHost(): ?string
+    {
+        return $this->host;
+    }
+
+    #[\Deprecated('Use the "name" property instead', 'symfony/routing:7.4')]
+    public function setName(string $name): void
+    {
+        $this->name = $name;
+    }
+
+    #[\Deprecated('Use the "name" property instead', 'symfony/routing:7.4')]
+    public function getName(): ?string
+    {
+        return $this->name;
+    }
+
+    #[\Deprecated('Use the "requirements" property instead', 'symfony/routing:7.4')]
+    public function setRequirements(array $requirements): void
+    {
+        $this->requirements = $requirements;
+    }
+
+    #[\Deprecated('Use the "requirements" property instead', 'symfony/routing:7.4')]
+    public function getRequirements(): array
+    {
+        return $this->requirements;
+    }
+
+    #[\Deprecated('Use the "options" property instead', 'symfony/routing:7.4')]
+    public function setOptions(array $options): void
+    {
+        $this->options = $options;
+    }
+
+    #[\Deprecated('Use the "options" property instead', 'symfony/routing:7.4')]
+    public function getOptions(): array
+    {
+        return $this->options;
+    }
+
+    #[\Deprecated('Use the "defaults" property instead', 'symfony/routing:7.4')]
+    public function setDefaults(array $defaults): void
+    {
+        $this->defaults = $defaults;
+    }
+
+    #[\Deprecated('Use the "defaults" property instead', 'symfony/routing:7.4')]
+    public function getDefaults(): array
+    {
+        return $this->defaults;
+    }
+
+    #[\Deprecated('Use the "schemes" property instead', 'symfony/routing:7.4')]
+    public function setSchemes(array|string $schemes): void
+    {
+        $this->schemes = (array) $schemes;
+    }
+
+    #[\Deprecated('Use the "schemes" property instead', 'symfony/routing:7.4')]
+    public function getSchemes(): array
+    {
+        return $this->schemes;
+    }
+
+    #[\Deprecated('Use the "methods" property instead', 'symfony/routing:7.4')]
+    public function setMethods(array|string $methods): void
+    {
+        $this->methods = (array) $methods;
+    }
+
+    #[\Deprecated('Use the "methods" property instead', 'symfony/routing:7.4')]
+    public function getMethods(): array
+    {
+        return $this->methods;
+    }
+
+    #[\Deprecated('Use the "condition" property instead', 'symfony/routing:7.4')]
+    public function setCondition(?string $condition): void
+    {
+        $this->condition = $condition;
+    }
+
+    #[\Deprecated('Use the "condition" property instead', 'symfony/routing:7.4')]
+    public function getCondition(): ?string
+    {
+        return $this->condition;
+    }
+
+    #[\Deprecated('Use the "priority" property instead', 'symfony/routing:7.4')]
+    public function setPriority(int $priority): void
+    {
+        $this->priority = $priority;
+    }
+
+    #[\Deprecated('Use the "priority" property instead', 'symfony/routing:7.4')]
+    public function getPriority(): ?int
+    {
+        return $this->priority;
+    }
+
+    #[\Deprecated('Use the "envs" property instead', 'symfony/routing:7.4')]
+    public function setEnv(?string $env): void
+    {
+        $this->envs = (array) $env;
+    }
+
+    #[\Deprecated('Use the "envs" property instead', 'symfony/routing:7.4')]
+    public function getEnv(): ?string
+    {
+        if (!$this->envs) {
+            return null;
+        }
+        if (\count($this->envs) > 1) {
+            throw new LogicException(\sprintf('The "env" property has %d environments. Use "getEnvs()" to get all of them.', \count($this->envs)));
+        }
+
+        return $this->envs[0];
+    }
+
+    /**
+     * @return (string|DeprecatedAlias)[]
+     */
+    #[\Deprecated('Use the "aliases" property instead', 'symfony/routing:7.4')]
+    public function getAliases(): array
+    {
+        return $this->aliases;
+    }
+
+    /**
+     * @param string|DeprecatedAlias|(string|DeprecatedAlias)[] $aliases
+     */
+    #[\Deprecated('Use the "aliases" property instead', 'symfony/routing:7.4')]
+    public function setAliases(string|DeprecatedAlias|array $aliases): void
+    {
+        $this->aliases = \is_array($aliases) ? $aliases : [$aliases];
+    }
+}
+
+if (!class_exists(\Symfony\Component\Routing\Annotation\Route::class, false)) {
+    class_alias(Route::class, \Symfony\Component\Routing\Annotation\Route::class);
 }

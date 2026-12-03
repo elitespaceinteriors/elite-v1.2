@@ -54,7 +54,6 @@ class Finder implements \IteratorAggregate, \Countable
     private array $depths = [];
     private array $sizes = [];
     private bool $followLinks = false;
-    private bool $unixPaths = false;
     private bool $reverseSorting = false;
     private \Closure|int|false $sort = false;
     private int $ignore = 0;
@@ -325,12 +324,7 @@ class Finder implements \IteratorAggregate, \Countable
      *
      * Directories passed as argument must be relative to the ones defined with the `in()` method. For example:
      *
-     *     $finder->in(__DIR__)->exclude('ruby'); // excludes every directory named "ruby" at any depth
-     *
-     * By prefixing a directory with `/`, the exclusion applies only at the root of the search path:
-     *
-     *     $finder->in(__DIR__)->exclude('/ruby');    // excludes only __DIR__/ruby
-     *     $finder->in(__DIR__)->exclude('/foo/bar'); // excludes only __DIR__/foo/bar
+     *     $finder->in(__DIR__)->exclude('ruby');
      *
      * @param string|array $dirs A directory path or an array of directories
      *
@@ -622,20 +616,6 @@ class Finder implements \IteratorAggregate, \Countable
     }
 
     /**
-     * Forces forward slashes as the directory separator in returned paths.
-     *
-     * This is intended for Windows, where the native separator is "\".
-     *
-     * @return $this
-     */
-    public function useUnixPaths(): static
-    {
-        $this->unixPaths = true;
-
-        return $this;
-    }
-
-    /**
      * Tells finder to ignore unreadable directories.
      *
      * By default, scanning unreadable directories content throws an AccessDeniedException.
@@ -804,10 +784,6 @@ class Finder implements \IteratorAggregate, \Countable
 
         if ($this->followLinks) {
             $flags |= \RecursiveDirectoryIterator::FOLLOW_SYMLINKS;
-        }
-
-        if ($this->unixPaths) {
-            $flags |= \RecursiveDirectoryIterator::UNIX_PATHS;
         }
 
         $iterator = new Iterator\RecursiveDirectoryIterator($dir, $flags, $this->ignoreUnreadableDirs);

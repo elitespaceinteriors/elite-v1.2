@@ -11,7 +11,6 @@
 
 namespace Symfony\Component\Translation\Provider;
 
-use Symfony\Component\Translation\MessageCatalogue;
 use Symfony\Component\Translation\TranslatorBag;
 use Symfony\Component\Translation\TranslatorBagInterface;
 
@@ -27,7 +26,6 @@ class FilteringProvider implements ProviderInterface
         private array $locales,
         private array $domains = [],
     ) {
-        $this->locales = array_filter($locales);
     }
 
     public function __toString(): string
@@ -42,19 +40,8 @@ class FilteringProvider implements ProviderInterface
 
     public function read(array $domains, array $locales): TranslatorBag
     {
-        if ($this->locales && !$locales = $locales ? array_intersect($this->locales, $locales) : $this->locales) {
-            return new TranslatorBag();
-        }
-
-        if ($this->domains && !$domains = $domains ? array_intersect($this->domains, $domains) : $this->domains) {
-            $translatorBag = new TranslatorBag();
-
-            foreach ($locales as $locale) {
-                $translatorBag->addCatalogue(new MessageCatalogue($locale));
-            }
-
-            return $translatorBag;
-        }
+        $domains = !$this->domains ? $domains : array_intersect($this->domains, $domains);
+        $locales = array_intersect($this->locales, $locales);
 
         return $this->provider->read($domains, $locales);
     }

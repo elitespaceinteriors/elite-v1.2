@@ -41,35 +41,33 @@ class Uuid extends AbstractUid
         $type = preg_match('{^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$}Di', $uuid) ? (int) $uuid[14] : false;
 
         if (false === $type || (static::TYPE ?: $type) !== $type) {
-            throw new InvalidArgumentException(\sprintf('Invalid UUID%s.', static::TYPE ? 'v'.static::TYPE : ''), $uuid);
+            throw new InvalidArgumentException(\sprintf('Invalid UUID%s.', static::TYPE ? 'v'.static::TYPE : ''));
         }
 
         $this->uid = strtolower($uuid);
 
         if ($checkVariant && !\in_array($this->uid[19], ['8', '9', 'a', 'b'], true)) {
-            throw new InvalidArgumentException(\sprintf('Invalid UUID%s.', static::TYPE ? 'v'.static::TYPE : ''), $uuid);
+            throw new InvalidArgumentException(\sprintf('Invalid UUID%s.', static::TYPE ? 'v'.static::TYPE : ''));
         }
     }
 
     public static function fromString(string $uuid): static
     {
-        if (36 !== \strlen($uuid)) {
-            $uuid = self::transformToRfc9562($uuid, self::FORMAT_ALL);
-        }
+        $uuid = self::transformToRfc9562($uuid, self::FORMAT_ALL);
 
         if (__CLASS__ !== static::class || 36 !== \strlen($uuid)) {
             return new static($uuid);
         }
 
+        if (self::NIL === $uuid) {
+            return new NilUuid();
+        }
+
+        if (self::MAX === $uuid = strtr($uuid, 'F', 'f')) {
+            return new MaxUuid();
+        }
+
         if (!\in_array($uuid[19], ['8', '9', 'a', 'b', 'A', 'B'], true)) {
-            if (self::NIL === $uuid) {
-                return new NilUuid();
-            }
-
-            if (self::MAX === strtr($uuid, 'F', 'f')) {
-                return new MaxUuid();
-            }
-
             return new self($uuid);
         }
 
@@ -129,8 +127,10 @@ class Uuid extends AbstractUid
     /**
      * @param int-mask-of<Uuid::FORMAT_*> $format
      */
-    public static function isValid(string $uuid, int $format = self::FORMAT_RFC_9562): bool
+    public static function isValid(string $uuid /* , int $format = self::FORMAT_RFC_9562 */): bool
     {
+        $format = 1 < \func_num_args() ? func_get_arg(1) : self::FORMAT_RFC_9562;
+
         if (36 === \strlen($uuid) && !($format & self::FORMAT_RFC_9562)) {
             return false;
         }
@@ -169,11 +169,6 @@ class Uuid extends AbstractUid
     public function toRfc4122(): string
     {
         return $this->uid;
-    }
-
-    public function toHex(): string
-    {
-        return '0x'.str_replace('-', '', $this->uid);
     }
 
     private static function format(string $uuid, string $version): string

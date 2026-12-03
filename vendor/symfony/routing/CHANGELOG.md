@@ -1,37 +1,6 @@
 CHANGELOG
 =========
 
-8.2
----
-
- * Resolve env vars at compile time in bundle options used to build the container
- * Add the `template`, `redirect_to_route` and `redirect_to` keys to route definitions; `template` is exposed as the `_template` route default
- * Add `RouteTrait::template()`, `RouteTrait::redirectToRoute()` and `RouteTrait::redirectTo()` to configure template and redirect routes in fluent PHP
- * Add `RouterBundle`, which provides the `router` configuration and the services previously provided by `FrameworkBundle` under `framework.router`
- * Add the `#[AsRouteLoader]` attribute, which replaces `FrameworkBundle`'s `RouteLoaderInterface`
- * Add `Attribute\AsRoutingConditionService`, `CacheWarmer\RouterCacheWarmer`, `Command\RouterMatchCommand`, `Controller\RedirectController`, `DependencyInjection\Router`, `Loader\AttributeRouteControllerLoader`, `Loader\DelegatingLoader` and `Matcher\RedirectableCompiledUrlMatcher`, which `FrameworkBundle` used to provide
- * Make `#[AsRoutingConditionService]` tag only the classes that carry it, not their subclasses
- * Add a `firewall` option to route definitions, exposed as the `_firewall` route default
- * Allow defining default query parameters with the `_query` route default
- * Add `RequestContext::runWith()` to generate and match URLs for another host, scheme or base URL without leaking the change
- * Add `Route::addCondition()`, `RouteCollection::addCondition()` and the `add_condition` import key to combine a condition with the existing ones
- * Make the `router.strict_requirements` option default to `true` in debug mode and to `null` otherwise
-
-8.1
----
-
- * Add a `$trailingSlashOnRoot` argument to `CollectionConfigurator::prefix()` to allow disabling the trailing slash on root routes
-
-8.0
----
-
- * Remove support for accessing the internal scope of the loader in PHP config files, use only its public API instead
- * Providing a non-array `_query` parameter to `UrlGenerator` causes an `InvalidParameterException`
- * Remove the protected `AttributeClassLoader::$routeAnnotationClass` property and the `setRouteAnnotationClass()` method, use `AttributeClassLoader::setRouteAttributeClass()` instead
- * Remove class aliases in the `Annotation` namespace, use attributes instead
- * Remove getters and setters in attribute classes in favor of public properties
- * Remove support for the XML configuration format
-
 7.4
 ---
 
@@ -368,7 +337,7 @@ CHANGELOG
    "../parent-file" and "//example.com/dir/file". The third parameter in
    `UrlGeneratorInterface::generate($name, $parameters = [], $referenceType = self::ABSOLUTE_PATH)`
    now accepts more values and you should use the constants defined in `UrlGeneratorInterface` for
-   clarity. The old method calls with a Boolean parameter will continue to work because they
+   claritiy. The old method calls with a Boolean parameter will continue to work because they
    equal the signature using the constants.
 
 2.1.0

@@ -12,7 +12,7 @@
 namespace Symfony\Component\HttpKernel\CacheClearer;
 
 /**
- * Clears a cache when the cache:clear command runs.
+ * CacheClearerInterface.
  *
  * @author Dustin Dobervich <ddobervich@gmail.com>
  */

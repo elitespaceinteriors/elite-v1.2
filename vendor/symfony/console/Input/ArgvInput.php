@@ -12,7 +12,6 @@
 namespace Symfony\Component\Console\Input;
 
 use Symfony\Component\Console\Exception\RuntimeException;
-use Symfony\Component\Console\Exception\UnexpectedArgumentException;
 
 /**
  * ArgvInput represents an input coming from the CLI arguments.
@@ -43,7 +42,7 @@ class ArgvInput extends Input
 {
     /** @var list<string> */
     private array $tokens;
-    private array $parsed = [];
+    private array $parsed;
 
     /** @param list<string>|null $argv */
     public function __construct(?array $argv = null, ?InputDefinition $definition = null)
@@ -75,16 +74,7 @@ class ArgvInput extends Input
         $parseOptions = true;
         $this->parsed = $this->tokens;
         while (null !== $token = array_shift($this->parsed)) {
-            try {
-                $parseOptions = $this->parseToken($token, $parseOptions);
-            } catch (UnexpectedArgumentException $e) {
-                if (!$this->definition->ignoresExtraArguments()) {
-                    throw $e;
-                }
-
-                array_unshift($this->parsed, $token);
-                break;
-            }
+            $parseOptions = $this->parseToken($token, $parseOptions);
         }
     }
 
@@ -169,7 +159,7 @@ class ArgvInput extends Input
     /**
      * Parses an argument.
      *
-     * @throws UnexpectedArgumentException When too many arguments are given
+     * @throws RuntimeException When too many arguments are given
      */
     private function parseArgument(string $token): void
     {
@@ -206,7 +196,7 @@ class ArgvInput extends Input
                 $message = \sprintf('No arguments expected, got "%s".', $token);
             }
 
-            throw new UnexpectedArgumentException($message);
+            throw new RuntimeException($message);
         }
     }
 
@@ -384,18 +374,6 @@ class ArgvInput extends Input
         $position = $this->getFirstArgumentPosition();
 
         return null === $position ? [] : \array_slice($this->tokens, $position + 1);
-    }
-
-    /**
-     * Returns the tokens left unparsed when the definition ignores extra arguments.
-     *
-     * @see InputDefinition::setIgnoreExtraArguments()
-     *
-     * @return list<string>
-     */
-    public function getUnparsedTokens(): array
-    {
-        return $this->parsed;
     }
 
     /**

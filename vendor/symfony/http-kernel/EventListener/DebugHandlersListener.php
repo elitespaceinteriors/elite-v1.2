@@ -32,17 +32,14 @@ class DebugHandlersListener implements EventSubscriberInterface
 {
     private string|object|null $earlyHandler;
     private ?\Closure $exceptionHandler;
-    private bool|\Closure $webMode;
+    private bool $webMode;
     private bool $firstCall = true;
     private bool $hasTerminatedWithException = false;
-    private ?\WeakReference $configuredErrorHandler = null;
-    private ?array $installedExceptionHandler = null;
 
     /**
-     * @param callable|null                $exceptionHandler A handler that must support \Throwable instances that will be called on Exception
-     * @param bool|(\Closure(): bool)|null $webMode          A closure is called only when a console event needs the value
+     * @param callable|null $exceptionHandler A handler that must support \Throwable instances that will be called on Exception
      */
-    public function __construct(?callable $exceptionHandler = null, bool|\Closure|null $webMode = null)
+    public function __construct(?callable $exceptionHandler = null, ?bool $webMode = null)
     {
         $handler = set_exception_handler('var_dump');
         $this->earlyHandler = \is_array($handler) ? $handler[0] : null;
@@ -57,7 +54,7 @@ class DebugHandlersListener implements EventSubscriberInterface
      */
     public function configure(?object $event = null): void
     {
-        if ($event instanceof ConsoleEvent && ($this->webMode instanceof \Closure ? ($this->webMode)() : $this->webMode)) {
+        if ($event instanceof ConsoleEvent && $this->webMode) {
             return;
         }
         if (!$event instanceof KernelEvent ? !$this->firstCall : !$event->isMainRequest()) {
@@ -100,15 +97,8 @@ class DebugHandlersListener implements EventSubscriberInterface
             }
 
             if ($handler instanceof ErrorHandler) {
-                $previous = $handler->setExceptionHandler($this->exceptionHandler);
+                $handler->setExceptionHandler($this->exceptionHandler);
                 if (null !== $hasRun) {
-                    if (null !== $this->installedExceptionHandler && $previous === $this->installedExceptionHandler[1]) {
-                        $previous = $this->installedExceptionHandler[2];
-                    }
-                    $this->installedExceptionHandler = [$handler, $this->exceptionHandler, $previous];
-                }
-                if (null !== $hasRun && $handler !== $this->configuredErrorHandler?->get()) {
-                    $this->configuredErrorHandler = \WeakReference::create($handler);
                     $throwAt = $handler->throwAt(0) | \E_ERROR | \E_CORE_ERROR | \E_COMPILE_ERROR | \E_USER_ERROR | \E_RECOVERABLE_ERROR | \E_PARSE;
                     $loggers = [];
 
@@ -123,23 +113,6 @@ class DebugHandlersListener implements EventSubscriberInterface
                 }
             }
             $this->exceptionHandler = null;
-        }
-    }
-
-    /**
-     * Restores the exception handler replaced for the main request, so that the error handler doesn't keep the kernel and the request alive.
-     */
-    public function reset(): void
-    {
-        if (null === $this->installedExceptionHandler) {
-            return;
-        }
-
-        [$handler, $exceptionHandler, $previous] = $this->installedExceptionHandler;
-        $this->installedExceptionHandler = null;
-
-        if ($exceptionHandler !== $current = $handler->setExceptionHandler($previous)) {
-            $handler->setExceptionHandler($current);
         }
     }
 

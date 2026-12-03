@@ -13,7 +13,6 @@ namespace Symfony\Component\HttpFoundation\Session\Storage\Handler;
 
 use Predis\Response\ErrorInterface;
 use Relay\Relay;
-use Symfony\Contracts\Service\ResetInterface;
 
 /**
  * Redis based session storage handler based on the Redis class
@@ -21,7 +20,7 @@ use Symfony\Contracts\Service\ResetInterface;
  *
  * @author Dalibor Karlović <dalibor@flexolabs.io>
  */
-class RedisSessionHandler extends AbstractSessionHandler implements ClearableSessionHandlerInterface
+class RedisSessionHandler extends AbstractSessionHandler
 {
     /**
      * Key prefix for shared environments.
@@ -107,67 +106,5 @@ class RedisSessionHandler extends AbstractSessionHandler implements ClearableSes
         $ttl = ($this->ttl instanceof \Closure ? ($this->ttl)() : $this->ttl) ?? \ini_get('session.gc_maxlifetime');
 
         return $this->redis->expire($this->prefix.$sessionId, (int) $ttl);
-    }
-
-    public function clear(): void
-    {
-        if ($this->redis instanceof \Predis\ClientInterface) {
-            $cursor = 0;
-            do {
-                [$cursor, $keys] = $this->redis->scan($cursor, 'MATCH', $this->prefix.'*', 'COUNT', 1000);
-                if ($keys) {
-                    $this->redis->del($keys);
-                }
-            } while ($cursor);
-
-            return;
-        }
-
-        if ($this->redis instanceof \RedisCluster) {
-            foreach ($this->redis->_masters() as $master) {
-                $cursor = null;
-                do {
-                    $keys = $this->redis->scan($cursor, $master, $this->prefix.'*', 1000);
-                    if ($keys) {
-                        $this->redis->del(...$keys);
-                    }
-                } while ($cursor);
-            }
-
-            return;
-        }
-
-        if ($this->redis instanceof \RedisArray) {
-            foreach ($this->redis->_hosts() as $host) {
-                $instance = $this->redis->_instance($host);
-                $cursor = null;
-                do {
-                    $keys = $instance->scan($cursor, $this->prefix.'*', 1000);
-                    if ($keys) {
-                        $instance->del(...$keys);
-                    }
-                } while ($cursor);
-            }
-
-            return;
-        }
-
-        $cursor = null;
-        do {
-            $keys = $this->redis->scan($cursor, $this->prefix.'*', 1000);
-            if ($keys) {
-                $this->redis->del(...$keys);
-            }
-        } while ($cursor);
-    }
-
-    /**
-     * Closes the connection when it reconnects lazily on next use.
-     */
-    public function shutdown(): void
-    {
-        if ($this->redis instanceof ResetInterface) {
-            $this->redis->reset();
-        }
     }
 }

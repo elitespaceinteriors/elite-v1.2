@@ -26,7 +26,7 @@ use MongoDB\Driver\Query;
  *
  * @see https://php.net/mongodb
  */
-class MongoDbSessionHandler extends AbstractSessionHandler implements ClearableSessionHandlerInterface
+class MongoDbSessionHandler extends AbstractSessionHandler
 {
     private Manager $manager;
     private string $namespace;
@@ -182,13 +182,6 @@ class MongoDbSessionHandler extends AbstractSessionHandler implements ClearableS
 
         // Not found
         return '';
-    }
-
-    public function clear(): void
-    {
-        $write = new BulkWrite();
-        $write->delete([]);
-        $this->manager->executeBulkWrite($this->namespace, $write);
     }
 
     private function getUTCDateTime(int $additionalSeconds = 0): UTCDateTime

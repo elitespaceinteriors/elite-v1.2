@@ -36,7 +36,6 @@ class RequestDataCollector extends DataCollector implements EventSubscriberInter
      */
     private \SplObjectStorage $controllers;
     private array $sessionUsages = [];
-    private ?Request $request = null;
 
     public function __construct(
         private ?RequestStack $requestStack = null,
@@ -131,9 +130,6 @@ class RequestDataCollector extends DataCollector implements EventSubscriberInter
 
         $this->data['content'] = $content;
 
-        // the cURL command is computed by lateCollect()
-        $this->request = $request;
-
         foreach ($this->data as $key => $value) {
             if (!\is_array($value)) {
                 continue;
@@ -178,12 +174,6 @@ class RequestDataCollector extends DataCollector implements EventSubscriberInter
 
     public function lateCollect(): void
     {
-        if (null !== $this->request) {
-            $this->data['curlCommand'] = $this->computeCurlCommand($this->request);
-            $this->data['curlCommandBody'] = $this->data['content'] && \in_array($this->request->getMethod(), [Request::METHOD_POST, Request::METHOD_PUT, Request::METHOD_PATCH, Request::METHOD_DELETE], true);
-            $this->request = null;
-        }
-
         $this->data = $this->cloneVar($this->data);
     }
 
@@ -192,7 +182,6 @@ class RequestDataCollector extends DataCollector implements EventSubscriberInter
         parent::reset();
         $this->controllers = new \SplObjectStorage();
         $this->sessionUsages = [];
-        $this->request = null;
     }
 
     public function getMethod(): string
@@ -505,82 +494,5 @@ class RequestDataCollector extends DataCollector implements EventSubscriberInter
         }
 
         return \is_string($controller) ? $controller : 'n/a';
-    }
-
-    private function computeCurlCommand(Request $request): string
-    {
-        $command = ['curl', '--compressed'];
-
-        $method = $request->getMethod();
-
-        if (Request::METHOD_HEAD === $method) {
-            $command[] = '--head';
-        } elseif (Request::METHOD_GET !== $method) {
-            $command[] = \sprintf('--request %s', $method);
-        }
-
-        $command[] = \sprintf('--url %s', $this->escapeArgument($request->getUri()));
-
-        foreach ($request->headers->all() as $name => $values) {
-            if (\in_array(strtolower($name), ['host', 'cookie'], true)) {
-                continue;
-            }
-
-            $command[] = '--header '.$this->escapeArgument(ucwords($name, '-').': '.implode(', ', $values));
-        }
-
-        if ($cookies = $this->flattenCookieArrayForCurl($request->cookies->all())) {
-            $command[] = '--cookie '.$this->escapeArgument(implode('; ', array_map(
-                static fn ($name, $value) => $name.'='.$value,
-                array_keys($cookies),
-                $cookies
-            )));
-        }
-
-        return implode(" \\\n  ", $command);
-    }
-
-    public function getCurlCommand(): string
-    {
-        $command = $this->data['curlCommand'] ?? '';
-
-        if ($this->data['curlCommandBody'] ?? false) {
-            $command .= " \\\n  --data-raw ".$this->escapeArgument($this->data['content']);
-        }
-
-        return $command;
-    }
-
-    /**
-     * The command joins its arguments with "\" line continuations, so it targets a POSIX
-     * shell on every platform. escapeshellarg() cannot be used: it drops bytes that are
-     * not valid in the current locale, and turns "%" into a space on Windows.
-     */
-    private function escapeArgument(string $value): string
-    {
-        return "'".str_replace("'", "'\\''", $value)."'";
-    }
-
-    /**
-     * @param array<array-key, mixed> $data
-     *
-     * @return array<array-key, string>
-     */
-    private function flattenCookieArrayForCurl(array $data, string $prefix = ''): array
-    {
-        $pairs = [];
-
-        foreach ($data as $key => $value) {
-            $key = rawurlencode((string) $key);
-            $name = '' === $prefix ? $key : $prefix.'['.$key.']';
-
-            if (\is_array($value)) {
-                $pairs += $this->flattenCookieArrayForCurl($value, $name);
-            } else {
-                $pairs[$name] = rawurlencode((string) $value);
-            }
-        }
-
-        return $pairs;
     }
 }
