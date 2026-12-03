@@ -51,6 +51,17 @@ class InstallationSecurityTest extends TestCase
         $this->assertSame(1, $reclaimed['step']);
     }
 
+    public function test_legacy_web_claim_is_migrated_to_the_network_independent_fingerprint(): void
+    {
+        $state = $this->setup->claimForWeb('legacy-network-and-browser-fingerprint', '');
+        unset($state['web_claim_version']);
+        $this->setup->save($state);
+
+        $migrated = $this->setup->claimForWeb('browser-agent', $state['token_hash']);
+        $this->assertSame(2, $migrated['web_claim_version']);
+        $this->assertSame('browser-agent', $migrated['web_claim_fingerprint']);
+    }
+
     public function test_web_setup_cannot_be_claimed_by_a_different_browser_after_database_step(): void
     {
         $this->setup->claimForWeb('browser-agent-a', '');

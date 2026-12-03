@@ -92,6 +92,7 @@ final class InstallationService
                 }
                 $changed = true;
             } elseif ((int) ($state['web_claim_version'] ?? 0) !== 2) {
+                $state['web_claim_fingerprint'] = $fingerprint;
                 $state['web_claim_version'] = 2;
                 $changed = true;
             }
