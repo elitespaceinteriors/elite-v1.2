@@ -2,30 +2,29 @@
 
 ## Objective
 
-Build a fresh, private Laravel application for Elite Space Interiors' MBOQ catalog, rate review, quotation preparation, saved quotations, and purchase-order record workflows. Use Laravel Blade, Livewire, Alpine.js, Tailwind CSS, Vite, Eloquent, and MySQL/MariaDB, with Microsoft Entra authentication and Laravel-managed RBAC/UBAC.
+Build a clean, private Laravel application for Elite Space Interiors' MBOQ, rate review, quotation preparation, client records, purchase orders, internal resources and operational administration.
 
-## Evidence and scope
+## Scope and evidence
 
-`../elite-mboq.md` was reviewed in full. It reports only visible UI behavior as observed on 3 December 2026. The existing site's runtime, schema, backend, hosting, and full authorization rules remain unknown. Observed workflow concepts include searchable/filterable MBOQ items, reviewed and historical rates, quote drafts and saved revisions, commercial statuses, PO records, Resources, and a source-import review surface.
+`elite-mboq.md` is a functional workflow reference only. It is not an architecture, schema or policy source. The historical export files were removed and were not inspected. Use synthetic data only; actual legacy mappings remain unknown and must be prepared manually in a separate, reviewed work area.
 
-## Phase 1 deliverables
+## Implemented scope
 
-1. Fresh Laravel foundation and documented local/runtime prerequisites.
-2. Authoritative UI/UX specification, design tokens, and reusable component system.
-3. Consistent application shell and interactive synthetic-data prototypes for the twelve requested screens.
-4. Microsoft Entra OIDC authentication with tenant allowlisting, pending account provisioning, secure sessions, and authentication logs.
-5. Configurable RBAC plus per-user Inherit/Allow/Deny overrides, permission registry, Policies/Gates, and authorization tests.
-6. UI showcase available in development and disabled by default in production.
-7. Browser verification, screenshots, synchronized documentation, and a Git checkpoint.
+1. Laravel application shell, documented UI specification and design system, Blade/Livewire screens and Vite build.
+2. Entra OIDC identity flow, tenant allowlist and pending-account approval.
+3. Role-based and direct user permission resolution with server-side authorization.
+4. MBOQ catalog, category/unit configuration, source review, historical/reviewed rates, approval/locking and rate history.
+5. Client/company and contact directory.
+6. Quotation drafts, decimal calculations, numbering, revisions, approval and status history, PDF rendering, terms templates, custom columns and private images.
+7. Purchase-order records linked to a quotation revision, private customer attachments and amendment snapshots.
+8. Private reference document library.
+9. Typed administration settings, encrypted secrets, SMTP/Redis diagnostics, safe cache fallback, audit, health and queue screens.
+10. Automated tests and operational/data-handling documentation.
 
-## Phase boundaries
+## Gates and limits
 
-Phase 1 only is authorized now. Phase 2 business modules and Phase 3 production administration are not to be implemented until the respective explicit approval gate. No production deployment is included.
-
-## Data restrictions
-
-The actual export files are not inspected, modified, imported, executed, or used as fixtures. Keep the files out of Git and public directories. Use synthetic records only. Actual legacy mapping remains a Phase 3 documentation task based on separately supplied structural metadata or approved access.
+The user explicitly approved Phases 2 and 3. This checkpoint is local implementation only. No production connection, deployment, Entra sign-in, SMTP/Redis communication, real customer data import, or backup restore was performed. Browser verification remains outstanding and is reported as such. Do not claim unverified external integrations as complete.
 
 ## Acceptance evidence
 
-The phase gate requires runnable setup, automated authentication/authorization tests, a browsable UI, accessible component states, and explicit reporting of unresolved Entra credentials/configuration. Any blocked evidence must be labeled pending, not inferred from source code alone.
+The local automated test suite, build, migrations, view compilation and synthetic benchmark are recorded in `TESTING_REPORT.md` and `PERFORMANCE_FINDINGS.md`. Before launch, verify the actual browser flow, target database/hosting compatibility, Entra setup, operational services, restore procedure, commercial configuration and manual mappings. Deployment is a separate action.

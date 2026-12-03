@@ -234,7 +234,23 @@ final class QuotationWorkflowService
         $allowed = ['Prepared', 'Submitted', 'Negotiating', 'Other'];
         if (! in_array($status, $allowed, true)) throw ValidationException::withMessages(['status' => 'Choose an available commercial status.']);
         if (! $user->hasPermission('quotations.change_status')) throw new AuthorizationException('You may not change quotation status.');
+        return DB::transaction(function () use ($user, $revision, $status, $remark): QuotationRevision {
+            $locked = QuotationRevision::query()->lockForUpdate()->findOrFail($revision->id);
+            $this->access->assertMayView($user, $locked);
+            $this->assertCommercialTransition($locked, $status, $remark);
+            $from = $locked->commercial_status;
+            $locked->commercial_status = $status;
+            $locked->save();
+            $locked->history()->create(['status_type' => 'commercial', 'from_status' => $from, 'to_status' => $status, 'changed_by' => $user->id, 'remark' => $remark]);
+            $this->audit('quotation.commercial_status_changed', $locked, ['commercial_status' => $from], ['commercial_status' => $status]);
+            return $locked->refresh();
+        });
+    }
+
+    private function assertCommercialTransition(QuotationRevision $revision, string $status, ?string $remark): void
+    {
         $currentStatus = $revision->commercial_status;
+        if ($currentStatus === 'PO Received') throw ValidationException::withMessages(['status' => 'A received PO status can only be changed by an authorized PO amendment process.']);
         if ($currentStatus === $status) throw ValidationException::withMessages(['status' => 'The quotation already has this status.']);
         if ($status === 'Submitted' && $revision->review_status !== 'approved') {
             throw ValidationException::withMessages(['status' => 'Internal approval is required before commercial issue.']);
@@ -250,16 +266,6 @@ final class QuotationWorkflowService
         if ($status === 'Submitted' && $revision->has_unapproved_rates && (bool) app(SettingsService::class)->get('commercial.require_approved_rates_for_issue')) {
             throw ValidationException::withMessages(['status' => 'The current commercial policy requires approved rates before a quotation can be issued.']);
         }
-        return DB::transaction(function () use ($user, $revision, $status, $remark): QuotationRevision {
-            $locked = QuotationRevision::query()->lockForUpdate()->findOrFail($revision->id);
-            $this->access->assertMayView($user, $locked);
-            $from = $locked->commercial_status;
-            $locked->commercial_status = $status;
-            $locked->save();
-            $locked->history()->create(['status_type' => 'commercial', 'from_status' => $from, 'to_status' => $status, 'changed_by' => $user->id, 'remark' => $remark]);
-            $this->audit('quotation.commercial_status_changed', $locked, ['commercial_status' => $from], ['commercial_status' => $status]);
-            return $locked->refresh();
-        });
     }
 
     private function changeReviewStatus(User $user, QuotationRevision $revision, string $status): void

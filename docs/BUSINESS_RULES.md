@@ -1,21 +1,28 @@
 # Business rules
 
-## Confirmed operating guidance
+## Confirmed by the user
 
-The reference workflow recommends matching full item specification/category/unit, treating historical rates as reference only, using reviewed approved rates, independently reviewing quotations before issue, saving before download/print, preserving issued revisions, and linking a received PO to the exact accepted quotation revision.
+- **Quotation numbering:** consume a number on the first committed quotation save. Draft saves do not consume numbers. A series can be configured before its first allocation; allocated numbering settings are locked to preserve history.
+- **Tax:** calculate tax on top of the subtotal.
+- **Review separation:** whether a creator can approve their own quotation is configurable. The default is disabled.
+- **Unapproved rates:** allow approval/issue with a clear warning by default. A setting can require approved rates before issue.
 
-The reference does not expose technical implementation or full approval policy. These recommendations are workflow guidance, not proof of current system enforcement.
+## Implemented workflow rules
 
-## Phase 1 rules
+- Catalog historical rates are references. Approved reviewed rates are the standard quote rate; a pending rate carries a warning. A custom or arbitrary override requires the rate-override permission.
+- A committed quotation is a snapshot of client, lines, rates, terms, totals and review state. Later catalog or template edits do not rewrite the revision.
+- Exact decimal arithmetic is used for quantities, rates, line amounts and totals; tax is rounded to currency precision.
+- Draft writes use optimistic versions to detect stale edits. Committing a draft creates an immutable numbered revision; revision requests start from a copy of a committed snapshot.
+- Review approval and commercial status have separate records. Status changes are authorized and recorded in history.
+- A received purchase order is linked to a specific quotation revision. Duplicate PO numbers are checked per client after normalization. Amendments preserve before/after snapshots and reasons.
+- Uploaded resource, quotation image and customer PO files are private. Downloads require authorization and are audited.
 
-- Entra authentication grants identity only; account approval is separate.
-- Tenant ID plus immutable object ID identifies the external account.
-- Disabled or pending users are denied.
-- Direct Deny beats direct Allow; direct Allow beats role grants; otherwise deny.
-- Non-overridable security restrictions always deny.
-- The final active Super Administrator cannot be removed or disabled.
-- UI previews contain synthetic data only and never cause business writes.
+## Defaults and decisions still needed
 
-## Deferred commercial decisions
+- Initial number format is configured as `QT` with financial-year sequencing. The business owner should confirm its preferred prefix, financial-year convention, and whether multiple active series are required before operational use.
+- The application provides an editable default tax percentage. Confirm the applicable rate and any jurisdiction-specific invoice/rounding requirements before launch.
+- Confirm mandatory content and retention period for customer PO attachments, quotation PDFs and audit events.
+- Confirm status-transition vocabulary and exceptional-state rules against the operating team. Current options are in application validation and recorded history.
+- Confirm data-retention/deletion periods for client/contact data and uploaded reference material.
 
-Quotation approval separation of duties, numbering sequence/financial year, tax rules, rate-lock behavior, exceptional status remarks, PO uniqueness, amendment policy, and effective date semantics require confirmation before implementation in Phase 2. Do not infer these from visible UI controls.
+Do not infer these unresolved operating policies from the old workflow reference or from synthetic examples.

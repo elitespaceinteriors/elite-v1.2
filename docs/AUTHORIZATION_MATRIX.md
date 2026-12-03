@@ -9,55 +9,40 @@
 5. Any assigned role grant: allow.
 6. Otherwise deny.
 
-Every record query and sensitive route, Livewire action, download, bulk action and background job must enforce server-side authorization. Hidden navigation is presentation only.
+Route middleware and application services enforce permissions server-side. Record visibility is scoped in queries/services. Hiding a link is not authorization. Downloads and administrative writes require their own permission and record checks.
 
-## Phase 1 permission registry proposal
+## Permission registry
 
-| Permission | Module | Intent |
-|---|---|---|
-| `dashboard.view` | Dashboard | View permitted dashboard content |
-| `mboq.items.view` | MBOQ | View catalog prototype/records |
-| `mboq.items.create` | MBOQ | Create an item |
-| `mboq.items.update` | MBOQ | Edit an item |
-| `mboq.items.archive` | MBOQ | Archive an item |
-| `mboq.rates.view` | MBOQ | View rates |
-| `mboq.rates.edit` | MBOQ | Propose/edit rates |
-| `mboq.rates.approve` | MBOQ | Approve a reviewed rate |
-| `mboq.rates.unlock` | MBOQ | Unlock a manually locked rate |
-| `mboq.sources.review` | Sources | Review source records |
-| `quotations.view_own` | Quotations | View own quotations |
-| `quotations.view_all` | Quotations | View all authorized quotations |
-| `quotations.create` | Quotations | Create draft quotations |
-| `quotations.edit_own` | Quotations | Edit own drafts |
-| `quotations.edit_all` | Quotations | Edit all authorized drafts |
-| `quotations.override_rate` | Quotations | Override a catalog rate in a quote |
-| `quotations.review` | Quotations | Review a quotation |
-| `quotations.approve` | Quotations | Approve a quotation |
-| `quotations.revise` | Quotations | Create a revision |
-| `quotations.change_status` | Quotations | Change commercial status |
-| `quotations.download` | Quotations | Download an authorized document |
-| `purchase_orders.view` | POs | View PO records |
-| `purchase_orders.create` | POs | Create PO records |
-| `purchase_orders.amend` | POs | Amend PO records |
-| `purchase_orders.download` | POs | Download PO record documents |
-| `clients.view` | Clients | View clients |
-| `clients.manage` | Clients | Create/update clients |
-| `administration.users.manage` | Administration | Manage application accounts |
-| `administration.roles.manage` | Administration | Manage roles and assignments |
-| `administration.permissions.manage` | Administration | Manage permission definitions/overrides |
-| `administration.smtp.manage` | Administration | Manage SMTP settings (Phase 3) |
-| `administration.redis.manage` | Administration | Manage Redis settings (Phase 3) |
-| `administration.audit.view` | Administration | View audit records (Phase 3) |
-| `administration.system.manage` | Administration | Manage approved system settings |
+| Permission | Scope |
+|---|---|
+| `dashboard.view` | Dashboard and permitted summary data |
+| `mboq.items.view`, `mboq.items.create`, `mboq.items.update`, `mboq.items.archive` | MBOQ catalog |
+| `mboq.rates.view`, `mboq.rates.edit`, `mboq.rates.approve`, `mboq.rates.unlock` | Rate visibility and lifecycle |
+| `mboq.sources.review` | Source and source review actions |
+| `resources.view`, `resources.manage` | Private resource listing/download and resource administration |
+| `clients.view`, `clients.manage` | Client and contact records |
+| `quotations.view_own`, `quotations.view_all` | Quotation register and record scope |
+| `quotations.create`, `quotations.edit_own`, `quotations.edit_all` | Draft creation and edit scope |
+| `quotations.override_rate` | Nonstandard rate override |
+| `quotations.review`, `quotations.approve`, `quotations.revise`, `quotations.change_status` | Quotation workflow actions |
+| `quotations.download` | Authorized quotation PDF/image downloads |
+| `purchase_orders.view`, `purchase_orders.create`, `purchase_orders.amend`, `purchase_orders.download` | PO record actions and downloads |
+| `administration.users.manage` | User approval, status and role assignment |
+| `administration.roles.manage` | Role and permission assignment |
+| `administration.permissions.manage` | Direct user permission overrides |
+| `administration.smtp.manage`, `administration.redis.manage` | Mail and cache settings/diagnostics |
+| `administration.audit.view` | Audit event search |
+| `administration.system.manage` | Approved application settings and system administration |
 
-## Default role proposal
+## High-risk checks
 
-Super Administrator, Administrator, Manager, Estimator, Reviewer, Member, Viewer are configurable starting roles, not hardcoded authority. Initial assignment grants require explicit bootstrap; no ordinary Entra sign-in auto-assigns privileges.
+- The final active Super Administrator is protected from demotion/removal/deactivation.
+- Settings writes authorize in the service and audit before/after values; secret values are encrypted and redacted.
+- SMTP and Redis tests use deployment allowlists and reject private/reserved DNS addresses. Connections are pinned to the checked IP with TLS peer-name verification.
+- Unapproved rate warnings are visible in quotation review/issue flow. The hard-stop behavior is configurable; creator self-approval is configurable and disabled by default.
+- Files remain private. Controllers check download permission and record access before streaming and record a safe audit event.
+- Automated feature coverage includes identity, permission resolution, settings, resources, and quotation workflows. Continue expanding route-level denial coverage for PDFs, custom images, and PO attachments before production acceptance.
 
-## Protected administrator invariant
+## Default role policy
 
-Reject any transaction that disables, demotes, removes required access from, or removes the final active Super Administrator. Recovery must be an explicit documented out-of-band administrative procedure; no hidden bypass.
-
-## Evidence status
-
-This is the proposed contract. Implemented/tested grants and exact role defaults will be listed at the Phase 1 gate.
+Configured role names are starting roles, not hardcoded authority. An administrator must explicitly assign grants. Ordinary Entra sign-in never auto-assigns privileges. Keep unknown permissions denied.

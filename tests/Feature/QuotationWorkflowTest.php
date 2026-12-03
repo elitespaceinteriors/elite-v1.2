@@ -8,12 +8,16 @@ use App\Models\MboqCategory;
 use App\Models\MboqItem;
 use App\Models\QuotationDraft;
 use App\Models\QuotationFamily;
+use App\Models\PurchaseOrder;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\QuotationAccessService;
 use App\Services\QuotationDraftService;
 use App\Services\QuotationWorkflowService;
+use App\Services\PurchaseOrderService;
+use App\Services\QuotationNumberingService;
 use App\Services\SettingsService;
+use Brick\Math\BigDecimal;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
@@ -53,14 +57,16 @@ class QuotationWorkflowTest extends TestCase
         [$draft, $revision] = $this->commitDraft();
         self::assertNotNull($revision->family->quotation_number);
         self::assertStringEndsWith('-R0', app(\App\Services\QuotationNumberingService::class)->display($revision->family, $revision->revision_number));
-        self::assertSame('100.0000', (string) $revision->lines()->firstOrFail()->selling_rate);
+        self::assertTrue(BigDecimal::of((string) $revision->lines()->firstOrFail()->selling_rate)->isEqualTo('100'));
         self::assertTrue($revision->has_unapproved_rates);
         self::assertSame('100.00', (string) $revision->subtotal);
+        self::assertSame('18.00', (string) $revision->tax_amount);
+        self::assertSame('118.00', (string) $revision->grand_total);
 
         // Changing the master item later cannot mutate this revision snapshot.
         $this->item->update(['title' => 'Changed master item', 'historical_rate' => '999.0000']);
         self::assertSame('Synthetic desk', $revision->fresh()->lines()->firstOrFail()->title);
-        self::assertSame('100.0000', (string) $revision->fresh()->lines()->firstOrFail()->selling_rate);
+        self::assertTrue(BigDecimal::of((string) $revision->fresh()->lines()->firstOrFail()->selling_rate)->isEqualTo('100'));
         self::assertSame($revision->id, $this->workflow->commitDraft($this->creator, $draft, $draft->lock_version)->id);
     }
 
@@ -70,14 +76,14 @@ class QuotationWorkflowTest extends TestCase
         $this->item->update(['title' => 'Changed master item', 'historical_rate' => '999.0000']);
         $draft = $this->drafts->revise($this->creator, $original, 'Client requested a revision');
         self::assertSame('Synthetic desk', $draft->payload['lines'][0]['title']);
-        self::assertSame('100.0000', $draft->payload['lines'][0]['selling_rate']);
+        self::assertTrue(BigDecimal::of((string) $draft->payload['lines'][0]['selling_rate'])->isEqualTo('100'));
 
         $draft = $this->drafts->save($this->creator, $draft, $draft->lock_version, $draft->payload);
         $revision = $this->workflow->commitDraft($this->creator, $draft, $draft->lock_version);
 
         self::assertSame(1, $revision->revision_number);
         self::assertSame($original->id, $revision->source_revision_id);
-        self::assertSame('100.0000', (string) $original->fresh()->lines()->firstOrFail()->selling_rate);
+        self::assertTrue(BigDecimal::of((string) $original->fresh()->lines()->firstOrFail()->selling_rate)->isEqualTo('100'));
     }
 
     public function test_pending_historical_rate_warns_and_policy_controls_issue_not_approval(): void
@@ -93,6 +99,7 @@ class QuotationWorkflowTest extends TestCase
         }
 
         $reviewer = $this->makeUser(Role::query()->where('slug', 'super-administrator')->firstOrFail());
+        $this->actingAs($reviewer);
         $approved = $this->workflow->approve($reviewer, $revision, 'Rates warned and accepted under the default policy.');
         self::assertSame('approved', $approved->review_status);
         self::assertTrue($approved->has_unapproved_rates);
@@ -123,6 +130,51 @@ class QuotationWorkflowTest extends TestCase
         self::assertNotNull($series->first_allocated_at);
         $this->expectException(ValidationException::class);
         app(\App\Services\QuotationNumberingService::class)->updateSeries($this->creator, $series, 'QT-NEW', 1, true);
+    }
+
+    public function test_customer_po_captures_exact_approved_revision_and_amendments_are_audited(): void
+    {
+        [, $revision] = $this->commitDraft();
+        $reviewer = $this->makeUser(Role::query()->where('slug', 'super-administrator')->firstOrFail());
+        $this->workflow->submitForReview($this->creator, $revision);
+        $revision = $this->workflow->approve($reviewer, $revision, 'Reviewed synthetic quote.');
+        $revision = $this->workflow->changeCommercialStatus($reviewer, $revision, 'Submitted', null);
+        $service = app(PurchaseOrderService::class);
+        $po = $service->record($reviewer, $revision, '  po  2026-01 ', now()->toDateString());
+
+        self::assertSame($revision->id, $po->quotation_revision_id);
+        self::assertSame('PO 2026-01', $po->normalized_po_number);
+        self::assertSame($revision->family->quotation_number.'-R0', $po->commercial_snapshot['quotation_number']);
+        self::assertSame('118.00', $po->commercial_snapshot['grand_total']);
+        self::assertSame('PO Received', $revision->fresh()->commercial_status);
+
+        $amendment = $service->amend($reviewer, $po, ['po_number' => 'PO-2026-01-A', 'received_date' => now()->toDateString()], 'Customer provided a corrected PO number.');
+        self::assertSame('PO 2026-01', $amendment->before_snapshot['normalized_po_number']);
+        self::assertSame('PO-2026-01-A', $amendment->after_snapshot['normalized_po_number']);
+        self::assertSame($revision->id, $po->fresh()->quotation_revision_id);
+        self::assertSame('118.00', $po->fresh()->commercial_snapshot['grand_total']);
+    }
+
+    public function test_unauthorized_user_cannot_download_quotation_or_customer_po_documents(): void
+    {
+        [, $revision] = $this->commitDraft();
+        $outsider = User::factory()->create(['status' => 'active', 'entra_tenant_id' => '11111111-1111-4111-8111-111111111111', 'entra_object_id' => fake()->uuid()]);
+        $this->actingAs($outsider);
+        $quotationController = app(\App\Http\Controllers\QuotationController::class);
+        try {
+            $quotationController->pdf($revision, app(QuotationAccessService::class));
+            self::fail('An unauthorized user must not download a quotation PDF.');
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) {
+            self::assertSame(403, $exception->getStatusCode());
+        }
+
+        $poController = app(\App\Http\Controllers\PurchaseOrderController::class);
+        try {
+            $poController->customerAttachment(new PurchaseOrder(['customer_attachment_path' => 'private/synthetic.pdf']));
+            self::fail('An unauthorized user must not download a customer PO attachment.');
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) {
+            self::assertSame(403, $exception->getStatusCode());
+        }
     }
 
     /** @return array{QuotationDraft, \App\Models\QuotationRevision} */

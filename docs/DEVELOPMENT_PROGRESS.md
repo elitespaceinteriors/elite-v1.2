@@ -1,45 +1,48 @@
 # Development progress
 
-**Current phase:** Phase 1 — Foundation, UI/UX, authentication and authorization.  
-**Status:** Implemented and checkpoint-ready; browser verification remains blocked by the local PHP server not loading its SQLite PDO driver.
-**Gate:** Phase 1 only. Phase 2 has not started.
+**Current phase:** Phases 1, 2 and 3 implemented locally.  
+**Gate status:** Implementation and local automated checks are complete. Browser verification and production-runtime checks remain outstanding; no deployment was performed.
 
-## Completed
+## Phase 1 — Foundation, UI and access control
 
-- Read `elite-mboq.md` in full. It is a UI/workflow reference; no implementation/schema facts were inferred.
-- Bootstrapped a fresh Laravel 13.45.0 application with Livewire 4.4.11 and PHP 8.4.28; added a Composer lockfile and built production frontend assets successfully.
-- Added project governance, data-handling, product UI contract, design tokens, architecture, schema, authorization matrix, business rules, decision log and deployment/authentication guidance.
-- Implemented the application shell, reusable Blade UI components, permission-aware navigation, and twelve interactive synthetic prototypes, including quote-row editing and decimal totals. Prototype writes do not persist business records.
-- Implemented development-only component showcase and synthetic demo login, both gated to local environment.
-- Implemented Microsoft Entra OIDC with tenant allowlist, state/nonce/PKCE, JWT signature and claim validation, pending-user provisioning, account approval checks, session regeneration, sign-out and authentication event logging.
-- Implemented permission registry, role/permission/user override resolution, Laravel Gates, account-status enforcement, and protected Super Administrator rules.
-- Added auth and authorization feature tests.
-- Confirmed both root exports are Git-ignored and untouched; they were not opened or parsed.
+- Laravel 13 / PHP 8.3+ app with Livewire, Blade, Tailwind, Vite and reusable UI components.
+- Microsoft Entra OIDC with tenant allowlist, state/nonce/PKCE checks, pending account approval, session lifecycle and authentication events.
+- Role and direct user permission resolution, default deny and final Super Administrator protection.
+- Responsive workspace shell and permission-filtered navigation.
 
-## Verification
+## Phase 2 — Commercial workflow
 
-- `npm run build` — passed.
-- `php artisan migrate:fresh --seed` — passed against synthetic local SQLite database.
-- `php artisan view:cache` — passed.
-- `php artisan test` — passed: 15 tests, 61 assertions.
-- Browser check — attempted on local preview, but PHP's built-in server returned `could not find driver` when opening the SQLite-backed session table. Artisan CLI migrations/tests pass with the configured PHP CLI extensions, but server process extension loading differs. No UI screenshot was captured.
-- No live Entra tenant, MySQL service, or production hosting was available or configured.
+- MBOQ categories, billing units, searchable catalog, historical and reviewed rates, source review, rate approval/locks and audit history.
+- Client directory, contacts and stable legacy identifiers.
+- Quotation drafts with decimal-safe calculations, optimistic save versions, first-committed-save numbering, immutable revisions, custom columns/images, approval and commercial status history.
+- Commercial terms templates and configurable number series.
+- PDF quotation output, purchase-order records, private customer PO attachments and additive amendments.
+- Private reference document library.
 
-## Phase gate checklist
+## Phase 3 — Administration and operations
 
-- [x] Laravel foundation and compatible dependency lockfile
-- [x] Design system and reusable Blade/Livewire component library
-- [x] Application shell and permission-aware navigation
-- [x] Twelve synthetic interactive prototypes
-- [x] Development-only component showcase
-- [x] Entra OIDC flow, tenant allowlist, pending provisioning, secure sign-out
-- [x] RBAC/UBAC resolver, registry, Gates and final-admin guard
-- [x] Automated auth/authz tests passing
-- [ ] Browser verification and key-screen screenshots (blocked by server SQLite extension issue)
-- [x] Documentation and test report synchronized
-- [x] Git checkpoint excludes exports
-- [ ] Explicit user approval to begin Phase 2
+- Typed, audited application settings; SMTP secrets encrypted at rest and suppressed mail when configuration is invalid.
+- SMTP/Redis diagnostics restricted to configured approved endpoints; validated public DNS results and pinned TLS connections.
+- Redis cache failover to the database store, with a persisted circuit state requiring an administrative retest after a cache failover. Session and queue drivers are not changed by these settings.
+- Searchable audit events, queue and system health screens, request correlation IDs and security headers.
+- Backup/restore and manual migration guidance documented; no production restore drill or data import performed.
 
-## Next
+## Confirmed commercial policy
 
-Review the Phase 1 checkpoint and explicitly approve Phase 2 before any business-data inspection or import work.
+- A quotation number is allocated on its first committed save, not while it is only a draft.
+- Tax is added to subtotal.
+- Creator self-approval is configurable and disabled by default.
+- Unapproved catalog rates may proceed to quotation approval/issue with a clear warning by default; administrators can configure a hard stop.
+
+## Verification and limits
+
+- Automated suite: **55 tests, 218 assertions passed** on local synthetic SQLite data.
+- Phase 3 focused coverage: 23 tests, 80 assertions; views compiled and admin routes were listed.
+- Frontend build and local catalog benchmark are recorded in `TESTING_REPORT.md` and `PERFORMANCE_FINDINGS.md`.
+- No SMTP/Redis endpoints, Microsoft tenant, production database, or live hosting were configured or contacted.
+- Browser verification is outstanding because the local browser PHP server could not load SQLite PDO. No screenshot or live browser acceptance is claimed.
+- No export file was opened, parsed, imported, modified, or used as a fixture. Historical source field mappings remain unverified.
+
+## Remaining before deployment
+
+Complete a browser run with the correct PHP server extension configuration; verify on the target MySQL/MariaDB and hosting class; configure and test the approved Entra tenant; validate SMTP/Redis only after authorized endpoint allowlisting; exercise backup restore; and obtain owner review of unresolved commercial details and manual data mappings. Deployment and production data work require a separate explicit request.

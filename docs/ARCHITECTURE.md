@@ -1,37 +1,30 @@
 # Architecture
 
-**Status:** Phase 1 target architecture; package versions and implementation evidence will be recorded after bootstrap.
+**Status:** Implemented locally as a modular Laravel monolith. No production services are configured.
 
-## Runtime shape
+## Runtime
 
-Use a modular monolith on Laravel 13, PHP 8.3+, Blade, Livewire 4, Tailwind CSS, Vite, and Eloquent. Laravel 13 is selected because the current PHP 8.4 runtime meets its supported minimum and it is the current stable framework release. Start with a relational MySQL/MariaDB datastore; SQLite may be used only for isolated tests if behavior is compatible. No production connection is configured.
+Laravel 13 / PHP 8.3+, Blade, Livewire 4, Tailwind CSS, Vite and Eloquent. SQLite is used for isolated automated tests; production is expected to use an owner-selected MySQL/MariaDB-compatible database after compatibility checks. Redis is optional for cache only. Database cache fallback is the safe default. Sessions and queue drivers are not dynamically changed by Redis admin settings.
 
-## Module boundaries
+## Modules
 
-- Authentication: Entra OIDC callback, tenant/object identity, provisioning state, session lifecycle, sign-out, authentication audit events.
-- Authorization: permission registry, role assignment, user overrides, resolver, policies, gates, and authorization tests.
-- UI foundation: app shell, reusable Blade components, focused Livewire screens, development-only component showcase.
-- Business modules: MBOQ, rates, quotations, clients, POs, resources and sources are reserved for Phase 2; do not implement them in Phase 1 beyond synthetic UI prototypes.
-- Production administration: SMTP, Redis, queue monitoring, system health, hardening and backup operations are reserved for Phase 3.
+- **Identity and access:** Microsoft Entra OIDC, pending user onboarding, role and user permission resolution, administrator protections.
+- **MBOQ and clients:** catalog, categories/units, sources, reviewed rates and history, clients and contacts.
+- **Quotations:** draft state/versioning, exact-decimal calculation, numbering, immutable revisions, approval, status history, PDF rendering.
+- **Purchase orders:** record against an exact quotation revision, private customer attachment, amendment snapshots.
+- **Resources:** private internal reference document listing, upload and download.
+- **Operations:** typed settings, encrypted SMTP/Redis secrets, allowlisted diagnostics, safe runtime configuration, audit, queue/health views, request IDs and security headers.
 
-## Dependency direction
+## Dependency direction and state boundaries
 
-HTTP routes and Livewire components validate and authorize input, then delegate nontrivial operations to focused services/actions. Policies/Gates and query scopes enforce record visibility. Views render presentation state and contain no business rules. Identity-provider claims are mapped to an internal user using `(tenant_id, object_id)`; email is a mutable contact/notification attribute, not the identity key.
+Routes and Livewire screens validate and authorize requests. Nontrivial state changes belong in focused services. Eloquent models express relationships; UI visibility is not an access control. Quotation drafts are mutable and versioned; committed revisions and PO amendment snapshots are treated as immutable. Uploaded files are stored on a private disk.
 
-## Authentication flow
+## Authentication and authorization
 
-Use server-side OAuth 2.0 authorization-code flow with OIDC discovery/validation, exact state correlation, nonce validation, and PKCE when supported by the chosen endpoint/library. Restrict issuer/tenant to configured allowlisted tenant IDs. Request minimum `openid profile email` scopes only if verified as necessary. Callback validates signature, issuer, audience, expiry, nonce/state, tenant and object ID. Provisioned active accounts may sign in; new, disabled, or unapproved users remain denied/pending. Regenerate session after successful authentication, log only safe identity metadata, and invalidate session on logout.
+OIDC uses state, nonce, PKCE, signature/issuer/audience/expiry checks and tenant allowlisting. Entra identity maps by tenant and object ID. Login never auto-grants app roles. Application access resolves account state, non-overridable restrictions, direct Deny, direct Allow, role grants, then default deny. Server-side checks protect record queries, writes and downloads.
 
-The chosen implementation must be evaluated for OAuth/OIDC support and maintenance before adding dependencies. Avoid depending on email-only account matching or arbitrary tenant endpoints.
+## Operational boundaries
 
-## Authorization resolution
+SMTP delivery is suppressed unless an administrator has configured a valid, allowlisted endpoint. Stored credentials are encrypted. Diagnostics reject private/reserved addresses and pin a TLS connection to the vetted resolution. Redis cache activation requires a successful test for the same configuration; cache failure trips a persistent retest circuit and fails over to database cache. Neither path has been exercised against a live endpoint.
 
-Apply in order: account enabled and approved; non-overridable security restriction; direct user Deny; direct user Allow; any assigned role grants; otherwise deny. Permissions are named registry entries and are enforced in routes/actions and record queries. Protect final active Super Administrator invariants transactionally. Do not cache authorization until invalidation and failure semantics are explicitly tested; correctness must not depend on Redis.
-
-## Security boundaries
-
-Entra proves identity, not application entitlement. The application owns permission decisions. All mutations use server-side validation and authorization. No business record is available to the browser merely because a link is hidden. Secrets are environment-managed; no credentials are committed or logged. The development showcase is disabled in production by default.
-
-## Operational status
-
-The workspace begins without Composer, configured extensions, SQL service, Laravel skeleton, or existing Git history. Bootstrap remains pending until Composer/package download is available. PHP 8.4.28, Node 24.21.0, npm 11.19.0, Git 2.55.0, and local PHP extension DLLs were observed on 3 December 2026.
+Audit records exclude secrets. Database and web logs must not include credentials or uploaded content. UI configuration follows `UI_UX_SPECIFICATION.md` and `DESIGN_SYSTEM.md`; changes to either contract require documentation updates.

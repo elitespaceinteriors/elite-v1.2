@@ -1,28 +1,28 @@
 # Testing report
 
-**Phase 1 status:** Automated checks pass. Browser verification is blocked by a local PHP server runtime issue. No production services or business data were used.
+**Status:** Local implementation checks are green. Browser acceptance and production integrations remain unverified.
 
-## Environment and commands
+## Local automated and build checks
 
-| Check | Result |
-|---|---|
-| PHP CLI | PHP 8.4.28 |
-| Laravel | 13.45.0 |
-| Livewire | 4.4.11 |
-| Node.js / npm | 24.21.0 / 11.19.0 |
-| `npm run build` | Passed |
-| `php artisan migrate:fresh --seed` | Passed on synthetic local SQLite database |
-| `php artisan view:cache` | Passed |
-| `php artisan test` | Passed: 15 tests, 61 assertions |
-| Browser `/login` | Failed: server process reports missing SQLite PDO driver when loading database sessions |
-| MySQL/MariaDB | Not available; not configured |
-| Microsoft Entra | No tenant credentials available; live login not tested |
-| Export files | Not opened, imported, modified, or executed |
+| Check | Result | Scope |
+|---|---|---|
+| `php artisan test` | Passed: 55 tests, 218 assertions | Synthetic in-memory SQLite. Suite covers auth/authorization, catalog/client, quotations and calculations, resources, settings/audit, SMTP/Redis diagnostic fakes, security middleware and benchmark rollback. |
+| Phase 3 focused tests | Passed: 23 tests, 80 assertions | Settings, redaction, fail-closed mail, TLS pinning behavior and diagnostics with fakes; no network calls. |
+| Quotation focused tests | Passed: 6 tests, 31 assertions | Decimal calculation, snapshots, numbering, rate warning/block option, self-approval configuration and series lock. |
+| Admin views | Compiled | Laravel Blade view compilation. |
+| Admin route list | Present | Settings, audit, queue and health routes. |
+| `npm run build` | Previously passed; rerun after final UI integration | Local Vite production build. |
+| Catalog synthetic benchmark | See `PERFORMANCE_FINDINGS.md` | 10,000 synthetic rows, SQLite only; transaction rolled back. |
 
-## Automated coverage
+## Acceptance not yet exercised
 
-The suite covers OIDC state/nonce/PKCE behavior, pending and disabled accounts, session regeneration and logout, permission resolution and precedence, role grants, protected administration and unknown-permission denial. It does not establish real Entra tenant behavior, production database compatibility, or a full browser interaction/responsive/accessibility review.
+- Browser verification and screenshots for login, dashboard, each business workflow, admin screens, responsive layouts, keyboard and accessibility behavior. The earlier browser preview failed because the PHP server process could not load SQLite PDO. The current integrated app has not had a successful browser run.
+- Real Microsoft Entra login; no tenant credentials or callback registration are configured.
+- MySQL/MariaDB behavior, concurrent users, hosting limits or database query plans.
+- Live SMTP or Redis connectivity, email delivery, queue worker operation or real failover.
+- Backup creation/restore drill.
+- Manual historical migration or source reconciliation. Export files were removed and not opened, parsed, imported, modified or used as fixtures.
 
-## Browser issue
+## Test environment
 
-The browser reached Laravel on `127.0.0.1:8012`, but the server PHP process could not load SQLite even when launched with the project INI. The CLI process can run migrations and tests. Resolve the PHP server extension-loading configuration, then re-run login, dashboard, role/user administration and responsive interaction checks and capture screenshots.
+PHPUnit runs against synthetic SQLite fixtures. Application data, settings and audit tests do not use production records. SMTP/Redis diagnostics are injected fakes; the automated suite does not make external network connections. Deployment remains planning only.

@@ -4,7 +4,7 @@ namespace Tests\Unit;
 
 use App\Services\QuotationCalculationService;
 use Illuminate\Validation\ValidationException;
-use PHPUnit\Framework\TestCase;
+use Tests\TestCase;
 
 class QuotationCalculationServiceTest extends TestCase
 {

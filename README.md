@@ -4,11 +4,11 @@ A private Elite Space Interiors workspace for catalog rates, quotations, and pur
 
 ## Current status
 
-Phase 1 foundation, UI/UX prototypes, Entra OIDC flow, and authorization foundation are implemented. Automated checks pass. Browser verification is blocked because the local PHP server process cannot load its SQLite driver. This is not a production deployment. See [development progress](docs/DEVELOPMENT_PROGRESS.md) and [project requirements](docs/PROJECT_REQUIREMENTS.md).
+Phases 1–3 are implemented locally. The current automated suite passes. Browser verification and live deployment integrations remain outstanding; this is not a production deployment. See [development progress](docs/DEVELOPMENT_PROGRESS.md), [testing report](docs/TESTING_REPORT.md), and [project requirements](docs/PROJECT_REQUIREMENTS.md).
 
 ## Data handling
 
-The root `export-data.xlsx` and `export-data.sql` are explicitly excluded from Git and are not application fixtures. Do not import, execute, edit, publish, or copy their business records into this project. Development data must be synthetic.
+The removed historical exports remain excluded from Git and were not opened or used. Do not restore, import, execute, edit, publish, or copy business records into this project. Development and automated test data must be synthetic.
 
 ## Project documentation
 
@@ -28,4 +28,4 @@ The root `export-data.xlsx` and `export-data.sql` are explicitly excluded from G
 
 ## Local setup
 
-Install dependencies with `composer install` and `npm install`, build assets with `npm run build`, configure `.env`, then migrate and run the Laravel development server. See [authentication setup](docs/AUTHENTICATION.md) for local flags and Entra configuration. Use synthetic data only in Phase 1.
+Install dependencies with `composer install` and `npm install`, build assets with `npm run build`, configure `.env`, then migrate and run the Laravel development server. See [authentication setup](docs/AUTHENTICATION.md) for local flags and Entra configuration. Use synthetic data only. Before operational use, complete the remaining checks in [development progress](docs/DEVELOPMENT_PROGRESS.md).

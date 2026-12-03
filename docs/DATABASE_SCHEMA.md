@@ -1,23 +1,51 @@
-# Database schema and relationships
+# Database schema
 
-**Phase 1 scope:** identity and authorization foundation only. Business entities belong to Phase 2 and must not be created from export files.
+**Status:** Implemented schema for the local Laravel application. No production database is configured. This document reflects the current migrations and synthetic fixtures only.
 
-## Planned foundation
+## Table groups
 
-- `users`: internal ID, display name, normalized email, `entra_tenant_id`, `entra_object_id`, account status (`pending`, `active`, `disabled`), last successful login, timestamps, soft-delete only if a recovery requirement is established. Unique identity constraint on tenant/object pair.
-- `roles`: unique stable key, editable display name, description, protected/system flag, timestamps.
-- `permissions`: unique stable key, module, label, description, non-overridable security flag.
-- `role_user`: user/role foreign keys, unique pair, assigner and timestamp.
-- `permission_role`: role/permission foreign keys and unique pair.
-- `user_permission_overrides`: user/permission unique pair, `allow` or `deny`, reason, actor and timestamp. No row means Inherit.
-- `authentication_events`: actor/user when known, event type, timestamp, correlation ID and sanitized provider/tenant metadata; never store tokens or secrets.
+| Group | Tables | Key relationships and purpose |
+|---|---|---|
+| Identity and access | `users`, `roles`, `permissions`, `role_user`, `permission_role`, `user_permission_overrides`, `authentication_events` | Entra identity maps to internal users; roles grant registry permissions and user overrides allow/deny directly. |
+| MBOQ and clients | `mboq_categories`, `billing_units`, `clients`, `client_contacts`, `item_sources`, `source_review_records`, `mboq_items`, `item_rate_history` | Items reference category/unit/source and retain historical/reviewed rates and rate history. Clients own contacts. |
+| Quotations | `quotation_number_series`, `quotation_sequences`, `quotation_families`, `quotation_revisions`, `quotation_drafts`, `quotation_lines`, `quotation_custom_columns`, `quotation_custom_values`, `quotation_status_histories`, `commercial_templates` | Families hold numbered histories; revisions snapshot client and commercial content; drafts are mutable until committed. |
+| Purchase orders | `purchase_orders`, `purchase_order_amendments` | A PO references client and exact quotation revision; amendments preserve before/after snapshots. |
+| Resources and operations | `resource_documents`, `system_settings`, `audit_events`, `operational_checks`, plus Laravel `jobs`, `job_batches`, `failed_jobs`, `cache`, `sessions` | Private reference files, typed/encrypted settings, audit trail and sanitized connectivity checks; standard queue/cache/session tables. |
 
-Names are logical targets and will be reconciled to framework conventions in migrations. Foreign keys, unique constraints, and indexes are required. Email must not substitute for immutable Entra identity. Account status and override values use explicit validated enums/constraints.
+## Main relationship map
 
-## Relationships
+```mermaid
+erDiagram
+  USERS ||--o{ ROLE_USER : assigned
+  ROLES ||--o{ ROLE_USER : contains
+  ROLES ||--o{ PERMISSION_ROLE : grants
+  PERMISSIONS ||--o{ PERMISSION_ROLE : assigned
+  USERS ||--o{ USER_PERMISSION_OVERRIDES : overrides
+  MBOQ_CATEGORIES ||--o{ MBOQ_ITEMS : categorizes
+  BILLING_UNITS ||--o{ MBOQ_ITEMS : measures
+  MBOQ_ITEMS ||--o{ ITEM_RATE_HISTORY : tracks
+  ITEM_SOURCES ||--o{ MBOQ_ITEMS : supports
+  CLIENTS ||--o{ CLIENT_CONTACTS : has
+  CLIENTS ||--o{ QUOTATION_FAMILIES : receives
+  QUOTATION_FAMILIES ||--o{ QUOTATION_REVISIONS : versions
+  QUOTATION_REVISIONS ||--o{ QUOTATION_LINES : contains
+  QUOTATION_REVISIONS ||--o{ QUOTATION_STATUS_HISTORIES : records
+  QUOTATION_LINES ||--o{ QUOTATION_CUSTOM_VALUES : extends
+  QUOTATION_CUSTOM_COLUMNS ||--o{ QUOTATION_CUSTOM_VALUES : defines
+  CLIENTS ||--o{ PURCHASE_ORDERS : issues
+  QUOTATION_REVISIONS ||--o{ PURCHASE_ORDERS : accepted_revision
+  PURCHASE_ORDERS ||--o{ PURCHASE_ORDER_AMENDMENTS : amends
+```
 
-`users` many-to-many `roles`; `roles` many-to-many `permissions`; `users` one-to-many direct permission overrides and authentication events. Authorization is computed from active account state, security restrictions, direct override, and role grants; do not persist a potentially stale effective permission as authority.
+## Integrity and data rules
 
-## Phase 2/3 boundary
+- Foreign keys use cascade, restrict, or null-on-delete according to record ownership. Number sequences are unique by series and financial year; revision numbers are unique within a family; PO normalized numbers are unique per client.
+- Client, source, and resource records support soft deletion where appropriate. Quotation revisions and PO amendments are immutable snapshots in the application workflow.
+- Decimal storage uses `DECIMAL`, with calculation services using exact decimal arithmetic. Never use binary floating point for money.
+- Stored upload paths are private disk paths. Do not expose storage paths directly or serve the storage directory publicly.
+- Audit and authentication events intentionally omit secrets and business payloads unless an explicitly reviewed audit field is needed.
+- `legacy_identifier` fields are optional crosswalk keys; actual historical mappings have not been inspected or verified.
 
-Clients, MBOQ items, rate history/reviews, quotations/revisions/lines, PO records/amendments, resources, source records, settings and audit logs are deferred. Design those tables only after Phase 2 approval and detailed business rules. No schema inferred from the export files is represented here.
+## Operational considerations
+
+SQLite is used only for local automated tests and synthetic checks. Validate the full migration set, uniqueness behavior, locking/concurrency, query plans, decimal behavior and backup/restore against the selected MySQL/MariaDB version before production use. The export files were not opened or used.

@@ -2,40 +2,60 @@
 
 ## D-001 — Clean Laravel redevelopment
 
-- **Decision:** Start a new application; do not convert or reuse the existing site's architecture.
-- **Reason:** The master prompt defines a clean redevelopment, and the reference does not expose implementation details.
-- **State:** Accepted.
+- **Decision:** Build a clean Laravel application. Treat `elite-mboq.md` as a workflow/UI reference only.
+- **State:** Accepted and implemented.
 
 ## D-002 — Laravel 13 baseline
 
-- **Decision:** Target Laravel 13 on PHP 8.3+, with the available PHP 8.4.28 runtime.
-- **Reason:** Laravel's official current release notes list Laravel 13 and PHP 8.3 minimum; local PHP 8.4 satisfies it.
-- **State:** Proposed; verify package and deployment compatibility during bootstrap.
+- **Decision:** Laravel 13, PHP 8.3+, Livewire/Blade, Tailwind and Vite.
+- **State:** Implemented locally; target-host compatibility remains to be verified.
 
-## D-003 — Functional prototype is not the production module
+## D-003 — Synthetic data and export boundary
 
-- **Decision:** Phase 1 interactive screens use labeled synthetic preview data; Phase 2 implements commercial behavior.
-- **Reason:** The user requested UI evaluation before complete business backend.
-- **State:** Accepted.
+- **Decision:** Use synthetic data only. Do not inspect or import `export-data.xlsx` or `export-data.sql`; they were removed and remain excluded from Git.
+- **State:** Accepted and maintained.
 
 ## D-004 — Account onboarding is approval-gated
 
-- **Decision:** Entra authentication never automatically grants workspace access; pending users require administrator approval.
-- **Reason:** Explicit master prompt requirement.
-- **State:** Accepted.
+- **Decision:** Entra authentication proves identity but does not grant application access. New accounts remain pending until approved.
+- **State:** Implemented and covered by auth tests.
 
-## D-005 — Tenant allowlist source
+## D-005 — Tenant allowlist
 
-- **Decision needed:** Select the approved Entra tenant ID(s) and administrator bootstrap mechanism.
-- **Options to evaluate:** One configured tenant (default recommendation); explicit allowlist of organization-controlled tenant IDs.
-- **State:** Pending user/Entra administrator configuration; use no tenant until configured.
+- **Decision:** Restrict OIDC to configured tenant IDs; do not accept arbitrary tenants.
+- **State:** Implemented; real tenant configuration and live sign-in await authorized deployment setup.
 
 ## D-006 — Deployment runtime
 
-- **Decision needed:** Confirm production hosting plan/server PHP version, database engine/version, scheduled task and queue support before deployment planning.
-- **State:** Pending; no production assumptions or changes.
+- **Decision needed:** Confirm host, PHP/extensions, database, HTTPS, scheduler/queue, secrets and backup support.
+- **State:** Pending; no deployment or production connection has occurred.
 
-## D-007 — Phase gate
+## D-007 — Quotation numbering
 
-- **Decision:** Stop after Phase 1 deliverables and request explicit Phase 2 approval.
-- **State:** Accepted.
+- **Decision:** Allocate a quotation number only on first committed save. Drafts do not consume a number. Lock the numbering series once allocation begins.
+- **State:** Confirmed by user and implemented.
+
+## D-008 — Tax calculation
+
+- **Decision:** Tax is calculated on top of subtotal.
+- **State:** Confirmed by user and implemented with exact decimal calculations.
+
+## D-009 — Creator self-approval
+
+- **Decision:** Make self-approval configurable, disabled by default.
+- **State:** Confirmed by user and implemented.
+
+## D-010 — Unapproved rate issuance
+
+- **Decision:** Allow approval/issue with a clear warning by default. Provide a configurable hard stop.
+- **State:** Confirmed by user and implemented.
+
+## D-011 — Backup and restore
+
+- **Decision:** Document a reviewed backup/restore process and verify via an isolated restore drill before production use.
+- **State:** Procedure documented; no live backup or restore drill has been run.
+
+## D-012 — Phase gates
+
+- **Decision:** User explicitly approved implementation of Phases 2 and 3. Stop at the local phase gate; deployment and production data work are out of scope.
+- **State:** Implementation complete; browser acceptance remains outstanding and is reported separately.

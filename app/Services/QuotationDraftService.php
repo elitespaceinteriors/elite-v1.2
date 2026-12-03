@@ -26,7 +26,7 @@ final class QuotationDraftService
         $payload['tax_percent'] = (string) app(SettingsService::class)->get('commercial.default_tax_percent');
         $defaultTemplate = \App\Models\CommercialTemplate::query()->where('is_active', true)->where('is_default', true)->first();
         if ($defaultTemplate) $payload = $this->applyTemplate($payload, $defaultTemplate);
-        return QuotationDraft::query()->create(['created_by' => $user->id, 'payload' => $payload, 'last_saved_at' => now()]);
+        return QuotationDraft::query()->create(['created_by' => $user->id, 'payload' => $payload, 'lock_version' => 1, 'last_saved_at' => now()]);
     }
 
     public function revise(User $user, QuotationRevision $source, ?string $reason = null): QuotationDraft
@@ -83,6 +83,7 @@ final class QuotationDraftService
             'source_revision_id' => $source->id,
             'client_id' => $source->client_id,
             'payload' => $payload,
+            'lock_version' => 1,
             'last_saved_at' => now(),
         ]);
         foreach ($payload['lines'] as $lineIndex => &$line) {
