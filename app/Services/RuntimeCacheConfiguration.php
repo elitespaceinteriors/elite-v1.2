@@ -18,8 +18,8 @@ final class RuntimeCacheConfiguration
             }
             $settings = app(SettingsService::class);
             if (! $settings->get('redis.cache_enabled')) {
-                config(['cache.default' => 'null']);
-                return $this->state('disabled');
+                config(['cache.default' => 'database']);
+                return $this->state('database-fallback');
             }
             if (! $settings->get('redis.enabled')) {
                 config(['cache.default' => 'database']);
@@ -39,7 +39,15 @@ final class RuntimeCacheConfiguration
                 return $this->state('pending-test-database-fallback');
             }
 
+            $client = extension_loaded('redis') ? 'phpredis' : 'predis';
+            $tls = [
+                'verify_peer' => true,
+                'verify_peer_name' => true,
+                'peer_name' => $host,
+                'SNI_enabled' => true,
+            ];
             config([
+                'database.redis.client' => $client,
                 'database.redis.cache.url' => null,
                 'database.redis.cache.scheme' => 'tls',
                 'database.redis.cache.host' => $ip,
@@ -49,11 +57,8 @@ final class RuntimeCacheConfiguration
                 'database.redis.cache.database' => (int) $settings->get('redis.cache_database'),
                 'database.redis.cache.timeout' => (int) $settings->get('redis.timeout'),
                 'database.redis.cache.read_timeout' => (int) $settings->get('redis.timeout'),
-                'database.redis.cache.context' => ['stream' => [
-                    'verify_peer' => true,
-                    'verify_peer_name' => true,
-                    'peer_name' => $host,
-                ]],
+                'database.redis.cache.ssl' => $tls,
+                'database.redis.cache.context' => ['stream' => $tls],
                 'cache.stores.redis.connection' => 'cache',
                 'cache.stores.redis.lock_connection' => 'cache',
                 'cache.stores.operations_failover' => ['driver' => 'failover', 'stores' => ['redis', 'database']],

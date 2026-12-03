@@ -106,6 +106,7 @@ class QuotationController extends Controller
         }
         $pdf = Pdf::loadView('quotations.pdf', ['revision' => $revision])->setPaper('a4', 'portrait');
         $pdf->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'defaultFont' => 'DejaVu Sans']);
+        if (class_exists(\App\Services\AuditLogger::class)) app(\App\Services\AuditLogger::class)->record('quotation.pdf_downloaded', $revision, [], [], ['format' => 'pdf']);
         $filename = str_replace(['/', '\\'], '-', $revision->family->quotation_number.'-R'.$revision->revision_number).'.pdf';
         return $pdf->download($filename);
     }
@@ -116,6 +117,7 @@ class QuotationController extends Controller
         $access->assertMayView(auth()->user(), $revision);
         abort_unless((int) $value->line->quotation_revision_id === (int) $revision->id && $value->private_image_path, 404);
         abort_unless(Storage::disk('local')->exists($value->private_image_path), 404);
+        if (class_exists(\App\Services\AuditLogger::class)) app(\App\Services\AuditLogger::class)->record('quotation.custom_image_downloaded', $revision, [], [], ['format' => 'image']);
         return Storage::disk('local')->response($value->private_image_path);
     }
 }

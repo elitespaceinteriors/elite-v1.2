@@ -3,8 +3,10 @@
 namespace App\Providers;
 
 use App\Auth\PermissionCatalog;
+use App\Mail\PinnedSmtpTransportFactory;
 use App\Mail\SuppressedMailTransport;
 use App\Models\User;
+use App\Services\RuntimeCacheConfiguration;
 use App\Services\RuntimeMailConfiguration;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
@@ -26,7 +28,9 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Mail::extend('operations-suppressed', static fn () => new SuppressedMailTransport());
+        Mail::extend('operations-smtp-pinned', static fn (array $config) => app(PinnedSmtpTransportFactory::class)->create($config));
         app(RuntimeMailConfiguration::class)->apply();
+        app(RuntimeCacheConfiguration::class)->apply();
 
         foreach (array_keys(PermissionCatalog::all()) as $permission) {
             Gate::define($permission, fn (User $user): bool => $user->hasPermission($permission));

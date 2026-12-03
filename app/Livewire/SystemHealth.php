@@ -23,9 +23,12 @@ class SystemHealth extends Component
         } catch (\Throwable) {
             $database = 'Unavailable';
         }
-        $smtp = match (config('mail.default')) {
-            'operations-suppressed' => 'Disabled; application email is suppressed',
+        $smtp = match (config('operations.mail_status', config('mail.default'))) {
+            'degraded' => 'Stored SMTP credential cannot be decrypted; delivery is suppressed',
+            'pending' => 'SMTP is enabled but not completely configured/tested; delivery is suppressed',
+            'disabled' => 'Disabled; application email is suppressed',
             'smtp' => $checks->get('smtp')?->outcome === 'passed' ? 'Active; last transport check passed' : 'Active; no successful connection check recorded',
+            'active' => $checks->get('smtp')?->outcome === 'passed' ? 'Active; last transport check passed' : 'Active; no successful connection check recorded',
             default => 'Deployment mailer: '.(string) config('mail.default'),
         };
         $redis = ! $settings->get('redis.enabled')
@@ -41,7 +44,7 @@ class SystemHealth extends Component
                 ['Cache', 'Configured driver: '.(string) config('cache.default'), 'info'],
                 ['Redis cache mode', (string) config('operations.cache_status', 'deployment-managed'), 'info'],
                 ['Redis', $redis, str_contains($redis, 'passed') || str_starts_with($redis, 'Disabled') ? 'healthy' : 'warning'],
-                ['SMTP', $smtp, str_contains($smtp, 'passed') || str_starts_with($smtp, 'Disabled') ? 'healthy' : 'warning'],
+                ['SMTP', $smtp, str_contains($smtp, 'passed') || str_starts_with($smtp, 'Disabled') ? 'healthy' : (str_contains($smtp, 'decrypted') ? 'failed' : 'warning')],
                 ['Queue', 'Configured driver: '.(string) config('queue.default').'; worker status is deployment-managed.', 'info'],
                 ['Failed jobs', $this->failedJobCount(), 'info'],
                 ['Scheduler', 'Not verifiable without an external scheduler heartbeat.', 'warning'],

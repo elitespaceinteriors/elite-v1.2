@@ -57,6 +57,13 @@ final class SettingsService
         }
     }
 
+    public function hasStoredSecret(string $key): bool
+    {
+        $definition = SettingsCatalog::definitions()[$key] ?? null;
+        abort_if($definition === null || ! ($definition['secret'] ?? false), 404);
+        return SystemSetting::query()->where('key', $key)->whereNotNull('value')->exists();
+    }
+
     public function configurationFingerprint(string $service): string
     {
         $keys = match ($service) {

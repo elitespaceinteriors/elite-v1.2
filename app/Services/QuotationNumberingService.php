@@ -8,6 +8,7 @@ use App\Models\QuotationSequence;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 final class QuotationNumberingService
@@ -56,7 +57,7 @@ final class QuotationNumberingService
     public function createSeries(User $actor, string $name, string $prefix, int $startSequence): QuotationNumberSeries
     {
         $this->assertAdministrator($actor);
-        $data = $this->validateSeries($name, $prefix, $startSequence);
+        $data = $this->validateSeries($name, $prefix, $startSequence, true);
         $series = DB::transaction(fn (): QuotationNumberSeries => QuotationNumberSeries::query()->create($data + ['is_active' => true]));
         $this->audit('quotation_number_series.created', $series, [], ['series_name' => $series->series_name, 'display_prefix' => $series->display_prefix, 'start_sequence' => $series->start_sequence]);
         return $series;
@@ -95,10 +96,10 @@ final class QuotationNumberingService
         if (! $actor->hasPermission('administration.system.manage')) throw new AuthorizationException('You may not manage quotation number series.');
     }
 
-    private function validateSeries(string $name, string $prefix, int $startSequence): array
+    private function validateSeries(string $name, string $prefix, int $startSequence, bool $creating = false): array
     {
         $validated = validator(['series_name' => $name, 'display_prefix' => $prefix, 'start_sequence' => $startSequence], [
-            'series_name' => ['required', 'string', 'max:64', 'regex:/^[a-z][a-z0-9-]*$/'],
+            'series_name' => array_filter(['required', 'string', 'max:64', 'regex:/^[a-z][a-z0-9-]*$/', $creating ? Rule::unique('quotation_number_series', 'series_name') : null]),
             'display_prefix' => ['required', 'string', 'max:32', 'regex:/^[A-Z0-9]+(?:-[A-Z0-9]+)*$/'],
             'start_sequence' => ['required', 'integer', 'min:1', 'max:99999999'],
         ])->validate();

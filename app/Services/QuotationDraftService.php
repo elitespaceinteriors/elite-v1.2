@@ -61,6 +61,7 @@ final class QuotationDraftService
                     if ($value->private_image_path) $customImages[$columnIndex] = $value->private_image_path;
                 }
                 return [
+                'source_line_id' => $line->id,
                 'mboq_item_id' => $line->mboq_item_id,
                 'item_code' => $line->item_code,
                 'title' => $line->title,
@@ -150,6 +151,7 @@ final class QuotationDraftService
             'revision_reason' => ['nullable', 'string', 'max:500'],
             'lines' => ['required', 'array', 'max:500'],
             'lines.*.mboq_item_id' => ['nullable', 'integer', 'exists:mboq_items,id'],
+            'lines.*.source_line_id' => ['nullable', 'integer', 'exists:quotation_lines,id'],
             'lines.*.item_code' => ['nullable', 'string', 'max:80'],
             'lines.*.title' => ['nullable', 'string', 'max:240'],
             'lines.*.description' => ['nullable', 'string', 'max:10000'],
@@ -170,6 +172,8 @@ final class QuotationDraftService
 
     private function normalizeCatalogLines(User $user, int $draftId, array $payload): array
     {
+        $draft = QuotationDraft::query()->with('sourceRevision.lines')->findOrFail($draftId);
+        $sourceRevision = $draft->sourceRevision;
         foreach ($payload['lines'] as $index => &$line) {
             foreach (($line['custom_values'] ?? []) as $value) {
                 if (is_string($value) && str_starts_with($value, 'private/')) {
@@ -181,6 +185,20 @@ final class QuotationDraftService
                 if ($path !== null && (! str_starts_with($path, $expectedPrefix) || ! Storage::disk('local')->exists($path))) {
                     throw ValidationException::withMessages(['lines' => 'A custom image path is invalid or does not belong to this draft.']);
                 }
+            }
+            $sourceLine = null;
+            if (! empty($line['source_line_id'])) {
+                $sourceLine = $sourceRevision?->lines->firstWhere('id', (int) $line['source_line_id']);
+                if (! $sourceLine || (int) $sourceLine->mboq_item_id !== (int) ($line['mboq_item_id'] ?? 0)) {
+                    throw ValidationException::withMessages(["lines.$index" => 'The source quotation line does not match this draft.']);
+                }
+                $sameSourceRate = BigDecimal::of((string) $line['selling_rate'])->toScale(4, RoundingMode::Unnecessary)
+                    ->isEqualTo(BigDecimal::of((string) $sourceLine->selling_rate)->toScale(4, RoundingMode::Unnecessary));
+                if (! $sameSourceRate && ! $user->hasPermission('quotations.override_rate')) {
+                    throw ValidationException::withMessages(["lines.$index.selling_rate" => 'Changing a committed quotation rate requires rate override permission.']);
+                }
+                $line['rate_approval_status'] = $sameSourceRate ? $sourceLine->rate_approval_status : 'quote_override';
+                continue;
             }
             if (empty($line['mboq_item_id'])) {
                 $line['rate_approval_status'] = 'custom';
@@ -203,11 +221,13 @@ final class QuotationDraftService
                 }
             }
             $line['item_code'] = $item->item_code;
-            $line['title'] = $item->title;
-            $line['description'] = $item->description;
-            $line['category_name'] = $item->category?->name;
-            $line['unit_name'] = $item->unit?->name ?? $item->unit?->symbol;
-            $line['rate_approval_status'] = (string) $item->approval_status;
+            if (! $user->hasPermission('quotations.override_rate')) {
+                $line['title'] = $item->title;
+                $line['description'] = $item->description;
+                $line['category_name'] = $item->category?->name;
+                $line['unit_name'] = $item->unit?->name ?? $item->unit?->symbol;
+            }
+            $line['rate_approval_status'] = $matchesCurrentSnapshot ? (string) $item->approval_status : ($line['selling_rate'] === null ? (string) $item->approval_status : 'quote_override');
         }
         unset($line);
         return $payload;

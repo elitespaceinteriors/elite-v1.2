@@ -160,6 +160,71 @@ class SettingsAndAuditTest extends TestCase
         config(['mail.default' => $previous]);
     }
 
+    public function test_mail_runtime_requires_a_matching_tls_test_and_uses_the_pinned_ip(): void
+    {
+        $user = $this->adminUser();
+        Auth::login($user);
+        config(['operations.approved_smtp_hosts' => ['mail.example.test']]);
+        $settings = app(SettingsService::class);
+        $settings->set('email.enabled', true);
+        $settings->set('email.host', 'mail.example.test');
+        $settings->set('email.port', 465);
+        $settings->set('email.encryption', 'tls');
+        $settings->set('email.password', 'synthetic-test-secret');
+        $settings->set('email.from_address', 'noreply@example.test');
+
+        $previous = config('mail.default');
+        $runtime = app(RuntimeMailConfiguration::class);
+        $this->assertSame('pending', $runtime->apply());
+        $this->assertSame('operations-suppressed', config('mail.default'));
+
+        \App\Models\OperationalCheck::query()->create([
+            'service' => 'smtp', 'outcome' => 'passed', 'message' => 'synthetic check',
+            'configuration_fingerprint' => $settings->configurationFingerprint('smtp'),
+            'resolved_address' => '8.8.8.8', 'actor_id' => $user->id, 'created_at' => now(),
+        ]);
+        $this->assertSame('active', $runtime->apply());
+        $this->assertSame('smtp', config('mail.default'));
+        $this->assertSame('operations-smtp-pinned', config('mail.mailers.smtp.transport'));
+        $this->assertSame('8.8.8.8', config('mail.mailers.smtp.resolved_address'));
+
+        config(['mail.default' => $previous]);
+    }
+
+    public function test_pinned_smtp_factory_preserves_tls_hostname_verification(): void
+    {
+        $transport = app(\App\Mail\PinnedSmtpTransportFactory::class)->create([
+            'scheme' => 'smtps', 'host' => 'mail.example.test', 'resolved_address' => '8.8.8.8',
+            'port' => 465, 'timeout' => 5, 'username' => null, 'password' => null,
+        ]);
+        $stream = $transport->getStream();
+
+        $this->assertSame('8.8.8.8', $stream->getHost());
+        $this->assertTrue($stream->getStreamOptions()['ssl']['verify_peer']);
+        $this->assertTrue($stream->getStreamOptions()['ssl']['verify_peer_name']);
+        $this->assertSame('mail.example.test', $stream->getStreamOptions()['ssl']['peer_name']);
+    }
+
+    public function test_unreadable_smtp_credential_degrades_safely_without_breaking_runtime(): void
+    {
+        Auth::login($this->adminUser());
+        config(['operations.approved_smtp_hosts' => ['mail.example.test']]);
+        $settings = app(SettingsService::class);
+        $settings->set('email.enabled', true);
+        $settings->set('email.password', 'synthetic-secret');
+        $originalKey = config('app.key');
+        $previousMailer = config('mail.default');
+        config(['app.key' => 'base64:'.base64_encode(random_bytes(32))]);
+
+        $this->assertTrue($settings->hasStoredSecret('email.password'));
+        $this->assertFalse($settings->hasSecret('email.password'));
+        $this->assertSame('degraded', app(RuntimeMailConfiguration::class)->apply());
+        $this->assertSame('operations-suppressed', config('mail.default'));
+        $this->assertSame('degraded', config('operations.mail_status'));
+
+        config(['app.key' => $originalKey, 'mail.default' => $previousMailer]);
+    }
+
     private function activeUser(): User
     {
         return User::factory()->create([

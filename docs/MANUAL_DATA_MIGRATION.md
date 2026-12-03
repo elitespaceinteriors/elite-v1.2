@@ -15,7 +15,8 @@ The owner performs any actual historical import manually after development. Use 
 | Categories and units | `mboq_categories`, `billing_units` | Resolve or create approved reference entries before items. |
 | Source/rate references | `item_sources`, `source_review_records` | Keep source metadata and review decision distinct from rate values. |
 | BOQ items | `mboq_items` | Optional `legacy_identifier`; nullable historical/reviewed decimal rates; preserve missing rates as NULL. |
-| Rate history | `item_rate_histories` | Store historical and reviewed entries as separate rate types with effective date, source, actor/review state and remarks where available. |
+| Rate history | `item_rate_history` | Store historical and reviewed entries as separate rate types with effective date, source, actor/review state and remarks where available. |
+| Commercial terms | `commercial_templates` | Preserve template content as a versioned reference; committed quotations retain their own text snapshot. |
 | Quotation family | `quotation_families` | Optional `legacy_identifier`; preserve original quotation number without renumbering. |
 | Quotation revisions | `quotation_revisions` | One immutable snapshot per committed revision, retaining source revision and client snapshot. |
 | Quotation lines | `quotation_lines` | Import only after resolving the exact parent revision. Preserve description/unit/rate/quantity snapshots. |

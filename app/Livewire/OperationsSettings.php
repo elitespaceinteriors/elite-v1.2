@@ -120,7 +120,7 @@ class OperationsSettings extends Component
             (string) $settings->get('email.encryption'), (int) $settings->get('email.timeout'),
         );
         if (! $connection['ok']) {
-            $this->storeCheck('smtp', false, $connection['message']);
+            $this->storeCheck('smtp', false, $connection['message'], $connection['ip'] ?? null);
             $this->notice = $connection['message'];
             $this->noticeTone = 'warning';
             return;
@@ -135,9 +135,10 @@ class OperationsSettings extends Component
         ];
         config([
             'mail.default' => 'smtp',
-            'mail.mailers.smtp.transport' => 'smtp',
+            'mail.mailers.smtp.transport' => 'operations-smtp-pinned',
             'mail.mailers.smtp.scheme' => $mode === 'tls' ? 'smtps' : 'smtp',
             'mail.mailers.smtp.host' => $host,
+            'mail.mailers.smtp.resolved_address' => $connection['ip'] ?? null,
             'mail.mailers.smtp.port' => (int) $settings->get('email.port'),
             'mail.mailers.smtp.username' => (string) $settings->get('email.username'),
             'mail.mailers.smtp.password' => (string) $settings->get('email.password'),
@@ -162,7 +163,7 @@ class OperationsSettings extends Component
             Mail::purge('smtp');
             config($original);
         }
-        $this->storeCheck('smtp', $result['ok'], $result['message']);
+        $this->storeCheck('smtp', $result['ok'], $result['message'], $connection['ip'] ?? null);
         app(AuditLogger::class)->record('smtp.test_email.'.($result['ok'] ? 'accepted' : 'failed'), null, [], [], ['recipient_domain' => substr(strrchr($this->testRecipient, '@') ?: '', 1)]);
         $this->notice = $result['message'];
         $this->noticeTone = $result['ok'] ? 'success' : 'warning';

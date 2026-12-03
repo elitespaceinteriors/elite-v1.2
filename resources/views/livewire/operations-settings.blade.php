@@ -20,7 +20,7 @@
             <form wire:submit="save">
                 <div class="panel-content" style="display:grid;gap:15px">
                     @if($section === 'Email / SMTP')
-                        <div class="notice" role="note">Mail delivery settings are stored separately from environment secrets. Verify the approved SMTP host, then run a connection check. Sending a test email requires a separate explicit action.</div>
+                        <div class="notice" role="note">Mail delivery settings are stored separately from environment secrets. Runtime status: {{ config('operations.mail_status', 'deployment-managed') }}. Verify the approved SMTP host, then run a connection check. Sending a test email requires a separate explicit action.</div>
                         <p class="help-text">Deployment allowlist: {{ $approvedSmtpHosts ? implode(', ', $approvedSmtpHosts) : 'not configured' }}</p>
                         @if(! $approvedSmtpHosts)<p class="help-text">Set <code>OPERATIONS_APPROVED_SMTP_HOSTS</code> in deployment configuration before enabling tests.</p>@endif
                     @elseif($section === 'Redis and caching')

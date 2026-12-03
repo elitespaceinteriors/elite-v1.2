@@ -6,6 +6,8 @@ use App\Exceptions\QuotationDraftConflict;
 use App\Models\Client;
 use App\Models\MboqItem;
 use App\Models\QuotationDraft;
+use App\Models\CommercialTemplate;
+use App\Models\QuotationNumberSeries;
 use App\Services\QuotationDraftService;
 use App\Services\QuotationWorkflowService;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -33,6 +35,7 @@ class QuotationEditor extends Component
     public string $catalogSearch = '';
     public string $saveState = 'Saved';
     public string $saveMessage = '';
+    public ?int $selectedTemplateId = null;
     public bool $showNewClient = false;
     public ?int $duplicateClientId = null;
     public array $newClient = ['company_name' => '', 'billing_address' => '', 'site_address' => '', 'gstin' => '', 'contact_name' => '', 'contact_email' => '', 'contact_phone' => ''];
@@ -53,6 +56,7 @@ class QuotationEditor extends Component
         $this->payload = $draft->payload ?: app(QuotationDraftService::class)->emptyPayload();
         $this->payload['lines'] ??= [];
         $this->payload['custom_columns'] ??= [];
+        $this->selectedTemplateId = isset($this->payload['commercial_template_id']) ? (int) $this->payload['commercial_template_id'] : null;
     }
 
     public function updatedPayload(): void
@@ -163,6 +167,27 @@ class QuotationEditor extends Component
         if (count($this->payload['custom_columns']) >= 12) throw ValidationException::withMessages(['custom_columns' => 'A quotation can have up to 12 custom columns.']);
         $this->payload['custom_columns'][] = ['label' => $validated['label'], 'value_type' => $validated['type']];
         $this->autosave();
+    }
+
+    public function selectTemplate(?int $templateId): void
+    {
+        $this->authorizeDraftEdit();
+        if ($templateId === null) {
+            $this->payload['commercial_template_id'] = null;
+            $this->payload['commercial_template_snapshot'] = null;
+            $this->payload['terms'] = '';
+            $this->payload['inclusions'] = '';
+            $this->payload['exclusions'] = '';
+        } else {
+            $template = CommercialTemplate::query()->where('is_active', true)->findOrFail($templateId);
+            $this->payload = app(QuotationDraftService::class)->applyTemplate($this->payload, $template);
+        }
+        $this->autosave();
+    }
+
+    public function updatedSelectedTemplateId(?int $templateId): void
+    {
+        $this->selectTemplate($templateId);
     }
 
     public function uploadCustomImage(int $lineIndex, int $columnIndex): void
@@ -312,6 +337,8 @@ class QuotationEditor extends Component
 
         return view('livewire.quotation-editor', [
             'clients' => (auth()->user()->hasPermission('clients.view') || auth()->user()->hasPermission('clients.manage')) ? Client::query()->where('is_active', true)->orderBy('company_name')->limit(300)->get() : collect(),
+            'commercialTemplates' => CommercialTemplate::query()->where('is_active', true)->orderByDesc('is_default')->orderBy('name')->get(),
+            'numberSeries' => QuotationNumberSeries::query()->where('is_active', true)->orderBy('series_name')->get(),
             'existingDuplicateClient' => $this->duplicateClientId ? Client::query()->find($this->duplicateClientId) : null,
             'canCreateClient' => auth()->user()->hasPermission('clients.manage'),
             'catalogItems' => $items->orderBy('item_code')->paginate(8, ['*'], 'catalogPage'),

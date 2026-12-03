@@ -24,7 +24,9 @@ final class RedisConnectionTester
         $name = 'operations_probe';
         $prefix = preg_replace('/[^A-Za-z0-9:_-]/', '', (string) $settings->get('redis.prefix')) ?: 'elite_mboq:';
         $key = $prefix.'health:'.Str::uuid();
-        config(['database.redis.'.$name => [
+        $client = extension_loaded('redis') ? 'phpredis' : 'predis';
+        $tls = ['verify_peer' => true, 'verify_peer_name' => true, 'peer_name' => $host, 'SNI_enabled' => true];
+        config(['database.redis.client' => $client, 'database.redis.'.$name => [
             'url' => null,
             'scheme' => 'tls',
             'host' => $addresses[0],
@@ -35,7 +37,8 @@ final class RedisConnectionTester
             'read_timeout' => min((int) $settings->get('redis.timeout'), 5),
             'timeout' => min((int) $settings->get('redis.timeout'), 5),
             'persistent' => false,
-            'context' => ['stream' => ['verify_peer' => true, 'verify_peer_name' => true, 'peer_name' => $host]],
+            'ssl' => $tls,
+            'context' => ['stream' => $tls],
         ]]);
 
         try {

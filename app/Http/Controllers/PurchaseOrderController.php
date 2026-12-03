@@ -62,6 +62,7 @@ class PurchaseOrderController extends Controller
         $purchaseOrder->load(['revision.family']);
         $pdf = Pdf::loadView('purchase-orders.pdf', ['purchaseOrder' => $purchaseOrder])->setPaper('a4', 'portrait');
         $pdf->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'defaultFont' => 'DejaVu Sans']);
+        if (class_exists(\App\Services\AuditLogger::class)) app(\App\Services\AuditLogger::class)->record('purchase_order.record_pdf_downloaded', $purchaseOrder, [], [], ['format' => 'internal-record-pdf']);
         return $pdf->download('PO-record-'.$purchaseOrder->id.'.pdf');
     }
 
@@ -70,6 +71,7 @@ class PurchaseOrderController extends Controller
         abort_unless(auth()->user()->hasPermission('purchase_orders.download'), 403);
         $this->authorizeView($purchaseOrder);
         abort_unless($purchaseOrder->customer_attachment_path && Storage::disk('local')->exists($purchaseOrder->customer_attachment_path), 404);
+        if (class_exists(\App\Services\AuditLogger::class)) app(\App\Services\AuditLogger::class)->record('purchase_order.customer_attachment_downloaded', $purchaseOrder, [], [], ['format' => 'customer-original']);
         return Storage::disk('local')->response($purchaseOrder->customer_attachment_path);
     }
 
