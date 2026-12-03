@@ -3,6 +3,8 @@
 **Current phase:** Phases 1, 2 and 3 implemented locally.
 **Gate status:** Phases 2 and 3 are implemented locally. The full automated suite and production asset build pass. An explicitly isolated SQLite browser pass exercised catalog/source/rate approval, quotation commit/review/status, PO recording/amendment, resource and commercial administration flows. Responsive breakpoint, keyboard and accessibility acceptance remain outstanding. No application deployment was performed.
 
+**Current deployment finding:** The staging Entra connection test reached the callback but failed before code exchange because JWKS validation expected the `/common/` path instead of the tenant-scoped path returned by Microsoft metadata. The validator and synthetic metadata fixture are corrected locally. A successful live sign-in has not yet been verified; rotate the client secret exposed in chat before retrying.
+
 ## Phase 1 — Foundation, UI and access control
 
 - Laravel 13 / PHP 8.3+ app with Livewire, Blade, Tailwind, Vite and reusable UI components.

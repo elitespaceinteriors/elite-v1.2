@@ -23,7 +23,7 @@
 ## D-005 — Tenant allowlist
 
 - **Decision:** Restrict OIDC to configured tenant IDs; do not accept arbitrary tenants.
-- **State:** Implemented; real tenant configuration and live sign-in await authorized deployment setup.
+- **State:** Implemented; staging tenant setup was attempted. The first live callback failed because JWKS validation expected a common-endpoint path; a tenant-specific path fix is prepared, and successful live sign-in remains to be verified.
 
 ## D-006 — Deployment runtime
 
