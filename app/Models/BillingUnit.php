@@ -14,6 +14,16 @@ class BillingUnit extends Model
         return ['is_active' => 'boolean'];
     }
 
+    public function getNameAttribute(): string
+    {
+        return $this->label;
+    }
+
+    public function getSymbolAttribute(): string
+    {
+        return $this->code;
+    }
+
     public function items(): HasMany
     {
         return $this->hasMany(MboqItem::class, 'unit_id');

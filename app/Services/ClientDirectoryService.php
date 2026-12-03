@@ -65,10 +65,11 @@ class ClientDirectoryService
     public function likelyDuplicates(string $name, ?string $gstin = null, ?int $exceptId = null): array
     {
         $normalized = mb_strtolower(preg_replace('/\s+/', ' ', trim($name)) ?? trim($name));
-        $query = Client::query()->select(['id', 'company_name', 'gstin'])->whereNull('deleted_at')
-            ->whereRaw('LOWER(TRIM(company_name)) = ?', [$normalized]);
-        if ($exceptId) $query->whereKeyNot($exceptId);
-        if ($gstin) $query->orWhere('gstin', mb_strtoupper(trim($gstin)));
+        $query = Client::query()->select(['id', 'company_name', 'gstin'])->where(function ($matches) use ($normalized, $gstin): void {
+            $matches->whereRaw('LOWER(TRIM(company_name)) = ?', [$normalized]);
+            if ($gstin) $matches->orWhere('gstin', mb_strtoupper(trim($gstin)));
+        });
+        if ($exceptId) $query->where('id', '!=', $exceptId);
         return $query->limit(6)->get()->map(fn (Client $client): array => ['id' => $client->id, 'name' => $client->company_name, 'gstin' => $client->gstin])->all();
     }
 }

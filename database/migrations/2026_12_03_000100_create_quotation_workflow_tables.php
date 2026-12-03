@@ -51,6 +51,7 @@ return new class extends Migration
             $table->decimal('subtotal', 18, 2)->default(0);
             $table->decimal('tax_amount', 18, 2)->default(0);
             $table->decimal('grand_total', 18, 2)->default(0);
+            $table->boolean('has_unapproved_rates')->default(false);
             $table->unsignedInteger('lock_version')->default(1);
             $table->timestamp('committed_at')->nullable();
             $table->timestamps();

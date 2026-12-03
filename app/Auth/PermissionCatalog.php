@@ -18,6 +18,8 @@ final class PermissionCatalog
             'mboq.rates.approve' => ['module' => 'MBOQ', 'label' => 'Approve rates', 'description' => 'Approve reviewed selling rates.'],
             'mboq.rates.unlock' => ['module' => 'MBOQ', 'label' => 'Unlock rates', 'description' => 'Unlock manually protected rates.'],
             'mboq.sources.review' => ['module' => 'Sources', 'label' => 'Review sources', 'description' => 'Review source records.'],
+            'resources.view' => ['module' => 'Resources', 'label' => 'View resources', 'description' => 'View approved internal reference documents.'],
+            'resources.manage' => ['module' => 'Resources', 'label' => 'Manage resources', 'description' => 'Upload and manage internal reference documents.'],
             'quotations.view_own' => ['module' => 'Quotations', 'label' => 'View own quotations', 'description' => 'View quotations assigned to this user.'],
             'quotations.view_all' => ['module' => 'Quotations', 'label' => 'View all quotations', 'description' => 'View all permitted quotations.'],
             'quotations.create' => ['module' => 'Quotations', 'label' => 'Create quotations', 'description' => 'Create quotation drafts.'],

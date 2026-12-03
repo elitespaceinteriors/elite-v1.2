@@ -31,11 +31,22 @@ return new class extends Migration
             $table->timestamp('created_at')->useCurrent()->index();
             $table->index(['action', 'created_at']);
         });
+
+        Schema::create('operational_checks', function (Blueprint $table): void {
+            $table->id();
+            $table->string('service', 32)->index();
+            $table->string('outcome', 16);
+            $table->string('message', 240);
+            $table->foreignId('actor_id')->nullable()->constrained('users')->nullOnDelete();
+            $table->timestamp('created_at')->useCurrent()->index();
+            $table->index(['service', 'created_at']);
+        });
     }
 
     public function down(): void
     {
         Schema::dropIfExists('audit_events');
+        Schema::dropIfExists('operational_checks');
         Schema::dropIfExists('system_settings');
     }
 };

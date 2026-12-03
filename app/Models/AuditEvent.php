@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use LogicException;
 
 class AuditEvent extends Model
 {
@@ -22,6 +23,12 @@ class AuditEvent extends Model
             'metadata' => 'array',
             'created_at' => 'immutable_datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::updating(fn () => throw new LogicException('Audit events are append-only.'));
+        static::deleting(fn () => throw new LogicException('Audit events are append-only.'));
     }
 
     public function actor(): BelongsTo

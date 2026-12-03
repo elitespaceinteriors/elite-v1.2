@@ -1,0 +1,259 @@
+<?php
+
+namespace App\Livewire;
+
+use App\Models\OperationalCheck;
+use App\Services\AuditLogger;
+use App\Services\RedisConnectionTester;
+use App\Services\SettingsCatalog;
+use App\Services\SettingsService;
+use App\Services\SmtpConnectionTester;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Livewire\Component;
+
+class OperationsSettings extends Component
+{
+    public string $section = 'Company profile';
+    public array $form = [];
+    public array $secretConfigured = [];
+    public string $notice = '';
+    public string $noticeTone = 'info';
+    public string $testRecipient = '';
+
+    public function mount(): void
+    {
+        $this->authorizeSection($this->section);
+        $this->loadSection();
+    }
+
+    public function selectSection(string $section): void
+    {
+        abort_unless(in_array($section, $this->allowedSections(), true), 404);
+        $this->authorizeSection($section);
+        $this->section = $section;
+        $this->notice = '';
+        $this->resetValidation();
+        $this->loadSection();
+    }
+
+    public function save(): void
+    {
+        $this->authorizeSection($this->section);
+        $service = app(SettingsService::class);
+        $definitions = $this->currentDefinitions();
+        $rules = [];
+        foreach ($definitions as $key => $definition) {
+            $property = $this->propertyKey($key);
+            $rules['form.'.$property] = match ($definition['type']) {
+                'boolean' => ['required', 'boolean'],
+                'integer' => ['required', 'integer', 'min:'.$definition['minimum'], 'max:'.$definition['maximum']],
+                'decimal' => ['required', 'numeric', 'between:0,100', 'regex:/^\d{1,3}(?:\.\d{1,2})?$/'],
+                'email' => ['nullable', 'email:rfc', 'max:254'],
+                'choice' => ['required', 'in:'.implode(',', array_keys($definition['choices'] ?? []))],
+                default => ['nullable', 'string', 'max:500'],
+            };
+        }
+        $this->validate($rules);
+
+        $this->validateHostAllowlist($definitions);
+        foreach ($definitions as $key => $definition) {
+            $value = $this->form[$this->propertyKey($key)] ?? null;
+            $service->set($key, $value);
+        }
+
+        $this->notice = 'Settings saved. Runtime status is shown below each group.';
+        $this->noticeTone = 'success';
+        $this->loadSection();
+    }
+
+    public function clearSecret(string $key): void
+    {
+        $this->authorizeSection($this->section);
+        $definition = SettingsCatalog::definitions()[$key] ?? null;
+        abort_unless($definition && ($definition['secret'] ?? false) && $definition['group'] === $this->section, 404);
+        app(SettingsService::class)->clearSecret($key);
+        $this->notice = 'Stored credential cleared.';
+        $this->noticeTone = 'success';
+        $this->loadSection();
+    }
+
+    public function testSmtpConnection(): void
+    {
+        Gate::authorize('administration.smtp.manage');
+        $settings = app(SettingsService::class);
+        $result = app(SmtpConnectionTester::class)->test(
+            (string) $settings->get('email.host'),
+            (int) $settings->get('email.port'),
+            (string) $settings->get('email.encryption'),
+            (int) $settings->get('email.timeout'),
+        );
+        $this->storeCheck('smtp', $result['ok'], $result['message']);
+        $this->notice = $result['message'];
+        $this->noticeTone = $result['ok'] ? 'success' : 'danger';
+    }
+
+    public function sendTestEmail(): void
+    {
+        Gate::authorize('administration.smtp.manage');
+        $this->validate(['testRecipient' => ['required', 'email:rfc', 'max:254']]);
+        $settings = app(SettingsService::class);
+        if (! $settings->get('email.enabled') || ! $settings->hasSecret('email.password')) {
+            throw ValidationException::withMessages(['testRecipient' => 'Enable SMTP and configure its password before sending a test email.']);
+        }
+        if (! filter_var((string) $settings->get('email.from_address'), FILTER_VALIDATE_EMAIL)) {
+            throw ValidationException::withMessages(['testRecipient' => 'Configure a valid sender address first.']);
+        }
+        $connection = app(SmtpConnectionTester::class)->test(
+            (string) $settings->get('email.host'), (int) $settings->get('email.port'),
+            (string) $settings->get('email.encryption'), (int) $settings->get('email.timeout'),
+        );
+        if (! $connection['ok']) {
+            $this->storeCheck('smtp', false, $connection['message']);
+            $this->notice = $connection['message'];
+            $this->noticeTone = 'danger';
+            return;
+        }
+
+        $mode = (string) $settings->get('email.encryption');
+        $host = (string) $settings->get('email.host');
+        $original = [
+            'mail.default' => config('mail.default'),
+            'mail.mailers.smtp' => config('mail.mailers.smtp'),
+            'mail.from' => config('mail.from'),
+        ];
+        config([
+            'mail.default' => 'smtp',
+            'mail.mailers.smtp.transport' => 'smtp',
+            'mail.mailers.smtp.scheme' => $mode === 'tls' ? 'smtps' : 'smtp',
+            'mail.mailers.smtp.host' => $host,
+            'mail.mailers.smtp.port' => (int) $settings->get('email.port'),
+            'mail.mailers.smtp.username' => (string) $settings->get('email.username'),
+            'mail.mailers.smtp.password' => (string) $settings->get('email.password'),
+            'mail.mailers.smtp.timeout' => (int) $settings->get('email.timeout'),
+            'mail.from.address' => (string) $settings->get('email.from_address'),
+            'mail.from.name' => (string) $settings->get('email.from_name'),
+        ]);
+        Mail::purge('smtp');
+        try {
+            Mail::mailer('smtp')->raw('This is an administrator-requested Elite MBOQ SMTP test.', function ($message): void {
+                $message->to($this->testRecipient, 'SMTP test recipient');
+                $replyTo = app(SettingsService::class)->get('email.reply_to');
+                if (is_string($replyTo) && $replyTo !== '') {
+                    $message->replyTo($replyTo);
+                }
+                $message->subject('Elite MBOQ SMTP test');
+            });
+            $result = ['ok' => true, 'message' => 'Test email accepted by the configured SMTP transport.'];
+        } catch (\Throwable) {
+            $result = ['ok' => false, 'message' => 'SMTP test email failed. Server details and credentials were suppressed.'];
+        } finally {
+            Mail::purge('smtp');
+            config($original);
+        }
+        $this->storeCheck('smtp', $result['ok'], $result['message']);
+        app(AuditLogger::class)->record('smtp.test_email.'.($result['ok'] ? 'accepted' : 'failed'), null, [], [], ['recipient_domain' => substr(strrchr($this->testRecipient, '@') ?: '', 1)]);
+        $this->notice = $result['message'];
+        $this->noticeTone = $result['ok'] ? 'success' : 'danger';
+    }
+
+    public function testRedis(): void
+    {
+        Gate::authorize('administration.redis.manage');
+        $result = app(RedisConnectionTester::class)->test(app(SettingsService::class));
+        $this->storeCheck('redis', $result['ok'], $result['message']);
+        $this->notice = $result['message'];
+        $this->noticeTone = $result['ok'] ? 'success' : 'danger';
+    }
+
+    public function render(): mixed
+    {
+        $checks = OperationalCheck::query()->whereIn('service', ['smtp', 'redis'])->latest('created_at')->get()->unique('service')->keyBy('service');
+        $saved = $this->sectionSavedState();
+        return view('livewire.operations-settings', [
+            'sections' => $this->allowedSections(),
+            'definitions' => $this->currentDefinitions(),
+            'checks' => $checks,
+            'saved' => $saved,
+            'approvedSmtpHosts' => config('operations.approved_smtp_hosts', []),
+            'approvedRedisHosts' => config('operations.approved_redis_hosts', []),
+        ])->layout('components.layouts.app', ['title' => 'Administration settings']);
+    }
+
+    /** @return list<string> */
+    private function allowedSections(): array
+    {
+        return ['Company profile', 'Commercial', 'Email / SMTP', 'Redis and caching', 'Security and audit'];
+    }
+
+    private function authorizeSection(string $section): void
+    {
+        match ($section) {
+            'Email / SMTP' => Gate::authorize('administration.smtp.manage'),
+            'Redis and caching' => Gate::authorize('administration.redis.manage'),
+            default => Gate::authorize('administration.system.manage'),
+        };
+    }
+
+    /** @return array<string, array<string,mixed>> */
+    private function currentDefinitions(): array
+    {
+        return array_filter(SettingsCatalog::definitions(), fn (array $definition): bool => $definition['group'] === $this->section);
+    }
+
+    private function loadSection(): void
+    {
+        $settings = app(SettingsService::class);
+        foreach ($this->currentDefinitions() as $key => $definition) {
+            $property = $this->propertyKey($key);
+            $secret = (bool) ($definition['secret'] ?? false);
+            $this->secretConfigured[$key] = $secret && $settings->hasSecret($key);
+            $this->form[$property] = $secret ? '' : $settings->get($key);
+        }
+    }
+
+    private function propertyKey(string $key): string
+    {
+        return str_replace('.', '__', $key);
+    }
+
+    /** @param array<string, array<string,mixed>> $definitions */
+    private function validateHostAllowlist(array $definitions): void
+    {
+        $settings = app(SettingsService::class);
+        if (array_key_exists('email.host', $definitions) && (bool) ($this->form[$this->propertyKey('email.enabled')] ?? false)) {
+            $host = strtolower(trim((string) ($this->form[$this->propertyKey('email.host')] ?? '')));
+            if ($host === '' || ! in_array($host, config('operations.approved_smtp_hosts', []), true)) {
+                throw ValidationException::withMessages(['form.email__host' => 'The SMTP host must be on the deployment-managed allowlist before SMTP can be enabled.']);
+            }
+        }
+        if (array_key_exists('redis.host', $definitions) && (bool) ($this->form[$this->propertyKey('redis.enabled')] ?? false)) {
+            $host = strtolower(trim((string) ($this->form[$this->propertyKey('redis.host')] ?? '')));
+            if ($host === '' || ! in_array($host, config('operations.approved_redis_hosts', []), true)) {
+                throw ValidationException::withMessages(['form.redis__host' => 'The Redis host must be on the deployment-managed allowlist before Redis can be enabled.']);
+            }
+        }
+    }
+
+    /** @return array<string,bool> */
+    private function sectionSavedState(): array
+    {
+        $definitions = SettingsCatalog::definitions();
+        $stored = \App\Models\SystemSetting::query()->pluck('key')->flip();
+        return collect($definitions)->filter(fn (array $definition): bool => $definition['group'] === $this->section)
+            ->mapWithKeys(fn (array $definition, string $key): array => [$key => isset($stored[$key])])->all();
+    }
+
+    private function storeCheck(string $service, bool $ok, string $message): void
+    {
+        OperationalCheck::query()->create([
+            'service' => $service,
+            'outcome' => $ok ? 'passed' : 'failed',
+            'message' => Str::limit($message, 240, ''),
+            'actor_id' => auth()->id(),
+            'created_at' => now(),
+        ]);
+    }
+}

@@ -18,6 +18,9 @@ final class SettingsService
         if ($row === null) {
             return $definition['default'];
         }
+        if ($row->value === null) {
+            return $definition['secret'] ?? false ? null : $definition['default'];
+        }
 
         $value = $row->is_encrypted ? Crypt::decryptString((string) $row->value) : (string) $row->value;
 
@@ -79,8 +82,10 @@ final class SettingsService
         if (! $setting) {
             return;
         }
-        $setting->update(['value' => null, 'updated_by' => auth()->id()]);
-        app(AuditLogger::class)->record('system_setting.secret_cleared', $setting, ['configured' => true], ['configured' => false], ['setting_key' => $key]);
+        DB::transaction(function () use ($setting, $key): void {
+            $setting->update(['value' => null, 'updated_by' => auth()->id()]);
+            app(AuditLogger::class)->record('system_setting.secret_cleared', $setting, ['configured' => true], ['configured' => false], ['setting_key' => $key]);
+        });
     }
 
     /** @param array<string,mixed> $definition */

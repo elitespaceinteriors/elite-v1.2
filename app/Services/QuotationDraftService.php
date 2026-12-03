@@ -1,0 +1,163 @@
+<?php
+
+namespace App\Services;
+
+use App\Exceptions\QuotationDraftConflict;
+use App\Models\QuotationDraft;
+use App\Models\QuotationRevision;
+use App\Models\MboqItem;
+use App\Models\User;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
+
+final class QuotationDraftService
+{
+    public function __construct(private readonly QuotationAccessService $access) {}
+
+    public function create(User $user): QuotationDraft
+    {
+        $this->access->assertMayCreate($user);
+        return QuotationDraft::query()->create(['created_by' => $user->id, 'payload' => $this->emptyPayload(), 'last_saved_at' => now()]);
+    }
+
+    public function revise(User $user, QuotationRevision $source, ?string $reason = null): QuotationDraft
+    {
+        if (! $user->hasPermission('quotations.revise')) abort(403);
+        $this->access->assertMayView($user, $source);
+        if ($source->committed_at === null) abort(409, 'Only a committed quotation can be revised.');
+
+        $payload = [
+            'client_id' => $source->client_id,
+            'project_name' => $source->project_name,
+            'location' => $source->location,
+            'subject' => $source->subject,
+            'reference' => $source->reference,
+            'tax_percent' => (string) $source->tax_percent,
+            'terms' => $source->terms,
+            'inclusions' => $source->inclusions,
+            'internal_notes' => $source->internal_notes,
+            'revision_reason' => $reason,
+            'lines' => $source->lines()->get()->map(fn ($line): array => [
+                'mboq_item_id' => $line->mboq_item_id,
+                'item_code' => $line->item_code,
+                'title' => $line->title,
+                'description' => $line->description,
+                'category_name' => $line->category_name,
+                'unit_name' => $line->unit_name,
+                'rate_approval_status' => $line->rate_approval_status,
+                'quantity' => (string) $line->quantity,
+                'selling_rate' => (string) $line->selling_rate,
+            ])->all(),
+            'custom_columns' => $source->customColumns()->get()->map(fn ($column): array => ['label' => $column->label, 'value_type' => $column->value_type])->all(),
+        ];
+
+        return QuotationDraft::query()->create([
+            'created_by' => $user->id,
+            'source_revision_id' => $source->id,
+            'client_id' => $source->client_id,
+            'payload' => $payload,
+            'last_saved_at' => now(),
+        ]);
+    }
+
+    /** @param array<string, mixed> $payload */
+    public function save(User $user, QuotationDraft $draft, int $expectedVersion, array $payload): QuotationDraft
+    {
+        $this->access->assertMayEditDraft($user, $draft);
+        if ($draft->committed_revision_id !== null) abort(409, 'Committed quotation drafts are immutable.');
+        $validated = Validator::make($payload, $this->rules())->validate();
+        $validated = $this->normalizeCatalogLines($user, $validated);
+
+        return DB::transaction(function () use ($user, $draft, $expectedVersion, $validated): QuotationDraft {
+            $locked = QuotationDraft::query()->lockForUpdate()->findOrFail($draft->id);
+            $this->access->assertMayEditDraft($user, $locked);
+            if ($locked->committed_revision_id !== null) abort(409, 'Committed quotation drafts are immutable.');
+            if ($locked->lock_version !== $expectedVersion) throw new QuotationDraftConflict($locked->lock_version);
+
+            $locked->payload = $validated;
+            $locked->client_id = $validated['client_id'] ?? null;
+            $locked->lock_version++;
+            $locked->last_saved_at = now();
+            $locked->save();
+            return $locked->refresh();
+        });
+    }
+
+    /** @return array<string, mixed> */
+    public function emptyPayload(): array
+    {
+        return ['client_id' => null, 'project_name' => '', 'location' => '', 'subject' => '', 'reference' => '', 'tax_percent' => '0', 'terms' => '', 'inclusions' => '', 'internal_notes' => '', 'revision_reason' => '', 'lines' => [], 'custom_columns' => []];
+    }
+
+    private function rules(): array
+    {
+        return [
+            'client_id' => ['nullable', 'integer', 'exists:clients,id'],
+            'project_name' => ['nullable', 'string', 'max:180'],
+            'location' => ['nullable', 'string', 'max:180'],
+            'subject' => ['nullable', 'string', 'max:240'],
+            'reference' => ['nullable', 'string', 'max:120'],
+            'tax_percent' => ['required', 'numeric', 'between:0,100', 'decimal:0,4'],
+            'terms' => ['nullable', 'string', 'max:20000'],
+            'inclusions' => ['nullable', 'string', 'max:20000'],
+            'internal_notes' => ['nullable', 'string', 'max:10000'],
+            'revision_reason' => ['nullable', 'string', 'max:500'],
+            'lines' => ['required', 'array', 'max:500'],
+            'lines.*.mboq_item_id' => ['nullable', 'integer', 'exists:mboq_items,id'],
+            'lines.*.item_code' => ['nullable', 'string', 'max:80'],
+            'lines.*.title' => ['required', 'string', 'max:240'],
+            'lines.*.description' => ['nullable', 'string', 'max:10000'],
+            'lines.*.category_name' => ['nullable', 'string', 'max:120'],
+            'lines.*.unit_name' => ['nullable', 'string', 'max:40'],
+            'lines.*.rate_approval_status' => ['nullable', 'string', 'max:24'],
+            'lines.*.quantity' => ['required', 'numeric', 'gt:0', 'decimal:0,4'],
+            'lines.*.selling_rate' => ['required', 'numeric', 'gte:0', 'decimal:0,4'],
+            'lines.*.custom_values' => ['sometimes', 'array'],
+            'lines.*.custom_values.*' => ['nullable', 'string', 'max:2000'],
+            'custom_columns' => ['present', 'array', 'max:12'],
+            'custom_columns.*.label' => ['required', 'string', 'max:100'],
+            'custom_columns.*.value_type' => ['required', 'in:text,image'],
+        ];
+    }
+
+    private function normalizeCatalogLines(User $user, array $payload): array
+    {
+        foreach ($payload['lines'] as $index => &$line) {
+            foreach (($line['custom_values'] ?? []) as $value) {
+                if (is_string($value) && str_starts_with($value, 'private/')) {
+                    throw ValidationException::withMessages(['lines' => 'Image values must be uploaded through the private quotation image action.']);
+                }
+            }
+            if (empty($line['mboq_item_id'])) {
+                $line['rate_approval_status'] = 'custom';
+                if (! $user->hasPermission('quotations.override_rate')) {
+                    throw ValidationException::withMessages(["lines.$index" => 'Custom quotation lines require permission to override catalog rates.']);
+                }
+                continue;
+            }
+
+            $item = MboqItem::query()->with(['category', 'unit'])->findOrFail($line['mboq_item_id']);
+            if ($item->archived_at !== null) throw ValidationException::withMessages(["lines.$index.mboq_item_id" => 'Archived items cannot be added to a quotation.']);
+            $approvedRate = $item->reviewed_rate;
+            $matchesApprovedRate = $approvedRate !== null
+                && BigDecimal::of((string) $line['selling_rate'])->toScale(4, RoundingMode::Unnecessary)
+                    ->isEqualTo(BigDecimal::of((string) $approvedRate)->toScale(4, RoundingMode::Unnecessary));
+            if (! $matchesApprovedRate) {
+                if (! $user->hasPermission('quotations.override_rate')) {
+                    throw ValidationException::withMessages(["lines.$index.selling_rate" => 'A quotation-specific rate requires the override-rate permission.']);
+                }
+            }
+            $line['item_code'] = $item->item_code;
+            $line['title'] = $item->title;
+            $line['description'] = $item->description;
+            $line['category_name'] = $item->category?->name;
+            $line['unit_name'] = $item->unit?->name ?? $item->unit?->symbol;
+            $line['rate_approval_status'] = (string) $item->approval_status;
+        }
+        unset($line);
+        return $payload;
+    }
+}
