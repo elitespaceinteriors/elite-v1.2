@@ -49,7 +49,7 @@
         <header class="topbar"><button class="mobile-menu" type="button" @click="mobileNav = !mobileNav" aria-label="Open navigation">☰</button><div class="topbar-context">Elite Space Interiors <span>/</span> <strong>Workspace</strong></div>
             <div class="topbar-actions"><span class="user-name">{{ auth()->user()->name }}</span><span class="avatar" aria-hidden="true">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</span><form method="POST" action="{{ route('logout') }}">@csrf<button class="button button-quiet button-sm" type="submit">Sign out</button></form></div>
         </header>
-        <main class="workspace-main" id="main-content">{{ $slot }}</main>
+        <main class="workspace-main" id="main-content" data-table-user-id="{{ auth()->id() }}">{{ $slot }}</main>
     </div>
 </div>
 @livewireScripts

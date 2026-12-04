@@ -151,7 +151,7 @@ function initializeResizableTables() {
     const userId = main?.dataset.tableUserId;
     if (!userId) return;
 
-    main.querySelectorAll('.table-wrap > table, .table-wrap table.data-table').forEach((table, index) => {
+    main.querySelectorAll('table:not([data-no-column-resize])').forEach((table, index) => {
         initializeTable(table, index, userId);
     });
 }

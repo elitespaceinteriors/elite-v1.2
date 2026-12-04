@@ -11,24 +11,15 @@
 
     <div class="grid-2" style="margin-top:14px">
         @foreach($modules as $module)
-            <section class="panel" aria-labelledby="data-module-{{ $module['key'] }}">
-                <div class="panel-heading">
-                    <div>
-                        <h2 id="data-module-{{ $module['key'] }}">{{ $module['name'] }}</h2>
-                        <p class="help-text">{{ $module['description'] }}</p>
-                    </div>
-                </div>
-                <div class="panel-content">
-                    <x-csv-tools
-                        :module="$module['key']"
-                        :sample-route="$module['sample']"
-                        :export-route="$module['export']"
-                        :import-route="$module['import']"
-                        :can-import="$module['can_import']"
-                        help="Download a sample template, export current records, or import a validated CSV file."
-                    />
-                </div>
-            </section>
+            <x-csv-tools
+                :module="$module['key']"
+                :sample-route="$module['sample']"
+                :export-route="$module['export']"
+                :import-route="$module['import']"
+                :can-import="$module['can_import']"
+                :heading="$module['name']"
+                :help="$module['description']"
+            />
         @endforeach
     </div>
 </div>

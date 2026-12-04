@@ -67,6 +67,7 @@ Use a stable page header: title and short contextual description at left, primar
 - Sort indicators, active filters, result count, page size, and current page remain visible.
 - Use accessible sort and filter controls, visible selected-row state, keyboard focus, and an explicit reset-to-default action.
 - Persist table column and density preferences per user only after authentication.
+- Every workspace data table supports resizing each column with a pointer or keyboard. Keep a usable minimum width, retain horizontal scrolling inside the table container, and expose a reset-to-default-width action after a user changes a width. Store width preferences in browser storage scoped to the signed-in user and table; never store them for a guest.
 - Preserve filter state and scroll when opening and closing a row detail panel.
 
 ## Quotation editor interaction

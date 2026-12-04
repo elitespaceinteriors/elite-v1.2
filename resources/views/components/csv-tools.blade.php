@@ -1,7 +1,7 @@
-@props(['sampleRoute', 'exportRoute', 'importRoute', 'module', 'canImport' => false, 'help' => 'Import creates new records only. Existing records are skipped.'])
-<section class="panel panel-content" aria-label="CSV tools">
+@props(['sampleRoute', 'exportRoute', 'importRoute', 'module', 'canImport' => false, 'heading' => 'CSV tools', 'help' => 'Import creates new records only. Existing records are skipped.'])
+<section class="panel panel-content" aria-label="{{ $heading }} data transfer">
     <div class="flex flex-wrap items-center justify-between gap-3">
-        <div><h2 class="font-semibold">CSV tools</h2><p class="help-text">{{ $help }}</p></div>
+        <div><h2 class="font-semibold">{{ $heading }}</h2><p class="help-text">{{ $help }}</p></div>
         <div class="flex flex-wrap items-center gap-2">
             <a class="button button-quiet button-sm" href="{{ route($sampleRoute) }}">Download sample CSV</a>
             <a class="button button-quiet button-sm" href="{{ route($exportRoute) }}">Export CSV</a>
