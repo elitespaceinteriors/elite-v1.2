@@ -287,7 +287,7 @@
         @endif
 
         <footer class="transfer-workspace-footer">
-            <span class="transfer-safe-note"><span aria-hidden="true">✓</span>@if($mode === 'import')Dry-run validation happens before any workspace records are written.@elseExports are generated from permission-scoped queries and stored in private application storage.@endif</span>
+            <span class="transfer-safe-note"><span aria-hidden="true">✓</span>@if($mode === 'import')Dry-run validation happens before any workspace records are written. @else Exports are generated from permission-scoped queries and stored in private application storage. @endif</span>
             <div class="transfer-actions">
                 @if($step > 1 && !isset($validationResult['import_result']) && !($mode === 'export' && $currentRunId && $selectedHistoryId === $currentRunId))<button type="button" class="button button-secondary" wire:click="backStep">Back</button>@endif
                 @if(!isset($validationResult['import_result']) && !($mode === 'export' && $currentRunId && $selectedHistoryId === $currentRunId))

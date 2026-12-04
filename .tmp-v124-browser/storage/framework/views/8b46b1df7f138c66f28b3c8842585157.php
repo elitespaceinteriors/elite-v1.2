@@ -1,0 +1,2 @@
+<span class="fixed bottom-2 right-3 z-50 rounded bg-white/90 px-2 py-1 text-[11px] text-slate-500 shadow-sm ring-1 ring-slate-200" aria-label="Application version"><?php echo e(config('app.version', 'v1.x.x')); ?></span>
+<?php /**PATH E:\Codex Applications\elite-v1.2\.tmp-v124-browser\resources\views/components/app-version.blade.php ENDPATH**/ ?>
