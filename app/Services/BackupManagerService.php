@@ -103,6 +103,15 @@ final class BackupManagerService
     {
         $at ??= now();
         $configuration = $this->configuration();
+        $due = $this->dueSchedules($configuration, $at);
+        $results = [];
+        foreach ($due as $type) $results[$type] = $this->execute($type, $at->toDateString());
+        return $results;
+    }
+
+    /** @param array<string,mixed> $configuration @return list<string> */
+    public function dueSchedules(array $configuration, \Illuminate\Support\Carbon $at): array
+    {
         if ($at->format('H:i') !== $configuration['run_time']) return [];
         $due = [];
         $weekday = (int) $at->dayOfWeek;
@@ -110,9 +119,7 @@ final class BackupManagerService
         if ($configuration['schedules']['daily']['enabled'] && in_array($weekday, $configuration['schedules']['daily']['days'], true)) $due[] = 'daily';
         if ($configuration['schedules']['weekly']['enabled'] && $weekday === (int) $configuration['schedules']['weekly']['day']) $due[] = 'weekly';
         if ($configuration['schedules']['monthly']['enabled'] && in_array($day, $configuration['schedules']['monthly']['days'], true)) $due[] = 'monthly';
-        $results = [];
-        foreach ($due as $type) $results[$type] = $this->execute($type, $at->toDateString());
-        return $results;
+        return $due;
     }
 
     /** @return array{ok:bool,run_id:int|null,message:string} */
@@ -147,11 +154,12 @@ final class BackupManagerService
                 $size = filesize($target) ?: 0;
                 BackupArtifact::query()->create(['backup_run_id' => $run->id, 'kind' => $kind, 'local_path' => $target, 'size_bytes' => $size, 'sha256' => hash_file('sha256', $target)]);
             }
-            foreach (BackupDestination::query()->where('enabled', true)->get() as $destination) {
+            $enabledDestinations = BackupDestination::query()->where('enabled', true)->get();
+            foreach ($enabledDestinations as $destination) {
                 $destinationResults[$destination->id] = $this->uploadToDestination($destination, $run, $date);
                 if (! $destinationResults[$destination->id]['ok']) $errors[] = $destination->name.': '.$destinationResults[$destination->id]['message'];
             }
-            $hasEnabledDestinations = BackupDestination::query()->where('enabled', true)->exists();
+            $hasEnabledDestinations = $enabledDestinations->isNotEmpty();
             $success = $errors === [] && $hasEnabledDestinations;
             $run->update([
                 'status' => $success ? 'succeeded' : ($hasEnabledDestinations ? 'partial_failure' : 'local_only'),
@@ -159,14 +167,19 @@ final class BackupManagerService
                 'destination_results' => $destinationResults, 'completed_at' => now(),
             ]);
             if ($errors !== []) $this->notifyFailures($run, $date, $errors);
-            if ($success || $this->configuration()['strict_retention']) $this->prune($scheduleType);
+            if ($success || $this->configuration()['strict_retention']) {
+                $retentionErrors = $this->prune($scheduleType);
+                if ($retentionErrors !== []) $this->notifyFailures($run, $date, $retentionErrors);
+            }
             return ['ok' => $success, 'run_id' => $run->id, 'message' => $run->status === 'local_only' ? 'Archives were created locally; no enabled external destination is configured.' : ($success ? 'All backup archives were uploaded.' : 'Backup finished with one or more destination failures.')];
         } catch (\Throwable $exception) {
-            report($exception);
-            $message = Str::limit($exception->getMessage(), 450, '');
+            $message = $this->safeError($exception->getMessage());
             $run->update(['status' => 'failed', 'failure_summary' => $message, 'completed_at' => now()]);
             $this->notifyFailures($run, $date, [$message]);
-            if ($this->configuration()['strict_retention']) $this->prune($scheduleType);
+            if ($this->configuration()['strict_retention']) {
+                $retentionErrors = $this->prune($scheduleType);
+                if ($retentionErrors !== []) $this->notifyFailures($run, $date, $retentionErrors);
+            }
             return ['ok' => false, 'run_id' => $run->id, 'message' => 'Backup failed: '.$message];
         } finally {
             $this->deleteTree($work);
@@ -195,10 +208,12 @@ final class BackupManagerService
                 if ($file->isLink() || ! $file->isFile()) continue;
                 $path = $file->getPathname();
                 $relative = str_replace('\\', '/', substr($path, strlen($root) + 1));
-                if ($relative === '.git' || str_starts_with($relative, '.git/') || str_starts_with($relative, 'storage/framework/cache/')) continue;
+                if ($relative === '.git' || str_starts_with($relative, '.git/') || $relative === 'build' || str_starts_with($relative, 'build/') || str_starts_with($relative, 'storage/framework/cache/')) continue;
+                if (str_starts_with($relative, 'storage/app/private/backup-work/')) continue;
+                if (str_starts_with($relative, 'storage/app/private/backup-work/')) continue;
                 if (str_starts_with($relative, 'storage/framework/sessions/') || str_starts_with($relative, 'storage/framework/views/') || str_starts_with($relative, 'storage/logs/')) continue;
                 $resolved = realpath($path);
-                if ($resolved && str_starts_with($resolved, $backupRoot)) continue;
+                if ($resolved && ($resolved === $backupRoot || str_starts_with($resolved, rtrim($backupRoot, '/\\').DIRECTORY_SEPARATOR))) continue;
                 if (++$files > (int) config('backups.max_directory_files')) throw new RuntimeException('The project directory exceeds the configured backup file-count limit.');
                 $bytes += $file->getSize();
                 if ($bytes > (int) config('backups.max_directory_bytes')) throw new RuntimeException('The project directory exceeds the configured backup size limit.');
@@ -246,7 +261,7 @@ final class BackupManagerService
             return ['ok' => false, 'message' => $validation['message']];
         }
         $destination->update(['validation_status' => 'passed', 'validation_message' => $validation['message'], 'validated_at' => now()]);
-        $folder = trim($destination->path_prefix, '/').'/'.$date.'/'.$run->schedule_type;
+        $folder = trim($destination->path_prefix, '/').'/'.$date.'/'.$run->schedule_type.'/'.$run->run_uuid;
         $disk = Storage::disk($destination->disk);
         $uploaded = 0;
         try {
@@ -261,8 +276,8 @@ final class BackupManagerService
             }
             return ['ok' => true, 'message' => 'Three archives uploaded to '.$folder.'.', 'files' => $uploaded];
         } catch (\Throwable $exception) {
-            report($exception);
-            $message = 'Upload failed: '.Str::limit($exception->getMessage(), 150, '');
+            // Mail transport failures are suppressed so other destination uploads continue.
+            $message = 'Upload failed: '.$this->safeError($exception->getMessage());
             $destination->update(['validation_status' => 'failed', 'validation_message' => $message, 'validated_at' => now()]);
             return ['ok' => false, 'message' => $message];
         }
@@ -278,27 +293,45 @@ final class BackupManagerService
                 $message->to($address)->subject('Elite MBOQ backup issue — '.$date);
             });
         } catch (\Throwable $exception) {
-            report($exception); // A mail failure must never stop backup work or other destinations.
+            // A mail failure must never stop backup work or other destinations.
         }
     }
 
-    private function prune(string $scheduleType): void
+    /** @return list<string> */
+    private function prune(string $scheduleType): array
     {
-        if ($scheduleType === 'manual') return;
+        if ($scheduleType === 'manual') return [];
+        $errors = [];
         $configuration = $this->configuration();
         $limit = (int) $configuration['schedules'][$scheduleType]['retention'];
         $runs = BackupRun::query()->where('schedule_type', $scheduleType)
             ->when(! $configuration['strict_retention'], fn ($query) => $query->where('status', 'succeeded'))
             ->orderByDesc('backup_date')->orderByDesc('id')->get();
         foreach ($runs->skip($limit) as $old) {
+            $failed = false;
             foreach ($old->destination_results ?? [] as $destinationId => $result) {
                 if (! ($result['ok'] ?? false)) continue;
                 $destination = BackupDestination::query()->find($destinationId);
-                if ($destination) Storage::disk($destination->disk)->deleteDirectory(trim($destination->path_prefix, '/').'/'.$old->backup_date->toDateString().'/'.$old->schedule_type);
+                if ($destination) {
+                    try {
+                        $diskPath = trim($destination->path_prefix, '/').'/'.$old->backup_date->toDateString().'/'.$old->schedule_type.'/'.$old->run_uuid;
+                        if (! Storage::disk($destination->disk)->deleteDirectory($diskPath)) throw new RuntimeException('The remote destination did not confirm deletion.');
+                    } catch (\Throwable $exception) {
+                        $failed = true;
+                        $errors[] = $destination->name.' retention cleanup failed: '.$this->safeError($exception->getMessage());
+                    }
+                }
             }
-            foreach ($old->artifacts as $artifact) @unlink($artifact->local_path);
-            $old->delete();
+            if ($failed) continue;
+            foreach ($old->artifacts as $artifact) {
+                if (is_file($artifact->local_path) && ! @unlink($artifact->local_path)) {
+                    $failed = true;
+                    $errors[] = 'Local retention cleanup failed for run '.$old->run_uuid.'.';
+                }
+            }
+            if (! $failed) $old->delete();
         }
+        return $errors;
     }
 
     private function deleteTree(string $directory): void
@@ -307,5 +340,12 @@ final class BackupManagerService
         $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST);
         foreach ($iterator as $file) $file->isDir() ? @rmdir($file->getPathname()) : @unlink($file->getPathname());
         @rmdir($directory);
+    }
+
+    private function safeError(string $message): string
+    {
+        $message = preg_replace('~(://)[^/@\s]+:[^/@\s]+@~', '$1[credentials]@', $message) ?? 'External operation failed.';
+        $message = preg_replace('/(password|secret|token|access[_ -]?key)\s*[=:]\s*[^\s,;]+/i', '$1=[redacted]', $message) ?? 'External operation failed.';
+        return Str::limit(trim($message), 180, '');
     }
 }

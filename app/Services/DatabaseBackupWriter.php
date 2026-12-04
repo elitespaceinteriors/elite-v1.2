@@ -22,10 +22,12 @@ final class DatabaseBackupWriter
         try {
             fwrite($handle, "-- Elite MBOQ logical database backup\n-- Driver: {$driver}\n-- Generated: ".now()->toIso8601String()."\n\n");
             if ($driver === 'mysql') fwrite($handle, "SET FOREIGN_KEY_CHECKS=0;\nSTART TRANSACTION;\n\n");
+            else fwrite($handle, "PRAGMA foreign_keys=OFF;\nBEGIN TRANSACTION;\n\n");
             foreach ($this->tables($driver) as $table) {
                 $this->writeTable($handle, $driver, $table);
             }
             if ($driver === 'mysql') fwrite($handle, "COMMIT;\nSET FOREIGN_KEY_CHECKS=1;\n");
+            else fwrite($handle, "COMMIT;\nPRAGMA foreign_keys=ON;\n");
         } finally {
             fclose($handle);
         }

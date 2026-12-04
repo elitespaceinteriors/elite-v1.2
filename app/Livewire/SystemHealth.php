@@ -50,7 +50,7 @@ class SystemHealth extends Component
                 ['Queue', 'Configured driver: '.(string) config('queue.default').'; worker status is deployment-managed.', 'info'],
                 ['Failed jobs', $this->failedJobCount(), 'info'],
                 ['Scheduler', 'Not verifiable without an external scheduler heartbeat.', 'warning'],
-                ['Backup', 'No automated backup integration is configured or verified.', 'warning'],
+                ['Backup', $this->backupStatus(), 'info'],
                 ['Maintenance', app()->isDownForMaintenance() ? 'Application is in maintenance mode' : 'Application is online', app()->isDownForMaintenance() ? 'warning' : 'healthy'],
                 ['Production debug mode', app()->environment('production') && config('app.debug') ? 'Debug is enabled' : 'No production debug exposure detected', app()->environment('production') && config('app.debug') ? 'failed' : 'healthy'],
             ],
@@ -64,6 +64,17 @@ class SystemHealth extends Component
             return (string) DB::table('failed_jobs')->count();
         } catch (\Throwable) {
             return 'Not available';
+        }
+    }
+
+    private function backupStatus(): string
+    {
+        try {
+            $latest = \App\Models\BackupRun::query()->latest('started_at')->first();
+            $destinations = \App\Models\BackupDestination::query()->where('enabled', true)->count();
+            return ($latest ? 'Last run '.$latest->status.' at '.$latest->started_at?->format('d M Y H:i') : 'No runs yet').'; '.$destinations.' enabled destinations.';
+        } catch (\Throwable) {
+            return 'Backup monitoring tables are not available.';
         }
     }
 }

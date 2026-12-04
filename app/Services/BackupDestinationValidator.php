@@ -26,8 +26,9 @@ final class BackupDestinationValidator
 
             return ['ok' => true, 'message' => 'Connection, write, read check, and cleanup succeeded.'];
         } catch (\Throwable $exception) {
-            report($exception);
-            return ['ok' => false, 'message' => 'Validation failed: '.str($exception->getMessage())->limit(190)];
+            $message = preg_replace('~(://)[^/@\s]+:[^/@\s]+@~', '$1[credentials]@', $exception->getMessage()) ?? 'Destination operation failed.';
+            $message = preg_replace('/(password|secret|token|access[_ -]?key)\s*[=:]\s*[^\s,;]+/i', '$1=[redacted]', $message) ?? 'Destination operation failed.';
+            return ['ok' => false, 'message' => 'Validation failed: '.str($message)->limit(180)];
         }
     }
 }

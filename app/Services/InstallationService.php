@@ -154,7 +154,7 @@ final class InstallationService
     public function requirements(): array
     {
         $checks = ['PHP 8.3 or newer' => PHP_VERSION_ID >= 80300];
-        foreach (['ctype', 'curl', 'dom', 'fileinfo', 'filter', 'hash', 'mbstring', 'openssl', 'pdo', 'pdo_mysql', 'session', 'tokenizer', 'xml', 'xmlwriter'] as $extension) {
+        foreach (['ctype', 'curl', 'dom', 'fileinfo', 'filter', 'hash', 'mbstring', 'openssl', 'pdo', 'pdo_mysql', 'session', 'tokenizer', 'xml', 'xmlwriter', 'zip'] as $extension) {
             $checks['PHP extension: '.$extension] = extension_loaded($extension);
         }
         $checks['Application key generated'] = filled(config('app.key'));

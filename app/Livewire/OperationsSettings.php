@@ -221,9 +221,9 @@ class OperationsSettings extends Component
                 ['Document access', 'Use authenticated download routes and private storage only'],
             ],
             'Backup and maintenance' => [
-                ['Backup status', 'No backup automation is configured or verified.'],
+                ['Backup status', \App\Models\BackupDestination::query()->where('enabled', true)->count().' enabled external destinations; '.\App\Models\BackupRun::query()->count().' recorded runs.'],
+                ['Management', 'Open Backups in the Administration navigation to configure schedules, retention, and external destinations.'],
                 ['Restore evidence', 'No isolated restore drill has been run.'],
-                ['Procedure', 'See docs/BACKUP_AND_RESTORE.md for the proposed recovery procedure.'],
                 ['Maintenance mode', app()->isDownForMaintenance() ? 'Enabled' : 'Disabled'],
             ],
             default => [],
