@@ -18,6 +18,10 @@ Restrained enterprise workspace: white and cool neutral surfaces, dark readable 
 | `color.border` | `#D9E0E8` | Table and control borders |
 | `color.primary` | `#2457A7` | Primary action and links |
 | `color.primary-hover` | `#1C478D` | Hover/pressed primary action |
+
+### Data transfer wizard component tokens
+
+The Data Management wizard uses `#2457A7` as its accent, `#EEF4FF` for selected/import states, `#DCE4EE` for borders, 8px control radii, 12px card radii and a subtle neutral card shadow. Shared tokens are scoped to `.transfer-page`; layout gaps use 8/12/16/20/24px increments. The wizard keeps the existing shell and uses a horizontally scrollable four-step indicator on narrow screens, stacked module cards and horizontal table overflow rather than shrinking text or controls.
 | `color.focus` | `#1674D1` | Focus ring |
 | `color.success` | `#18794E` | Approved/success |
 | `color.warning` | `#9A5B00` | Review/warning |

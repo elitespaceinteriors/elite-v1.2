@@ -80,3 +80,10 @@
 
 - **Decision:** `UI_SHOWCASE_ENABLED=true` is the explicit switch for exposing the synthetic component showcase, including outside local development. Continue to require `administration.system.manage` for its route and navigation; default remains disabled.
 - **State:** Implemented in v1.2.3 following the user's request to expose the showcase when the flag is enabled.
+
+## D-017 — Data transfer formats and safe module scope
+
+- **Decision:** v1.2.4 supports CSV only because no XLSX parser or writer is installed. JSON remains unsupported. Imports are limited to modules with an existing validated add-only CSV import path. Saved quotations and purchase orders are export-only; their document numbering, committed relationships, commercial snapshots and line history must not be recreated through bulk import.
+- **Decision:** Imported rows are mapped to existing supported fields, dry-run validated and duplicate checked before confirmation. Existing rows are never updated. Rate fields and access-control assignments remain outside the import surface.
+- **Decision:** User exports contain name, email, status and timestamps only. Entra identifiers, local-admin status, roles, super-admin status and per-user permission overrides are excluded.
+- **State:** Implemented locally in v1.2.4; automated verification and visual browser review pending.

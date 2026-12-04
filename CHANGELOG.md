@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.2.4 — 2026-12-04
+
+- Replaced the Data Management landing page with a responsive four-step Import & Export Wizard using the supplied AtelierFlow reference structure and Elite's blue workspace palette.
+- Added actual module counts, a single shared CSV dropzone, sample templates, header-row selection, automatic and manual field mapping, mapped dry-run validation, duplicate and row-shape checks, searchable validation preview, error reports, and an explicit add-only import confirmation.
+- Added export module/scope selection, required identifiers, field selection and reordering, review summary, actual-record preview, formula-safe CSV generation, private file storage, and idempotent transfer tokens.
+- Added the additive `data_transfer_runs` audit/history table with real counts, status, performer, filtering, detail view, permission-scoped downloads, and per-row reports.
+- Added permission-filtered export-only cards for saved quotation revisions and purchase orders, preserving commercial snapshots and line items in JSON columns without offering unsafe imports.
+- Restricted user exports to names, emails, account status and timestamps; Entra identifiers, roles and permission overrides are not exported.
+- XLSX and JSON remain unavailable because no safe reader/writer is installed; the UI accepts and generates CSV only.
+
 ## v1.2.3 — 2026-12-04
 
 - Added adjustable column widths to application data tables with accessible resize controls and user-scoped preferences.
