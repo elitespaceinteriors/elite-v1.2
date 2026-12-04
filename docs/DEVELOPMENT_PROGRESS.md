@@ -1,13 +1,13 @@
 # Development progress
 
 **Current phase:** Phases 1, 2 and 3 implemented locally.
-**v1.2.3 status:** Adds pointer/keyboard-adjustable widths for workspace tables with per-user preferences, a permission-filtered Administration > Data Management hub for supported CSV transfers, and global dismissible 30-second feedback toasts. CSV controls are removed from the MBOQ items, catalog reference, clients, and users pages. Release verification and package status will be updated after checks. No live database or production host is contacted.
+**v1.2.3 status:** Implemented and packaged at `build/elite-v1.2.3.zip`. Adds pointer/keyboard-adjustable widths for workspace tables with per-user preferences, a permission-filtered Administration > Data Management hub for supported CSV transfers, and global dismissible 30-second feedback toasts. CSV controls are removed from the MBOQ items, catalog reference, clients, and users pages. No live database or production host was contacted.
 
 **Browser/access limitation:** CSV UI routes and authorization are feature-tested. `/resources` is tested for authorized 200 and unauthorized 403 responses, and the Apache exception is asserted in `.htaccess`; an actual Apache/Hostinger request to `/resources` and browser interaction with CSV controls have not yet been exercised for this release. Keyboard, accessibility and responsive acceptance remain outstanding.
 
 **v1.2.2 browser limitation:** The backup page is verified through an authenticated HTTP feature test and server-side permission checks. A browser preview was attempted against an isolated local SQLite copy, but the browser process could not reach the shell's local PHP server; no live staging/Hostinger browser action was attempted.
 
-**v1.2.3 checks:** The full suite passes **95 tests, 437 assertions** against synthetic SQLite using WAMP PHP 8.3.37 in an isolated temporary copy. Vite production build and archive content checks are performed for this release. Resizing and toast behavior has no dedicated JavaScript test harness; actual browser interaction was not verified. The showcase is now gated by `UI_SHOWCASE_ENABLED` and `administration.system.manage`, rather than the `local` application environment.
+**v1.2.3 checks:** The full suite passes **98 tests, 442 assertions** against synthetic SQLite using WAMP PHP 8.3.37 in an isolated temporary copy. Vite production build and archive content checks are performed for this release. Resizing and toast behavior has no dedicated JavaScript test harness; actual browser interaction was not verified. The showcase is now gated by `UI_SHOWCASE_ENABLED` and `administration.system.manage`, rather than the `local` application environment.
 
 **Current deployment finding:** The prior staging Entra connection test reached the callback but failed before code exchange because JWKS validation expected the `/common/` path instead of the tenant-scoped path returned by Microsoft metadata. The validator and synthetic metadata fixture are corrected locally. A successful live sign-in has not yet been verified; rotate the client secret exposed in chat before retrying.
 

@@ -15,6 +15,7 @@ final class UiShowcaseTest extends TestCase
     public function test_showcase_is_hidden_unless_explicitly_enabled(): void
     {
         config(['app.ui_showcase_enabled' => false]);
+        $this->seed();
         $admin = $this->superAdministrator();
 
         $this->actingAs($admin)->get('/__dev/components')->assertNotFound();
