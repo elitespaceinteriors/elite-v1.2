@@ -41,7 +41,7 @@
                     @can('administration.audit.view') <a class="nav-sub {{ request()->routeIs('admin.audit') ? 'is-active' : '' }}" href="{{ route('admin.audit') }}">Audit log</a>@endcan
                 </details>
             @endif
-            @if(app()->environment('local') && config('app.ui_showcase_enabled') && auth()->user()->can('administration.system.manage')) <a class="nav-link" href="{{ route('dev.components') }}"><span class="nav-icon">◉</span><span>UI showcase</span></a>@endif
+            @if(config('app.ui_showcase_enabled') && auth()->user()->can('administration.system.manage')) <a class="nav-link" href="{{ route('dev.components') }}"><span class="nav-icon">◉</span><span>UI showcase</span></a>@endif
         </nav>
         <div class="sidebar-foot"><span class="private-dot"></span><span>PRIVATE WORKSPACE</span></div>
     </aside>

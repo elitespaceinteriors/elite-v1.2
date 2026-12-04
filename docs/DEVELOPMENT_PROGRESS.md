@@ -1,7 +1,7 @@
 # Development progress
 
 **Current phase:** Phases 1, 2 and 3 implemented locally.
-**v1.2.3 status:** Adds adjustable widths for data-table columns and centralizes supported CSV transfers in Administration > Data Management. CSV controls are removed from the four module pages named in the release request. Local automated and browser verification and package build status will be recorded after this release is checked. No live database or production host is contacted.
+**v1.2.3 status:** Adds pointer/keyboard-adjustable widths for workspace tables with per-user preferences, a permission-filtered Administration > Data Management hub for supported CSV transfers, and global dismissible 30-second feedback toasts. CSV controls are removed from the MBOQ items, catalog reference, clients, and users pages. Release verification and package status will be updated after checks. No live database or production host is contacted.
 
 **Browser/access limitation:** CSV UI routes and authorization are feature-tested. `/resources` is tested for authorized 200 and unauthorized 403 responses, and the Apache exception is asserted in `.htaccess`; an actual Apache/Hostinger request to `/resources` and browser interaction with CSV controls have not yet been exercised for this release. Keyboard, accessibility and responsive acceptance remain outstanding.
 

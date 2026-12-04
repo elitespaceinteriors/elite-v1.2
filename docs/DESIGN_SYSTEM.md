@@ -56,7 +56,7 @@ Pair a short text label with a subtle tinted background and border. Approved/suc
 - Data tables: sticky header, neutral row separators, clear sort/filter state, aligned numeric columns, hover and keyboard row focus, selected state, loading/empty/error states.
 - Status badges: consistent text label and semantic color.
 - Menus/dialogs/drawers: focus management, Escape dismissal where safe, labeled controls, return focus to trigger.
-- Toasts: concise outcome, non-blocking, screen-reader announcement, undo affordance for reversible draft action.
+- Toasts: concise error, warning, success, or informational outcome; non-blocking, screen-reader announced, dismissible with a labeled close button, and automatically removed after 30 seconds. Preserve inline field errors; surface each in the toast as well.
 - Save state: text plus icon, explicit timestamp or retry action; never color-only.
 - Icons: one consistent line-icon family, paired with text or accessible label for icon-only controls.
 

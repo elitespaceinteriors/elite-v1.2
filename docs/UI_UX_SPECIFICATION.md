@@ -98,7 +98,7 @@ Use a stable page header: title and short contextual description at left, primar
 
 ## Prototype and data integrity
 
-Prototypes must be clearly labeled as preview/demo data; use synthetic names, IDs, amounts and quotations. Do not reproduce customer names, line items, or prices from export files. Showcase route is development-only and denied in production unless a later explicit policy approves otherwise.
+Prototypes must be clearly labeled as preview/demo data; use synthetic names, IDs, amounts and quotations. Do not reproduce customer names, line items, or prices from export files. The component showcase remains disabled unless `UI_SHOWCASE_ENABLED=true`; when enabled, both its route and navigation require `administration.system.manage`.
 
 ## Verification checklist
 

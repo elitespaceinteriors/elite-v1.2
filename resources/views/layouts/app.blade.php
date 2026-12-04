@@ -42,7 +42,7 @@
                     @can('administration.system.manage') <a class="nav-sub" href="{{ route('admin.settings') }}">System settings</a>@endcan
                 </details>
             @endif
-            @if(app()->environment('local') && config('app.ui_showcase_enabled') && auth()->user()->can('administration.system.manage'))
+            @if(config('app.ui_showcase_enabled') && auth()->user()->can('administration.system.manage'))
                 <a class="nav-link" href="{{ route('dev.components') }}"><span class="nav-icon">◉</span><span>UI showcase</span></a>
             @endif
         </nav>
