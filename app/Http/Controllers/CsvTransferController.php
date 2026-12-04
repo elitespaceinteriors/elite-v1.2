@@ -6,7 +6,6 @@ use App\Models\BillingUnit;
 use App\Models\Client;
 use App\Models\MboqCategory;
 use App\Models\MboqItem;
-use App\Models\Role;
 use App\Models\User;
 use App\Services\ClientDirectoryService;
 use App\Services\CsvTransferService;
@@ -180,13 +179,11 @@ final class CsvTransferController extends Controller
     {
         Gate::authorize('administration.users-or-permissions.manage');
         $rows = (static function () {
-            foreach (User::query()->with(['roles', 'permissionOverrides.permission'])->orderBy('id')->lazyById(250) as $user) {
-                $overrides = $user->permissionOverrides->map(fn ($override): string => $override->permission->key.':'.$override->decision)->implode('|');
-                $isSuperAdmin = $user->roles->contains(fn (Role $role): bool => $role->is_super_admin);
-                yield [$user->id, $user->name, $user->email, $user->status, $user->local_admin ? 'true' : 'false', $user->entra_tenant_id, $user->entra_object_id, $user->roles->pluck('slug')->implode('|'), $isSuperAdmin ? 'true' : 'false', $overrides, $user->last_successful_login_at?->toIso8601String(), $user->created_at?->toIso8601String()];
+            foreach (User::query()->orderBy('id')->lazyById(250) as $user) {
+                yield [$user->name, $user->email, $user->status, $user->last_successful_login_at?->toIso8601String(), $user->created_at?->toIso8601String()];
             }
         })();
-        return $csv->download('users.csv', ['id', 'name', 'email', 'status', 'local_admin', 'entra_tenant_id', 'entra_object_id', 'roles', 'is_super_admin', 'permission_overrides', 'last_successful_login_at', 'created_at'], $rows);
+        return $csv->download('users.csv', ['name', 'email', 'status', 'last_successful_login_at', 'created_at'], $rows);
     }
 
     public function usersSample(): Response { Gate::authorize('administration.users-or-permissions.manage'); return $this->sample('users-sample.csv'); }

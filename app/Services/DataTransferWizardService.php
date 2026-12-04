@@ -280,7 +280,10 @@ final class DataTransferWizardService
         abort_unless($this->canViewModule($module, $user), 403);
 
         return match ($module) {
-            'mboq_items' => MboqItem::query()->with(['category', 'unit', 'source'])->when(($filters['scope'] ?? 'active') === 'archived', fn (Builder $query) => $query->whereNotNull('archived_at'), fn (Builder $query) => $query->whereNull('archived_at'))->orderBy('id'),
+            'mboq_items' => MboqItem::query()->with(['category', 'unit', 'source'])
+                ->when(($filters['scope'] ?? 'active') === 'archived', fn (Builder $query) => $query->whereNotNull('archived_at'))
+                ->when(($filters['scope'] ?? 'active') === 'active', fn (Builder $query) => $query->whereNull('archived_at'))
+                ->orderBy('id'),
             'catalog_categories' => MboqCategory::query()->when(in_array(($filters['scope'] ?? 'all'), ['active', 'inactive'], true), fn (Builder $query) => $query->where('is_active', ($filters['scope'] ?? '') === 'active'))->orderBy('id'),
             'catalog_units' => BillingUnit::query()->when(in_array(($filters['scope'] ?? 'all'), ['active', 'inactive'], true), fn (Builder $query) => $query->where('is_active', ($filters['scope'] ?? '') === 'active'))->orderBy('id'),
             'clients' => Client::query()->with('contacts')->when(($filters['scope'] ?? 'all') === 'active', fn (Builder $query) => $query->where('is_active', true))->when(($filters['scope'] ?? 'all') === 'inactive', fn (Builder $query) => $query->where('is_active', false))->orderBy('id'),

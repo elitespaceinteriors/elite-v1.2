@@ -97,13 +97,19 @@ final class DataManagement extends Component
     public function changeMode(string $mode): void
     {
         abort_unless(in_array($mode, ['import', 'export'], true), 422);
+        $modules = app(DataTransferWizardService::class)->definitions(auth()->user());
+        $eligible = $mode === 'import' ? array_filter($modules, static fn (array $module): bool => $module['can_import']) : $modules;
+        abort_if($eligible === [], 403);
         $this->mode = $mode;
+        if (! isset($eligible[$this->moduleKey])) $this->moduleKey = array_key_first($eligible);
         $this->step = 1;
         $this->resetValidation();
         $this->clearImportState();
         $this->currentRunId = null;
+        $this->selectedHistoryId = null;
         $this->runToken = (string) Str::uuid();
         $this->notice = '';
+        if ($mode === 'export') $this->resetExportOptions(app(DataTransferWizardService::class), auth()->user());
         $this->resetPage();
     }
 
@@ -200,6 +206,7 @@ final class DataManagement extends Component
         $this->clearImportState();
         $this->selectedFields = [];
         $this->currentRunId = null;
+        $this->selectedHistoryId = null;
         $this->runToken = (string) Str::uuid();
         $this->notice = 'The transfer was discarded.';
         $this->noticeTone = 'info';
@@ -212,6 +219,7 @@ final class DataManagement extends Component
         $this->clearImportState();
         $this->selectedFields = [];
         $this->currentRunId = null;
+        $this->selectedHistoryId = null;
         $this->runToken = (string) Str::uuid();
         $this->notice = 'Ready to start another transfer.';
         $this->noticeTone = 'success';
@@ -378,6 +386,7 @@ final class DataManagement extends Component
             $run->forceFill(['status' => 'completed', 'total_records' => $count, 'successful_records' => $count, 'completed_at' => now()])->save();
             app(AuditLogger::class)->record('data_transfer.export.completed', $run, [], ['module' => $this->moduleKey, 'record_count' => $count, 'format' => 'csv', 'fields' => $this->selectedFields]);
             $this->currentRunId = $run->id;
+            $this->selectedHistoryId = $run->id;
             $this->notice = "Export ready: {$count} records written to {$fileName}.";
             $this->noticeTone = 'success';
             return $this->downloadRunFile($run);

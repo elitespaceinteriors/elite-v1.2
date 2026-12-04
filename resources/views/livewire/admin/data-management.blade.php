@@ -1,5 +1,6 @@
 <div class="transfer-page">
     @php($stepLabels = $mode === 'import' ? ['Choose Data & File', 'Map Fields', 'Configure Rules', 'Validate & Run'] : ['Choose Data & Format', 'Select Fields', 'Review & Configure', 'Preview & Export'])
+    @php($stepSubtitles = $mode === 'import' ? ['Select a module and upload your CSV', 'Match source columns to fields', 'Review add-only import behavior', 'Check rows before saving'] : ['Select records and scope', 'Choose columns and order', 'Confirm filters and file name', 'Preview records and generate CSV'])
     @php($moduleFields = $module['fields'])
 
     <section class="transfer-page-heading">
@@ -35,7 +36,7 @@
                 @php($stepState = $stepNumber < $step ? 'is-complete' : ($stepNumber === $step ? 'is-current' : 'is-upcoming'))
                 <li class="transfer-step {{ $stepState }}" aria-current="{{ $stepNumber === $step ? 'step' : 'false' }}">
                     <span class="transfer-step-number">@if($stepNumber < $step)<span aria-hidden="true">✓</span>@else{{ $stepNumber }}@endif</span>
-                    <span class="transfer-step-copy"><strong>{{ $label }}</strong><small>@if($stepNumber < $step)Complete @elseif($stepNumber === $step)Current step @else{{ $stepNumber === 1 ? 'Select a module' : ($mode === 'import' ? ['','',['Match columns','Review add-only rules','Check rows before saving'][$index]][0] ?? 'Review step' : 'Review step') }}@endif</small></span>
+                    <span class="transfer-step-copy"><strong>{{ $label }}</strong><small>@if($stepNumber < $step)Complete @elseif($stepNumber === $step)Current step @else{{ $stepSubtitles[$index] }}@endif</small></span>
                 </li>
             @endforeach
         </ol>
@@ -203,6 +204,12 @@
                     </div>
                     @if(($summary['invalid'] ?? 0) > count($summary['errors'] ?? []))<p class="help-text mt-2">The downloadable report contains the first {{ count($summary['errors']) }} detailed validation errors. Totals include every row.</p>@endif
                     @error('import')<p class="field-error" role="alert">{{ $message }}</p>@enderror
+                    <div class="transfer-export-confirm">
+                        <div><strong>{{ number_format($summary['eligible'] ?? 0) }} records are eligible to import</strong><p>Importing adds new records only. Duplicates are skipped and existing records are never overwritten.</p></div>
+                        <button type="button" class="button button-primary" wire:click="importValidated" wire:loading.attr="disabled" @disabled(($summary['eligible'] ?? 0) === 0) wire:confirm="Import the validated eligible records now? This will create new workspace records.">
+                            <span wire:loading.remove wire:target="importValidated">Confirm import</span><span wire:loading wire:target="importValidated">Importing records…</span>
+                        </button>
+                    </div>
                 </section>
             @endif
         @endif

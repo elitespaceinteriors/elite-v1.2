@@ -47,7 +47,11 @@ class CsvTransferTest extends TestCase
         $this->assertStringContainsString('historical_rate', $itemCsv);
         $this->assertStringContainsString('42.5000', $itemCsv);
         $this->assertStringContainsString('contacts_json', $this->get(route('clients.csv-export'))->streamedContent());
-        $this->assertStringContainsString('permission_overrides', $this->get(route('admin.users.csv-export'))->streamedContent());
+        $usersCsv = $this->get(route('admin.users.csv-export'))->streamedContent();
+        $this->assertStringContainsString('email,status', $usersCsv);
+        $this->assertStringNotContainsString('permission_overrides', $usersCsv);
+        $this->assertStringNotContainsString('entra_tenant_id', $usersCsv);
+        $this->assertStringNotContainsString('roles', $usersCsv);
         $this->assertNotNull($item->id);
     }
 
