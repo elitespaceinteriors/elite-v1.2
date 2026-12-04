@@ -7,6 +7,8 @@
 
 **v1.2.2 browser limitation:** The backup page is verified through an authenticated HTTP feature test and server-side permission checks. A browser preview was attempted against an isolated local SQLite copy, but the browser process could not reach the shell's local PHP server; no live staging/Hostinger browser action was attempted.
 
+**v1.2.3 checks:** The full suite passes **95 tests, 437 assertions** against synthetic SQLite using WAMP PHP 8.3.37 in an isolated temporary copy. Vite production build and archive content checks are performed for this release. Resizing and toast behavior has no dedicated JavaScript test harness; actual browser interaction was not verified. The showcase is now gated by `UI_SHOWCASE_ENABLED` and `administration.system.manage`, rather than the `local` application environment.
+
 **Current deployment finding:** The prior staging Entra connection test reached the callback but failed before code exchange because JWKS validation expected the `/common/` path instead of the tenant-scoped path returned by Microsoft metadata. The validator and synthetic metadata fixture are corrected locally. A successful live sign-in has not yet been verified; rotate the client secret exposed in chat before retrying.
 
 ## Phase 1 — Foundation, UI and access control

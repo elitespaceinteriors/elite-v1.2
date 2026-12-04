@@ -1,5 +1,12 @@
 # Testing report
 
+## v1.2.3 release checks
+
+- Full PHPUnit suite: **95 tests passed, 437 assertions** on synthetic in-memory SQLite using WAMP PHP 8.3.37 from an isolated temporary application copy. The copy excluded `.env`, runtime storage, historical exports, and workspace tooling.
+- Data Management feature coverage verifies unauthenticated redirect, denial without module access, and available transfer actions for a Super Administrator.
+- `npm run build` and `git diff --check` passed. The release ZIP audit verifies required source/assets and excludes `.env`, installation lock, database files, and historical exports.
+- Column-resize interactions, Livewire toast updates, screen reader output, and browser responsiveness were not tested in a browser. No live site, database, mail, or storage service was contacted.
+
 ## v1.2.1 release checks
 
 - Full PHPUnit suite: **86 tests passed, 398 assertions**. It ran under WAMP PHP 8.3.37 on an isolated temporary code copy with synthetic SQLite fixtures. The copy explicitly excluded the workspace `.env`, SQLite database, runtime storage, and historical export files.

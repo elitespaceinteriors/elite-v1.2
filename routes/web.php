@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\MicrosoftAuthController;
 use App\Http\Controllers\InstallationController;
 use App\Http\Controllers\CsvTransferController;
+use App\Http\Middleware\EnsureUiShowcaseEnabled;
 use App\Livewire\DashboardScreen;
 use App\Livewire\DataManagement;
 use App\Livewire\PrototypeScreen;
@@ -42,9 +43,7 @@ Route::middleware(['auth', 'approved'])->group(function (): void {
     Route::get('/admin/users/sample', [CsvTransferController::class, 'usersSample'])->middleware('can:administration.users-or-permissions.manage')->name('admin.users.csv-sample');
     Route::post('/admin/users/import', [CsvTransferController::class, 'usersImport'])->middleware('can:administration.users.manage')->name('admin.users.csv-import');
     Route::get('/admin/roles', RoleManager::class)->middleware('can:administration.roles.manage')->name('admin.roles');
-    if (config('app.ui_showcase_enabled')) {
-        Route::get('/__dev/components', PrototypeScreen::class)->defaults('screen', 'showcase')->middleware('can:administration.system.manage')->name('dev.components');
-    }
+    Route::get('/__dev/components', PrototypeScreen::class)->defaults('screen', 'showcase')->middleware([EnsureUiShowcaseEnabled::class, 'can:administration.system.manage'])->name('dev.components');
 });
 
 require __DIR__.'/catalog.php';

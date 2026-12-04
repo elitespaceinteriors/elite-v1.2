@@ -33,7 +33,7 @@ During guided installation, enter the administrator's name, email, and local rec
 
 ## Local preview
 
-The synthetic demo login is available only in local environment when `DEV_AUTH_ENABLED=true`. It uses synthetic development records and is not an Entra sign-in. Set it to false outside local development. The component showcase is similarly local-only and requires `UI_SHOWCASE_ENABLED=true`.
+The synthetic demo login is available only in local environment when `DEV_AUTH_ENABLED=true`. It uses synthetic development records and is not an Entra sign-in. Set it to false outside local development. The component showcase remains disabled unless `UI_SHOWCASE_ENABLED=true`; when enabled, its route and navigation require `administration.system.manage`.
 
 ## Live verification status
 
