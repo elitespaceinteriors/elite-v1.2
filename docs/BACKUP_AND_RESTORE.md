@@ -2,21 +2,21 @@
 
 ## Scope and current verification
 
-Backups must cover the relational database, private uploaded files (resources, quotation images, and customer PO attachments), retained generated documents, deployment configuration, and the Laravel encryption key. Phase 3 does not run or configure backups. A fresh Hostinger MariaDB database now contains the migrated schema and synthetic reference/access data only; no production records or private files were loaded. No backup or restore drill has been executed; perform the first restore in an isolated staging environment before launch.
+The application now generates database, full-directory, and combined ZIP archives, keeps private local copies, uploads each archive to every enabled external destination, and records run results. The full-directory archive includes the `.env` file and application secrets because it is a complete application-directory snapshot. Keep external destinations private, use provider-side encryption at rest and TLS, restrict access, and preserve the original `APP_KEY` separately. The local backup folder is outside the web root but is not encrypted by the application. No production backup or restore drill has been executed; perform the first restore in an isolated staging environment before launch.
 
 ## Backup set
 
-Store each backup set outside the web document root and outside `storage/app/public`. Restrict access to the operations team and encrypt the backup at rest using the hosting provider's approved key-management process. Keep the original Laravel `APP_KEY` protected separately; losing it prevents decryption of app-managed secrets and encrypted application data. Never store the raw key in the same unencrypted archive as the database.
+The application stores generated ZIP files under `storage/app/private/backups` and excludes this directory from its own full-directory archive to prevent recursion. The archive includes installed dependencies and the built assets. It skips Git metadata, generated build ZIPs, framework caches/sessions/views, and logs. The full-directory ZIP includes `.env`; treat every backup as a secret-bearing artifact and verify provider-side encryption before enabling a destination. Keep the original Laravel `APP_KEY` protected separately; losing it prevents decryption of app-managed settings.
 
 Capture, with one shared timestamp:
 
 - MySQL/MariaDB database dump, including schema, indexes, foreign keys, settings, revisions, and audit rows.
 - `storage/app/private` contents, preserving relative paths and ownership metadata.
 - Generated quotation/PO documents if retention policy requires them.
-- The release identifier, migration state, and deployment-level environment values held in secret management. Exclude `.env` from web-accessible backups and do not place raw secrets in routine logs.
+- The release identifier and migration state are included in the archive manifest. The full-directory archive includes `.env`; its confidentiality depends on private storage controls and encryption at rest.
 - Application key recovery reference and secret rotation records, stored in the separate secret manager.
 
-Use a dedicated least-privilege database account. Supply credentials through a protected MySQL login path or deployment secret injection rather than command-line arguments or shell history. A generic database dump command is:
+The application database archive is a logical SQL dump written through the configured MySQL/MariaDB or SQLite connection. It includes base table definitions and rows. Review restore compatibility with the target database version before use.
 
 ```shell
 mysqldump --defaults-extra-file=<protected-client-config> --single-transaction --routines --triggers <database-name> > <timestamped-database-file>.sql
@@ -28,7 +28,7 @@ Archive private storage separately, preserving permissions:
 tar -czf <timestamped-private-storage-archive>.tar.gz -C <application-root>/storage/app private
 ```
 
-Encrypt and copy the completed set to the approved off-host backup location. Record checksums, completion time, size, and retention expiry without recording credentials or business-row contents.
+External storage disk credentials remain deployment-managed through Laravel filesystem configuration. The admin page accepts one or more destinations using these preconfigured remote disks and path prefixes, and validates write/read/delete access before enabling each destination. Record artifact checksums, completion time, size, and retention expiry without recording credentials or business-row contents.
 
 ## Restore drill
 
@@ -46,8 +46,11 @@ Before a release, retain the previous release artifact and a pre-change database
 
 Rotate database, Entra, SMTP, and storage credentials through the secret manager after suspected exposure. Preserve the old application encryption key until encrypted setting re-encryption has been explicitly planned and verified.
 
-## Operations not yet configured
+## Operations and remaining verification
 
-- Backup schedule, retention duration, off-site destination, encryption mechanism, and recovery-time/objectives require organization decisions.
+- At least one schedule must be enabled. The admin page supports selected weekdays for daily jobs, one weekday for weekly jobs, and the 1st and/or 15th for monthly jobs. It applies the local Laravel timezone and requires the hosting scheduler to invoke `php artisan schedule:run` every minute (configure this in the host's scheduled-task panel).
+- See [BACKUP_RETENTION_BEHAVIOR.md](BACKUP_RETENTION_BEHAVIOR.md) for exact retention behavior.
+- Configure external storage disks in the deployment environment; the built-in S3 disk requires the Laravel Flysystem S3 adapter and valid credentials. Multiple prefixes/destinations can share a disk. SMTP must be configured and verified before failure notifications can be delivered.
+- No backup generation/upload or restore drill has been run against production or external services. Exercise the feature with a synthetic database and isolated test destinations, then perform a staging restore before launch.
 - Hostinger MariaDB 11.8.9 connection and schema migration were verified. Hosting plan limits, web runtime, command-line access, private storage, and persistent worker support remain unverified.
 - No backup job, restore command, production backup, or restore drill was run in this task.

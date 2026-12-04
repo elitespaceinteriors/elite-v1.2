@@ -70,3 +70,8 @@
 
 - **Decision:** Read Laravel's application timezone from `APP_TIMEZONE`; default fresh installations to `Asia/Kolkata`.
 - **State:** Implemented in v1.2.1; the deployment environment may select another valid IANA timezone.
+
+## D-015 — Backup schedules, destinations and archive scope
+
+- **Decision:** Daily schedules select one or more weekdays; weekly schedules select one weekday; monthly schedules select the 1st and/or 15th. When schedules coincide, daily executes before weekly and monthly. Each external destination references a deployment-configured remote Laravel filesystem disk and a private path prefix; provider credentials stay outside application settings. Full-directory archives include `.env`, so archive confidentiality requires restricted access and provider-side encryption at rest.
+- **State:** Implemented in v1.2.2. Weekly selection semantics and the scheduling order are explicit defaults; confirm organizational retention/security requirements before production use.

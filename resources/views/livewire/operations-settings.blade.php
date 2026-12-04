@@ -62,6 +62,9 @@
                 </tbody></table></div>
             @endif
 
+            @if($section === 'Backup and maintenance')
+                <div class="panel-content" style="border-top:1px solid var(--color-border);display:flex;justify-content:flex-end"><a class="button button-primary" href="{{ route('admin.backups') }}">Open backup management</a></div>
+            @endif
             @if($section === 'Email / SMTP')
                 <div class="panel-content" style="border-top:1px solid var(--color-border);display:grid;gap:12px">
                     <div><strong>Connection diagnostic</strong><p class="help-text">Uses only an exact deployment-allowlisted hostname, TLS with certificate validation, and a bounded timeout. It does not authenticate or send email.</p>

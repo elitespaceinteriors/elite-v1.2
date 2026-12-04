@@ -156,7 +156,7 @@ final class BackupManagerService
             }
             $enabledDestinations = BackupDestination::query()->where('enabled', true)->get();
             foreach ($enabledDestinations as $destination) {
-                $destinationResults[$destination->id] = $this->uploadToDestination($destination, $run, $date);
+                $destinationResults[$destination->id] = ['name' => $destination->name, ...$this->uploadToDestination($destination, $run, $date)];
                 if (! $destinationResults[$destination->id]['ok']) $errors[] = $destination->name.': '.$destinationResults[$destination->id]['message'];
             }
             $hasEnabledDestinations = $enabledDestinations->isNotEmpty();

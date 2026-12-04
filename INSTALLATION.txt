@@ -3,7 +3,7 @@ ELITE MBOQ — HOSTINGER INSTALLATION
 This release includes Laravel's Composer dependencies and the built browser assets. Do not run Composer, Artisan, npm, or shell commands on the hosting account.
 
 1. HOSTING REQUIREMENTS
-   Use PHP 8.3 or newer with the extensions detected by the setup wizard, an HTTPS domain, Apache mod_rewrite, and writable application storage. Create a new empty MySQL/MariaDB database in hPanel and allow the Hostinger database server to accept the website connection.
+   Use PHP 8.3 or newer with the extensions detected by the setup wizard (including ZipArchive for v1.2.2 backups), an HTTPS domain, Apache mod_rewrite, and writable application storage. Create a new empty MySQL/MariaDB database in hPanel and allow the Hostinger database server to accept the website connection.
 
 2. UPLOAD THE APPLICATION
    Extract every file and folder in this ZIP into the website's application directory. Keep the supplied root .htaccess and folder structure. Do not upload a local .env, database export, SQLite database, or installed.lock file. Ensure the web account can write .env, storage/, and bootstrap/cache/.
@@ -30,5 +30,8 @@ This release includes Laravel's Composer dependencies and the built browser asse
 9. FINISH
    Select Complete installation only after the Entra connection test succeeds. Sign in using the administrator account. Keep .env and storage/app/private/installation/ private; never include installed.lock in a fresh installation package.
 
+10. SCHEDULED BACKUPS
+   After sign-in, open Administration → Backups. Configure at least one schedule, retention, a failure-notification email, and one or more validated external destinations. Destination credentials remain in server-managed Laravel filesystem disks. Set a hosting-provider scheduled task to run `php /path/to/application/artisan schedule:run` every minute. A manual backup can be started from the same page.
+
 DEPLOYING AN UPDATE
-   Preserve the existing .env, database, storage/app/private/installation/installed.lock, customer uploads, and other runtime files. Replace application code and public/build assets without deleting persistent storage. Do not rerun the fresh-install wizard against an existing database.
+   Preserve the existing .env, database, storage/app/private/installation/installed.lock, customer uploads, and other runtime files. Replace application code and public/build assets without deleting persistent storage. Do not rerun the fresh-install wizard against an existing database. For v1.2.2, an administrator with system-management permission can open Administration → Backups and click “Apply pending migrations” to install the release database changes through the application.

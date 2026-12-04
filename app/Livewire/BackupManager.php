@@ -8,6 +8,8 @@ use App\Services\AuditLogger;
 use App\Services\BackupDestinationValidator;
 use App\Services\BackupManagerService;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Livewire\Component;
 
@@ -26,6 +28,23 @@ final class BackupManager extends Component
         Gate::authorize('administration.system.manage');
         $this->configuration = app(BackupManagerService::class)->configuration();
         $this->destinationDisk = array_key_first($this->externalDisks()) ?? '';
+    }
+
+    public function applyPendingMigrations(): void
+    {
+        Gate::authorize('administration.system.manage');
+        abort_if($this->schemaReady(), 409, 'Backup tables are already installed.');
+        try {
+            $exit = Artisan::call('migrate', ['--force' => true, '--no-interaction' => true]);
+            if ($exit !== 0 || ! $this->schemaReady()) throw new \RuntimeException('Pending migrations did not create the backup tables.');
+            app(AuditLogger::class)->record('backup.schema.migrated', null, [], ['tables_ready' => true]);
+            $this->notice = 'Pending application migrations completed. Backup management is ready.';
+            $this->noticeTone = 'success';
+        } catch (\Throwable $exception) {
+            report($exception);
+            $this->notice = 'The database update could not be completed. Check application logs and resolve pending migrations before retrying.';
+            $this->noticeTone = 'warning';
+        }
     }
 
     public function saveSettings(): void
@@ -120,11 +139,20 @@ final class BackupManager extends Component
     public function render(): mixed
     {
         Gate::authorize('administration.system.manage');
+        $ready = $this->schemaReady();
         return view('livewire.backup-manager', [
-            'destinations' => BackupDestination::query()->orderBy('id')->get(),
-            'runs' => BackupRun::query()->with('artifacts')->latest('started_at')->limit(20)->get(),
+            'schemaReady' => $ready,
+            'destinations' => $ready ? BackupDestination::query()->orderBy('id')->get() : collect(),
+            'runs' => $ready ? BackupRun::query()->with('artifacts')->latest('started_at')->limit(20)->get() : collect(),
             'externalDisks' => $this->externalDisks(),
             'daysOfWeek' => [0 => 'Sunday', 1 => 'Monday', 2 => 'Tuesday', 3 => 'Wednesday', 4 => 'Thursday', 5 => 'Friday', 6 => 'Saturday'],
         ])->layout('components.layouts.app', ['title' => 'Backup management']);
+    }
+
+    private function schemaReady(): bool
+    {
+        try {
+            return Schema::hasTable('backup_destinations') && Schema::hasTable('backup_runs') && Schema::hasTable('backup_artifacts');
+        } catch (\Throwable) { return false; }
     }
 }

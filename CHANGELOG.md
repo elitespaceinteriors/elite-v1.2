@@ -9,3 +9,13 @@
 - Fixed the root Apache rewrite rule so `/resources` reaches its authenticated Laravel route while source files beneath `resources/` remain denied.
 - Added the application version at the lower right of workspace and installation pages.
 - Added `APP_TIMEZONE` support for consistent application-local dates; fresh installations default to `Asia/Kolkata`.
+# v1.2.2 — Backup management
+
+- Added administrative daily, weekly, and monthly backup scheduling with independent retention limits and strict-retention mode.
+- Added private MySQL/MariaDB or SQLite logical database ZIP, full application-directory ZIP, and combined ZIP generation.
+- Added multiple independently validated external destinations backed by deployment-configured remote Laravel filesystem disks.
+- Added per-destination upload/revalidation, failure notifications, scheduled execution, local checksums, and recent run status.
+- Added the backup management page and a setup-wizard check for PHP ZipArchive.
+- Added `docs/BACKUP_RETENTION_BEHAVIOR.md` and updated backup/restore guidance.
+- Security note: full-directory ZIPs include `.env`; protect them as secrets and enable destination encryption at rest.
+
