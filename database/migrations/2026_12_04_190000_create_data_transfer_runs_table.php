@@ -16,6 +16,7 @@ return new class extends Migration
             $table->string('direction', 12)->index();
             $table->string('format', 12)->default('csv');
             $table->string('file_name', 255);
+            $table->string('private_file_path', 500)->nullable();
             $table->string('status', 32)->index();
             $table->unsignedInteger('total_records')->default(0);
             $table->unsignedInteger('successful_records')->default(0);

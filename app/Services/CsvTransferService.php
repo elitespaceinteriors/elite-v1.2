@@ -15,7 +15,7 @@ final class CsvTransferService
     /** @param list<string> $headers @param iterable<list<string|int|float|null>> $rows */
     public function download(string $filename, array $headers, iterable $rows): StreamedResponse
     {
-        return response()->streamDownload(static function () use ($headers, $rows): void {
+        return response()->streamDownload(function () use ($headers, $rows): void {
             $stream = fopen('php://output', 'wb');
             if ($stream === false) {
                 return;
@@ -23,16 +23,38 @@ final class CsvTransferService
             fwrite($stream, "\xEF\xBB\xBF");
             fputcsv($stream, $headers, ',', '"', '\\');
             foreach ($rows as $row) {
-                $safeRow = array_map(static function (string|int|float|null $value): string|int|float|null {
-                    if (is_string($value) && ! is_numeric($value) && preg_match('/^[\x00-\x20]*[=+@-]/u', $value) === 1) {
-                        return "'".$value;
-                    }
-                    return $value;
-                }, $row);
-                fputcsv($stream, $safeRow, ',', '"', '\\');
+                fputcsv($stream, $this->safeRow($row), ',', '"', '\\');
             }
             fclose($stream);
         }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /** @param list<string> $headers @param iterable<list<string|int|float|null>> $rows */
+    public function writeFile(string $path, array $headers, iterable $rows): int
+    {
+        $stream = fopen($path, 'wb');
+        if ($stream === false) throw new \RuntimeException('The private CSV export could not be created.');
+        $count = 0;
+        try {
+            fwrite($stream, "\xEF\xBB\xBF");
+            fputcsv($stream, $headers, ',', '"', '\\');
+            foreach ($rows as $row) {
+                fputcsv($stream, $this->safeRow($row), ',', '"', '\\');
+                $count++;
+            }
+        } finally {
+            fclose($stream);
+        }
+        return $count;
+    }
+
+    /** @param list<string|int|float|null> $row @return list<string|int|float|null> */
+    private function safeRow(array $row): array
+    {
+        return array_map(static function (string|int|float|null $value): string|int|float|null {
+            if (is_string($value) && ! is_numeric($value) && preg_match('/^[\x00-\x20]*[=+@-]/u', $value) === 1) return "'".$value;
+            return $value;
+        }, $row);
     }
 
     /** @param list<string> $expectedHeaders @param callable(array<string,string|null>):bool $saveRow @return array{imported:int,failed:int,skipped:int,errors:list<array{row:int,message:string}>} */

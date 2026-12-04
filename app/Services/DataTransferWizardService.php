@@ -84,15 +84,11 @@ final class DataTransferWizardService
 
         $visible = [];
         foreach ($modules as $key => $module) {
-            $mayView = $key === 'saved_quotations'
-                ? $user->hasPermission('quotations.view_all') || $user->hasPermission('quotations.view_own')
-                : $user->hasPermission($module['view_permission']);
-            if (! $mayView) continue;
+            if (! $this->canViewModule($key, $user)) continue;
 
             if ($key === 'mboq_items' && ! $user->hasPermission('mboq.rates.view')) {
                 foreach (['historical_rate', 'reviewed_rate', 'approval_status', 'rate_locked'] as $sensitiveRateField) unset($module['fields'][$sensitiveRateField]);
             }
-            $module['import_permission'] = $module['import_permission'];
             $module['can_import'] = is_string($module['import_permission']) && $user->hasPermission($module['import_permission']);
             $module['count'] = $this->count($key, $user);
             $visible[$key] = $module;
@@ -105,7 +101,9 @@ final class DataTransferWizardService
     public function importFields(string $module): array
     {
         $expected = $this->expectedHeaders($module);
-        $definitions = $this->definitions(auth()->user());
+        $user = auth()->user();
+        abort_unless($user instanceof User, 403);
+        $definitions = $this->definitions($user);
         abort_unless(isset($definitions[$module]) && $definitions[$module]['can_import'], 403);
 
         return array_map(fn (string $key): array => ['key' => $key, 'label' => $definitions[$module]['fields'][$key]['label'], 'required' => $definitions[$module]['fields'][$key]['required']], $expected);
@@ -124,7 +122,7 @@ final class DataTransferWizardService
         };
     }
 
-    /** @return array{headers:list<string>,samples:list<?string>,rows:list<list<?string>>,total:int} */
+    /** @return array{headers:list<string>,samples:list<?string>,rows:list<list<?string>>,row_numbers:list<int>,total:int} */
     public function readCsv(string $path, int $headerRow): array
     {
         if ($headerRow < 1 || $headerRow > self::MAX_HEADER_ROW) throw ValidationException::withMessages(['headerRow' => 'Header row must be between 1 and '.self::MAX_HEADER_ROW.'.']);
@@ -143,18 +141,21 @@ final class DataTransferWizardService
 
             $samples = [];
             $rows = [];
+            $rowNumbers = [];
             $total = 0;
+            $physicalRow = $headerRow;
             while (($row = fgetcsv($stream, 0, ',', '"', '\\')) !== false) {
+                $physicalRow++;
                 if ($row === [null] || array_filter($row, static fn ($value): bool => trim((string) $value) !== '') === []) continue;
                 $total++;
                 if ($total > self::MAX_ROWS) throw ValidationException::withMessages(['upload' => 'A CSV import can contain at most '.self::MAX_ROWS.' data rows.']);
-                if (count($row) !== count($headers)) $row = array_pad(array_slice($row, 0, count($headers)), count($headers), null);
                 $normalized = array_map(static fn ($value): ?string => $value === null ? null : trim((string) $value), $row);
-                if (count($samples) < 4) $samples = $normalized;
+                if ($samples === []) $samples = $normalized;
                 $rows[] = $normalized;
+                $rowNumbers[] = $physicalRow;
             }
 
-            return ['headers' => $headers, 'samples' => $samples, 'rows' => $rows, 'total' => $total];
+            return ['headers' => $headers, 'samples' => $samples, 'rows' => $rows, 'row_numbers' => $rowNumbers, 'total' => $total];
         } finally {
             fclose($stream);
         }
@@ -181,7 +182,7 @@ final class DataTransferWizardService
                 if ($destination === 'skip' || ! is_string($destination)) continue;
                 $mapped[$destination] = $cells[(int) $sourceIndex] ?? null;
             }
-            $mappedRows[] = ['row' => $headerRow + $offset + 1, 'data' => $mapped];
+            $mappedRows[] = ['row' => $parsed['row_numbers'][$offset], 'shape_valid' => count($cells) === count($parsed['headers']), 'data' => $mapped];
         }
 
         $existing = $this->existingKeys($module, array_column($mappedRows, 'data'));
@@ -193,19 +194,19 @@ final class DataTransferWizardService
 
         foreach ($mappedRows as $entry) {
             $data = $this->normalizeImportRow($module, $entry['data']);
-            $rowErrors = $this->validateImportRow($module, $data);
+            $rowErrors = $entry['shape_valid'] ? $this->validateImportRow($module, $data) : ['This row has a different number of columns than the selected header row.'];
             if ($rowErrors !== []) {
                 $invalid++;
                 if (count($errorRows) < 200) $errorRows[] = ['row' => $entry['row'], 'errors' => $rowErrors];
                 $rowStatus = 'invalid';
             } else {
                 $valid++;
-                $duplicateKey = $this->rowDuplicateKey($module, $data);
-                if ($duplicateKey !== null && (isset($existing[$duplicateKey]) || isset($seen[$duplicateKey]))) {
+                $duplicateKeys = $this->rowDuplicateKeys($module, $data);
+                if (array_intersect(array_keys($existing + $seen), $duplicateKeys) !== []) {
                     $duplicates++;
                     $rowStatus = 'duplicate';
                 } else {
-                    if ($duplicateKey !== null) $seen[$duplicateKey] = true;
+                    foreach ($duplicateKeys as $duplicateKey) $seen[$duplicateKey] = true;
                     $rowStatus = $hasUnmappedColumns ? 'warning' : 'valid';
                     if ($hasUnmappedColumns) $warnings++;
                 }
@@ -230,10 +231,12 @@ final class DataTransferWizardService
         if ($destination === false) throw new \RuntimeException('A private staging file could not be created.');
         try {
             fputcsv($destination, $expected, ',', '"', '\\');
-            foreach ($parsed['rows'] as $cells) {
+            foreach ($parsed['rows'] as $rowIndex => $cells) {
                 $mapped = array_fill_keys($expected, null);
-                foreach ($mapping as $index => $field) {
-                    if ($field !== 'skip' && in_array($field, $expected, true)) $mapped[$field] = $cells[(int) $index] ?? null;
+                if (count($cells) === count($parsed['headers'])) {
+                    foreach ($mapping as $index => $field) {
+                        if ($field !== 'skip' && in_array($field, $expected, true)) $mapped[$field] = $cells[(int) $index] ?? null;
+                    }
                 }
                 fputcsv($destination, array_values($mapped), ',', '"', '\\');
             }
@@ -249,7 +252,7 @@ final class DataTransferWizardService
     {
         $available = $this->definitions($user)[$module]['fields'] ?? [];
         abort_unless($selectedFields !== [] && ! array_diff($selectedFields, array_keys($available)), 403);
-        foreach ($this->exportQuery($module, $user, $filters)->cursor() as $record) {
+        foreach ($this->exportQuery($module, $user, $filters)->lazyById(250) as $record) {
             $values = $this->exportRecord($module, $record);
             yield array_map(fn (string $field): string|int|float|null => $values[$field] ?? null, $selectedFields);
         }
@@ -260,15 +263,24 @@ final class DataTransferWizardService
         return $this->exportQuery($module, $user, $filters)->count();
     }
 
+    /** @param list<string> $selectedFields @return list<array<string, mixed>> */
+    public function previewExport(string $module, User $user, array $selectedFields, array $filters, int $limit = 5): array
+    {
+        $allowed = $this->exportFieldKeys($module, $user);
+        abort_unless($selectedFields !== [] && ! array_diff($selectedFields, $allowed), 403);
+        return $this->exportQuery($module, $user, $filters)->limit(min(max($limit, 1), 20))->get()
+            ->map(fn ($record): array => array_intersect_key($this->exportRecord($module, $record), array_fill_keys($selectedFields, true)))
+            ->all();
+    }
+
     /** @return Builder<\Illuminate\Database\Eloquent\Model> */
     public function exportQuery(string $module, User $user, array $filters = []): Builder
     {
-        $definitions = $this->definitions($user);
-        abort_unless(isset($definitions[$module]), 403);
+        abort_unless($this->canViewModule($module, $user), 403);
 
         return match ($module) {
             'mboq_items' => MboqItem::query()->with(['category', 'unit', 'source'])->when(($filters['scope'] ?? 'active') === 'archived', fn (Builder $query) => $query->whereNotNull('archived_at'), fn (Builder $query) => $query->whereNull('archived_at'))->orderBy('id'),
-            'catalog_categories' => MboqCategory::query()->when(($filters['scope'] ?? 'all') === 'active', fn (Builder $query) => $query->where('is_active', true), fn (Builder $query) => $query->where('is_active', false))->when(($filters['scope'] ?? 'all') === 'all', fn (Builder $query) => $query)->orderBy('id'),
+            'catalog_categories' => MboqCategory::query()->when(in_array(($filters['scope'] ?? 'all'), ['active', 'inactive'], true), fn (Builder $query) => $query->where('is_active', ($filters['scope'] ?? '') === 'active'))->orderBy('id'),
             'catalog_units' => BillingUnit::query()->when(in_array(($filters['scope'] ?? 'all'), ['active', 'inactive'], true), fn (Builder $query) => $query->where('is_active', ($filters['scope'] ?? '') === 'active'))->orderBy('id'),
             'clients' => Client::query()->with('contacts')->when(($filters['scope'] ?? 'all') === 'active', fn (Builder $query) => $query->where('is_active', true))->when(($filters['scope'] ?? 'all') === 'inactive', fn (Builder $query) => $query->where('is_active', false))->orderBy('id'),
             'users' => User::query()->when(in_array(($filters['status'] ?? 'all'), ['active', 'pending', 'disabled'], true), fn (Builder $query) => $query->where('status', $filters['status']))->orderBy('id'),
@@ -317,20 +329,20 @@ final class DataTransferWizardService
         return array_fill_keys($found, true);
     }
 
-    private function rowDuplicateKey(string $module, array $data): ?string
+    /** @return list<string> */
+    private function rowDuplicateKeys(string $module, array $data): array
     {
-        $value = match ($module) {
-            'mboq_items' => $data['item_code'] ?? null,
-            'catalog_categories' => ($data['name'] ?? '').'|'.Str::slug((string) (($data['slug'] ?? '') ?: ($data['name'] ?? ''))),
-            'catalog_units' => $data['code'] ?? null,
-            'clients' => $data['gstin'] ?? null,
-            'users' => $data['email'] ?? null,
-            default => null,
+        $values = match ($module) {
+            'mboq_items' => [$data['item_code'] ?? null],
+            'catalog_categories' => [trim((string) ($data['name'] ?? '')), Str::slug((string) (($data['slug'] ?? '') ?: ($data['name'] ?? '')))],
+            'catalog_units' => [$data['code'] ?? null], 'clients' => [$data['gstin'] ?? null], 'users' => [$data['email'] ?? null], default => [],
         };
-        if (! is_string($value) || trim($value) === '' || $value === '|') return null;
-        return match ($module) {
-            'catalog_units' => mb_strtoupper(trim($value)), 'clients' => mb_strtoupper(trim($value)), 'users' => mb_strtolower(trim($value)), default => trim($value),
-        };
+        return array_values(array_unique(array_filter(array_map(function ($value) use ($module): ?string {
+            if (! is_string($value) || trim($value) === '') return null;
+            return match ($module) {
+                'catalog_units', 'clients' => mb_strtoupper(trim($value)), 'users' => mb_strtolower(trim($value)), default => trim($value),
+            };
+        }, $values))));
     }
 
     /** @return list<string> */
@@ -467,6 +479,25 @@ final class DataTransferWizardService
 
     private function field(string $label, bool $required = false, bool $exportDefault = false): array
     {
-        return ['label' => $label, 'required' => $required, 'export_default' => $exportDefault || ! $required];
+        return ['label' => $label, 'required' => $required, 'export_default' => true];
+    }
+
+    private function canViewModule(string $module, User $user): bool
+    {
+        return match ($module) {
+            'saved_quotations' => $user->hasPermission('quotations.view_all') || $user->hasPermission('quotations.view_own'),
+            'purchase_orders' => $user->hasPermission('purchase_orders.view') && ($user->hasPermission('quotations.view_all') || $user->hasPermission('quotations.view_own')),
+            default => isset($this->basePermissions()[$module]) && $user->hasPermission($this->basePermissions()[$module]),
+        };
+    }
+
+    /** @return array<string,string> */
+    private function basePermissions(): array
+    {
+        return [
+            'mboq_items' => 'mboq.items.view', 'catalog_categories' => 'administration.system.manage',
+            'catalog_units' => 'administration.system.manage', 'clients' => 'clients.view',
+            'users' => 'administration.users-or-permissions.manage', 'purchase_orders' => 'purchase_orders.view',
+        ];
     }
 }
