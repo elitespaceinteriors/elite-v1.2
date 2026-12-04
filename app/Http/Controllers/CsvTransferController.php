@@ -1,0 +1,225 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\BillingUnit;
+use App\Models\Client;
+use App\Models\MboqCategory;
+use App\Models\MboqItem;
+use App\Models\Role;
+use App\Models\User;
+use App\Services\ClientDirectoryService;
+use App\Services\CsvTransferService;
+use App\Services\MboqCatalogService;
+use Illuminate\Database\QueryException;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\Response;
+
+final class CsvTransferController extends Controller
+{
+    private const ITEM_IMPORT_HEADERS = ['item_code', 'legacy_identifier', 'title', 'description', 'category_slug', 'unit_code', 'internal_notes'];
+    private const CATEGORY_HEADERS = ['name', 'slug', 'is_active', 'sort_order'];
+    private const UNIT_HEADERS = ['code', 'label', 'is_active'];
+    private const CLIENT_HEADERS = ['company_name', 'legacy_identifier', 'billing_address', 'site_address', 'gstin', 'internal_remarks', 'contacts_json'];
+    private const USER_HEADERS = ['name', 'email'];
+
+    public function itemsExport(CsvTransferService $csv): Response
+    {
+        Gate::authorize('mboq.items.view');
+        $withRates = auth()->user()->hasPermission('mboq.rates.view');
+        $headers = ['id', 'item_code', 'legacy_identifier', 'title', 'description', 'category_slug', 'unit_code'];
+        if ($withRates) array_push($headers, 'historical_rate', 'reviewed_rate', 'source_name', 'source_reference', 'approval_status', 'rate_locked');
+        array_push($headers, 'internal_notes', 'created_at', 'updated_at');
+
+        $rows = (static function () use ($withRates) {
+            $items = MboqItem::query()->active()->with(['category', 'unit', ...($withRates ? ['source'] : [])])->orderBy('id')->lazyById(500);
+            foreach ($items as $item) {
+                $row = [$item->id, $item->item_code, $item->legacy_identifier, $item->title, $item->description, $item->category?->slug, $item->unit?->code];
+                if ($withRates) array_push($row, $item->historical_rate, $item->reviewed_rate, $item->source?->name, $item->source?->reference, $item->approval_status, $item->rate_locked ? 'true' : 'false');
+                array_push($row, $item->internal_notes, $item->created_at?->toIso8601String(), $item->updated_at?->toIso8601String());
+                yield $row;
+            }
+        })();
+
+        return $csv->download('mboq-items.csv', $headers, $rows);
+    }
+
+    public function itemsSample(CsvTransferService $csv): Response
+    {
+        Gate::authorize('mboq.items.view');
+        return $this->sample('mboq-items-sample.csv');
+    }
+
+    public function itemsImport(Request $request, CsvTransferService $csv, MboqCatalogService $catalog): RedirectResponse
+    {
+        Gate::authorize('mboq.items.create');
+        $summary = $this->runImport($request, $csv, self::ITEM_IMPORT_HEADERS, function (array $row) use ($csv, $catalog): bool {
+            if (filled($row['unit_code'] ?? null)) $row['unit_code'] = mb_strtoupper($row['unit_code']);
+            $data = $csv->validateRow($row, [
+                'item_code' => ['required', 'string', 'max:80'],
+                'legacy_identifier' => ['nullable', 'string', 'max:180'],
+                'title' => ['required', 'string', 'max:240'],
+                'description' => ['nullable', 'string', 'max:10000'],
+                'category_slug' => ['nullable', 'string', 'max:140', 'exists:mboq_categories,slug,is_active,1'],
+                'unit_code' => ['nullable', 'string', 'max:24', 'exists:billing_units,code,is_active,1'],
+                'internal_notes' => ['nullable', 'string', 'max:5000'],
+            ]);
+            if (MboqItem::query()->where('item_code', $data['item_code'])->exists()) return false;
+            $categoryId = filled($data['category_slug'] ?? null) ? MboqCategory::query()->where('slug', $data['category_slug'])->value('id') : null;
+            $unitId = filled($data['unit_code'] ?? null) ? BillingUnit::query()->where('code', mb_strtoupper($data['unit_code']))->value('id') : null;
+            $catalog->saveItem([
+                'item_code' => $data['item_code'], 'legacy_identifier' => $data['legacy_identifier'] ?? null,
+                'title' => $data['title'], 'description' => $data['description'] ?? null,
+                'category_id' => $categoryId, 'unit_id' => $unitId, 'internal_notes' => $data['internal_notes'] ?? null,
+            ]);
+            return true;
+        });
+        return back()->with('csv_summary', $summary);
+    }
+
+    public function categoriesExport(CsvTransferService $csv): Response
+    {
+        Gate::authorize('administration.system.manage');
+        $rows = MboqCategory::query()->orderBy('id')->get()->map(fn (MboqCategory $item): array => [$item->id, $item->name, $item->slug, $item->is_active ? 'true' : 'false', $item->sort_order, $item->created_at?->toIso8601String(), $item->updated_at?->toIso8601String()]);
+        return $csv->download('catalog-categories.csv', ['id', ...self::CATEGORY_HEADERS, 'created_at', 'updated_at'], $rows);
+    }
+
+    public function categoriesSample(): Response { Gate::authorize('administration.system.manage'); return $this->sample('catalog-categories-sample.csv'); }
+
+    public function categoriesImport(Request $request, CsvTransferService $csv): RedirectResponse
+    {
+        Gate::authorize('administration.system.manage');
+        $summary = $this->runImport($request, $csv, self::CATEGORY_HEADERS, function (array $row) use ($csv): bool {
+            $data = $csv->validateRow($row, ['name' => ['required', 'string', 'max:120'], 'slug' => ['nullable', 'string', 'max:140'], 'is_active' => ['nullable', 'boolean'], 'sort_order' => ['nullable', 'integer', 'min:0', 'max:4294967295']]);
+            $slug = Str::slug($data['slug'] ?: $data['name']);
+            if ($slug === '' || MboqCategory::query()->where('name', $data['name'])->orWhere('slug', $slug)->exists()) return false;
+            DB::transaction(fn () => MboqCategory::query()->create(['name' => trim($data['name']), 'slug' => $slug, 'is_active' => $this->csvBoolean($data['is_active'] ?? null, true), 'sort_order' => (int) ($data['sort_order'] ?? 0)]));
+            return true;
+        });
+        return back()->with('csv_summary', $summary);
+    }
+
+    public function unitsExport(CsvTransferService $csv): Response
+    {
+        Gate::authorize('administration.system.manage');
+        $rows = BillingUnit::query()->orderBy('id')->get()->map(fn (BillingUnit $unit): array => [$unit->id, $unit->code, $unit->label, $unit->is_active ? 'true' : 'false', $unit->created_at?->toIso8601String(), $unit->updated_at?->toIso8601String()]);
+        return $csv->download('billing-units.csv', ['id', ...self::UNIT_HEADERS, 'created_at', 'updated_at'], $rows);
+    }
+
+    public function unitsSample(): Response { Gate::authorize('administration.system.manage'); return $this->sample('billing-units-sample.csv'); }
+
+    public function unitsImport(Request $request, CsvTransferService $csv): RedirectResponse
+    {
+        Gate::authorize('administration.system.manage');
+        $summary = $this->runImport($request, $csv, self::UNIT_HEADERS, function (array $row) use ($csv): bool {
+            $data = $csv->validateRow($row, ['code' => ['required', 'string', 'max:24'], 'label' => ['required', 'string', 'max:80'], 'is_active' => ['nullable', 'boolean']]);
+            $code = mb_strtoupper(trim($data['code']));
+            if (BillingUnit::query()->where('code', $code)->exists()) return false;
+            DB::transaction(fn () => BillingUnit::query()->create(['code' => $code, 'label' => trim($data['label']), 'is_active' => $this->csvBoolean($data['is_active'] ?? null, true)]));
+            return true;
+        });
+        return back()->with('csv_summary', $summary);
+    }
+
+    public function clientsExport(CsvTransferService $csv): Response
+    {
+        Gate::authorize('clients.view');
+        $rows = (static function () {
+            foreach (Client::query()->with('contacts')->orderBy('id')->lazyById(250) as $client) {
+                $contacts = $client->contacts->map(fn ($contact): array => ['name' => $contact->name, 'email' => $contact->email, 'phone' => $contact->phone, 'is_primary' => (bool) $contact->is_primary, 'notes' => $contact->notes])->all();
+                yield [$client->id, $client->company_name, $client->legacy_identifier, $client->billing_address, $client->site_address, $client->gstin, $client->internal_remarks, $client->is_active ? 'true' : 'false', json_encode($contacts, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $client->created_at?->toIso8601String(), $client->updated_at?->toIso8601String()];
+            }
+        })();
+        return $csv->download('clients.csv', ['id', 'company_name', 'legacy_identifier', 'billing_address', 'site_address', 'gstin', 'internal_remarks', 'is_active', 'contacts_json', 'created_at', 'updated_at'], $rows);
+    }
+
+    public function clientsSample(): Response { Gate::authorize('clients.view'); return $this->sample('clients-sample.csv'); }
+
+    public function clientsImport(Request $request, CsvTransferService $csv, ClientDirectoryService $directory): RedirectResponse
+    {
+        Gate::authorize('clients.manage');
+        $summary = $this->runImport($request, $csv, self::CLIENT_HEADERS, function (array $row) use ($csv, $directory): bool {
+            $data = $csv->validateRow($row, [
+                'company_name' => ['required', 'string', 'max:180'], 'legacy_identifier' => ['nullable', 'string', 'max:180'],
+                'billing_address' => ['nullable', 'string', 'max:4000'], 'site_address' => ['nullable', 'string', 'max:4000'],
+                'gstin' => ['nullable', 'string', 'regex:/^[0-9A-Z]{15}$/'], 'internal_remarks' => ['nullable', 'string', 'max:5000'],
+                'contacts_json' => ['nullable', 'string', 'max:30000'],
+            ]);
+            if (filled($data['gstin'] ?? null) && Client::withTrashed()->where('gstin', mb_strtoupper($data['gstin']))->exists()) return false;
+            $contacts = [];
+            if (filled($data['contacts_json'] ?? null)) {
+                $decoded = json_decode($data['contacts_json'], true);
+                if (! is_array($decoded) || ! array_is_list($decoded)) throw ValidationException::withMessages(['contacts_json' => 'contacts_json must be a JSON array of contacts.']);
+                $contactValidator = Validator::make(['contacts' => $decoded], ['contacts' => ['array', 'max:20'], 'contacts.*.name' => ['required', 'string', 'max:140'], 'contacts.*.email' => ['nullable', 'email', 'max:254'], 'contacts.*.phone' => ['nullable', 'string', 'max:40'], 'contacts.*.is_primary' => ['nullable', 'boolean'], 'contacts.*.notes' => ['nullable', 'string', 'max:2000']]);
+                if ($contactValidator->fails()) throw ValidationException::withMessages(['contacts_json' => $contactValidator->errors()->first()]);
+                $contacts = array_map(static fn (array $contact): array => ['id' => null, 'name' => $contact['name'], 'email' => $contact['email'] ?? null, 'phone' => $contact['phone'] ?? null, 'is_primary' => (bool) ($contact['is_primary'] ?? false), 'notes' => $contact['notes'] ?? null], $decoded);
+            }
+            $directory->save(['company_name' => $data['company_name'], 'legacy_identifier' => $data['legacy_identifier'] ?? null, 'billing_address' => $data['billing_address'] ?? null, 'site_address' => $data['site_address'] ?? null, 'gstin' => filled($data['gstin'] ?? null) ? mb_strtoupper($data['gstin']) : null, 'internal_remarks' => $data['internal_remarks'] ?? null, 'is_active' => true], $contacts);
+            return true;
+        });
+        return back()->with('csv_summary', $summary);
+    }
+
+    public function usersExport(CsvTransferService $csv): Response
+    {
+        Gate::authorize('administration.users-or-permissions.manage');
+        $rows = (static function () {
+            foreach (User::query()->with(['roles', 'permissionOverrides.permission'])->orderBy('id')->lazyById(250) as $user) {
+                $overrides = $user->permissionOverrides->map(fn ($override): string => $override->permission->key.':'.$override->decision)->implode('|');
+                $isSuperAdmin = $user->roles->contains(fn (Role $role): bool => $role->is_super_admin);
+                yield [$user->id, $user->name, $user->email, $user->status, $user->entra_tenant_id, $user->entra_object_id, $user->roles->pluck('slug')->implode('|'), $isSuperAdmin ? 'true' : 'false', $overrides, $user->last_successful_login_at?->toIso8601String(), $user->created_at?->toIso8601String()];
+            }
+        })();
+        return $csv->download('users.csv', ['id', 'name', 'email', 'status', 'entra_tenant_id', 'entra_object_id', 'roles', 'is_super_admin', 'permission_overrides', 'last_successful_login_at', 'created_at'], $rows);
+    }
+
+    public function usersSample(): Response { Gate::authorize('administration.users-or-permissions.manage'); return $this->sample('users-sample.csv'); }
+
+    public function usersImport(Request $request, CsvTransferService $csv): RedirectResponse
+    {
+        Gate::authorize('administration.users.manage');
+        $summary = $this->runImport($request, $csv, self::USER_HEADERS, function (array $row) use ($csv): bool {
+            $data = $csv->validateRow($row, ['name' => ['required', 'string', 'max:255'], 'email' => ['required', 'email', 'max:254']]);
+            $email = mb_strtolower(trim($data['email']));
+            if (User::query()->whereRaw('LOWER(email) = ?', [$email])->exists()) return false;
+            User::query()->create(['name' => trim($data['name']), 'email' => $email, 'password' => Str::random(64), 'status' => 'pending', 'local_admin' => false]);
+            return true;
+        });
+        return back()->with('csv_summary', $summary);
+    }
+
+    private function runImport(Request $request, CsvTransferService $csv, array $headers, callable $saveRow): array
+    {
+        $request->validate(['file' => ['required', 'file', 'max:10240']]);
+        $file = $request->file('file');
+        if (mb_strtolower($file->getClientOriginalExtension()) !== 'csv') throw ValidationException::withMessages(['file' => 'Upload a .csv file.']);
+        try {
+            return $csv->import($file, $headers, $saveRow);
+        } catch (QueryException $exception) {
+            if ((string) $exception->getCode() === '23000') {
+                return ['imported' => 0, 'failed' => 1, 'skipped' => 0, 'errors' => [['row' => 0, 'message' => 'The import hit a database uniqueness or relationship constraint. Check for duplicate records and valid references, then retry.']]];
+            }
+            throw $exception;
+        }
+    }
+
+    private function sample(string $filename): Response
+    {
+        $path = resource_path('csv-templates/'.$filename);
+        abort_unless(is_file($path), 404);
+        return response()->download($path, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    private function csvBoolean(mixed $value, bool $default): bool
+    {
+        if ($value === null || $value === '') return $default;
+        return filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? $default;
+    }
+}

@@ -4,6 +4,9 @@
     # Deny hidden files and directories (.env, .git, .htaccess, and similar).
     RewriteRule (^|/)\. - [F,L]
 
+    # /resources is a protected Laravel page, not the source resources/ folder.
+    RewriteRule ^resources/?$ public/index.php [L,NC]
+
     # Deny direct requests for private Laravel application paths.
     RewriteRule ^(app|bootstrap|config|database|lang|node_modules|resources|routes|scripts|storage|tests|vendor)(/|$) - [F,L,NC]
     RewriteRule ^(artisan|composer\.(json|lock)|package(-lock)?\.json|phpunit\.xml|vite\.config\.js|[^/]+\.md)$ - [F,L,NC]

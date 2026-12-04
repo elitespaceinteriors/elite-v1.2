@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\MicrosoftAuthController;
 use App\Http\Controllers\InstallationController;
+use App\Http\Controllers\CsvTransferController;
 use App\Livewire\DashboardScreen;
 use App\Livewire\PrototypeScreen;
 use App\Livewire\RoleManager;
@@ -35,6 +36,9 @@ Route::post('/logout', [MicrosoftAuthController::class, 'logout'])->middleware([
 Route::middleware(['auth', 'approved'])->group(function (): void {
     Route::get('/dashboard', DashboardScreen::class)->middleware('can:dashboard.view')->name('dashboard');
     Route::get('/admin/users', UserManager::class)->middleware('can:administration.users-or-permissions.manage')->name('admin.users');
+    Route::get('/admin/users/export', [CsvTransferController::class, 'usersExport'])->middleware('can:administration.users-or-permissions.manage')->name('admin.users.csv-export');
+    Route::get('/admin/users/sample', [CsvTransferController::class, 'usersSample'])->middleware('can:administration.users-or-permissions.manage')->name('admin.users.csv-sample');
+    Route::post('/admin/users/import', [CsvTransferController::class, 'usersImport'])->middleware('can:administration.users.manage')->name('admin.users.csv-import');
     Route::get('/admin/roles', RoleManager::class)->middleware('can:administration.roles.manage')->name('admin.roles');
     if (app()->environment('local') && config('app.ui_showcase_enabled')) {
         Route::get('/__dev/components', PrototypeScreen::class)->defaults('screen', 'showcase')->middleware('can:administration.system.manage')->name('dev.components');
