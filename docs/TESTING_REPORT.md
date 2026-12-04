@@ -39,9 +39,10 @@
 
 ## v1.2.2 backup acceptance
 
-- WAMP PHP 8.3.37 synthetic SQLite suite: **92 tests, 416 assertions passed**. This includes schedule order/local-time checks, schedule and retention validation boundaries, all three generated ZIPs, `.env` presence in the full-directory snapshot, successful uploads to a fake remote disk, and proof that a failed destination does not block a valid destination.
+- WAMP PHP 8.3.37 synthetic SQLite suite: **93 tests, 423 assertions passed**. This includes schedule order/local-time checks, schedule and retention validation boundaries, admin page permission/render coverage, all three generated ZIPs, `.env` presence in the full-directory snapshot, successful uploads to a fake remote disk, and proof that a failed destination does not block a valid destination.
 - PHP syntax checks passed for all new backup services, models, migration, Livewire admin screen and tests. `npm run build` passed after the backup UI changes.
 - No real S3/FTP/SFTP endpoint, SMTP delivery, production database, production backup, or restore drill was contacted or exercised. The test's external disks and database are synthetic.
+- Browser preview was attempted against the isolated local SQLite copy, but the computer-use browser could not reach the temporary PHP server; browser visuals remain unverified.
 - A scheduler provider must invoke `php artisan schedule:run` each minute. The scheduler integration was unit-tested through schedule eligibility and ordering; no live host cron was configured.
 - The server must have ZipArchive enabled. The installer now checks this extension.
 
