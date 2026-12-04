@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.2.3 — 2026-12-04
+
+- Added adjustable column widths to application data tables with accessible resize controls and user-scoped preferences.
+- Added an Administration > Data Management hub for the supported CSV modules, preserving module-specific authorization.
+- Removed import/export controls from the MBOQ items, catalog reference, clients, and users pages; data transfer is managed centrally.
+
 ## v1.2.2 — 2026-12-04
 
 - Added administrative daily, weekly, and monthly backup scheduling with independent retention limits and strict-retention mode.

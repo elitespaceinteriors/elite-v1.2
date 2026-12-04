@@ -1,6 +1,5 @@
 <div>
     <div class="page-header"><div><div class="eyebrow">Directory</div><h1 class="page-title">Clients</h1><p class="page-description">Maintain reusable billing and site details with multiple contacts. Quotation revisions keep their own client snapshots.</p></div><div class="page-actions">@can('clients.manage')<button class="button button-primary" type="button" wire:click="create">Add client</button>@endcan</div></div>
-    <x-csv-tools module="clients" sample-route="clients.csv-sample" export-route="clients.csv-export" import-route="clients.csv-import" :can-import="auth()->user()->hasPermission('clients.manage')" help="contacts_json contains each client's contact list. Existing records matching a GSTIN are skipped." />
     @if($notice)<div class="notice notice-success" role="status">{{ $notice }}</div>@endif
     @if($editing)
         <section class="panel" style="margin:14px 0"><div class="panel-heading"><h2>{{ $editingId ? 'Edit client' : 'New client' }}</h2><button class="button button-quiet button-sm" type="button" wire:click="$set('editing', false)">Close</button></div>

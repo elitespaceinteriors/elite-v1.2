@@ -21,6 +21,7 @@ Build a clean, private Laravel application for Elite Space Interiors' MBOQ, rate
 9. Typed administration settings, encrypted secrets, SMTP/Redis diagnostics, safe cache fallback, audit, health and queue screens.
 10. Automated tests and operational/data-handling documentation.
 11. v1.2.2 backup management for scheduled database/application snapshots, external destinations, per-schedule retention, failure notifications, and run history.
+12. v1.2.3 adjustable data-table columns and a permission-checked centralized Data Management area for supported CSV transfers.
 
 ## Gates and limits
 

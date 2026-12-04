@@ -1,1 +1,1 @@
-//
+import './table-resizing.js';
