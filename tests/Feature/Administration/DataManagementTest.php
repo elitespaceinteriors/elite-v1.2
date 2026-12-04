@@ -39,15 +39,15 @@ final class DataManagementTest extends TestCase
         $this->actingAs($user->fresh())
             ->get('/admin/data-management')
             ->assertOk()
-            ->assertSee('Data Management')
-            ->assertSee('MBOQ items')
-            ->assertSee('Catalog categories')
-            ->assertSee('Billing units')
+            ->assertSee('Import &amp; Export Wizard')
+            ->assertSee('MBOQ Items')
+            ->assertSee('Catalog Categories')
+            ->assertSee('Billing Units')
             ->assertSee('Clients')
             ->assertSee('Users')
-            ->assertSee('Download sample CSV')
-            ->assertSee('Export CSV')
-            ->assertSee('Import CSV')
-            ->assertSee(route('mboq.items.csv-export'), false);
+            ->assertSee('Download sample template')
+            ->assertSee('Export Data')
+            ->assertSee('Map Fields')
+            ->assertSee('Recent Transfers');
     }
 }

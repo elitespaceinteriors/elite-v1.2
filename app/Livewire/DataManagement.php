@@ -318,7 +318,9 @@ final class DataManagement extends Component
             $transfers->writeMappedCsv($this->moduleKey, $this->upload->getRealPath(), $this->headerRow, $this->mapping, $stagedPath);
             $uploadedFile = new \Illuminate\Http\UploadedFile($stagedPath, 'mapped-import.csv', 'text/csv', UPLOAD_ERR_OK, true);
             $request = Request::create('/internal/data-management/import', 'POST', [], [], ['file' => $uploadedFile], ['HTTP_REFERER' => route('admin.data-management')]);
-            request()->session()->forget(['csv_summary', 'csv_module']);
+            $session = app('session.store');
+            $request->setLaravelSession($session);
+            $session->forget(['csv_summary', 'csv_module']);
 
             match ($this->moduleKey) {
                 'mboq_items' => $controller->itemsImport($request, $csv, app(MboqCatalogService::class)),
@@ -329,7 +331,7 @@ final class DataManagement extends Component
                 default => throw ValidationException::withMessages(['module' => 'This data module does not support imports.']),
             };
 
-            $summary = request()->session()->get('csv_summary', ['imported' => 0, 'failed' => 0, 'skipped' => 0, 'errors' => []]);
+            $summary = $session->get('csv_summary', ['imported' => 0, 'failed' => 0, 'skipped' => 0, 'errors' => []]);
             $status = ($summary['failed'] ?? 0) > 0 || ($summary['skipped'] ?? 0) > 0 ? 'completed_with_warnings' : 'completed';
             $run->forceFill([
                 'status' => $status, 'successful_records' => (int) ($summary['imported'] ?? 0),
@@ -351,6 +353,7 @@ final class DataManagement extends Component
             $this->noticeTone = $run->failed_records > 0 ? 'warning' : 'success';
         } catch (Throwable $exception) {
             report($exception);
+            if (app()->environment('testing')) throw $exception;
             $run->forceFill(['status' => 'failed', 'failed_records' => $this->validationResult['eligible'], 'report' => ['errors' => [['row' => 0, 'message' => 'The import could not be completed. See the application log for details.']], 'dry_run' => $this->validationSummary()], 'completed_at' => now()])->save();
             $this->applyCompletedRun($run);
             $this->addError('import', 'The import could not be completed. No sensitive diagnostic details are shown here.');
@@ -424,7 +427,10 @@ final class DataManagement extends Component
         Gate::authorize('administration.system.manage');
         abort_if(Schema::hasTable('data_transfer_runs'), 409, 'Transfer history is already installed.');
         try {
-            $exit = Artisan::call('migrate', ['--force' => true, '--no-interaction' => true]);
+            $exit = Artisan::call('migrate', [
+                '--path' => 'database/migrations/2026_12_04_190000_create_data_transfer_runs_table.php',
+                '--force' => true, '--no-interaction' => true,
+            ]);
             if ($exit !== 0 || ! Schema::hasTable('data_transfer_runs')) throw new \RuntimeException('Pending migrations did not create the data transfer history table.');
             app(AuditLogger::class)->record('data_transfer.schema.migrated', null, [], ['table_ready' => true]);
             $this->notice = 'Pending migrations applied. The transfer wizard is ready.';

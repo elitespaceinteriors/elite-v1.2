@@ -198,7 +198,7 @@ final class DataTransferWizardService
             $rowErrors = $entry['shape_valid'] ? $this->validateImportRow($module, $data) : ['This row has a different number of columns than the selected header row.'];
             if ($rowErrors !== []) {
                 $invalid++;
-                if (count($errorRows) < 200) $errorRows[] = ['row' => $entry['row'], 'errors' => $rowErrors];
+                $errorRows[] = ['row' => $entry['row'], 'errors' => $rowErrors];
                 $rowStatus = 'invalid';
             } else {
                 $valid++;
@@ -213,7 +213,7 @@ final class DataTransferWizardService
                 }
             }
 
-            if (count($preview) < 100) $preview[] = ['number' => $entry['row'], 'data' => $data, 'status' => $rowStatus, 'errors' => $rowErrors];
+            $preview[] = ['number' => $entry['row'], 'data' => $data, 'status' => $rowStatus, 'errors' => $rowErrors];
         }
 
         return [

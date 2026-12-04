@@ -3,11 +3,13 @@
 namespace Tests\Feature;
 
 use App\Models\DataTransferRun;
+use App\Models\MboqItem;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\DataTransferWizardService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -53,6 +55,30 @@ final class DataTransferWizardTest extends TestCase
         $this->assertSame(1, $result['invalid']);
         $this->assertSame(1, $result['eligible']);
         $this->assertDatabaseMissing('mboq_items', ['item_code' => 'SYN-WIZ-1']);
+    }
+
+    public function test_confirmed_wizard_import_creates_new_pending_rate_item(): void
+    {
+        $this->actingAs($this->admin());
+
+        $wizard = Livewire::test(\App\Livewire\DataManagement::class)
+            ->set('upload', UploadedFile::fake()->createWithContent('items.csv', "item_code,title\nSYN-WIZ-CONFIRM,Wizard confirmed item\n"))
+            ->call('continueStep')
+            ->call('continueStep')
+            ->call('continueStep')
+            ->assertSee('no database records have been modified');
+
+        $this->assertDatabaseMissing('mboq_items', ['item_code' => 'SYN-WIZ-CONFIRM']);
+        $wizard->call('importValidated')->assertSet('validationResult.import_result.successful', 1);
+
+        $this->assertDatabaseHas('mboq_items', [
+            'item_code' => 'SYN-WIZ-CONFIRM', 'approval_status' => 'pending',
+            'historical_rate' => null, 'reviewed_rate' => null,
+        ]);
+        $this->assertDatabaseHas('data_transfer_runs', [
+            'module_key' => 'mboq_items', 'direction' => 'import', 'status' => 'completed',
+            'successful_records' => 1,
+        ]);
     }
 
     public function test_quotation_and_purchase_order_exports_are_visible_only_to_authorized_users(): void

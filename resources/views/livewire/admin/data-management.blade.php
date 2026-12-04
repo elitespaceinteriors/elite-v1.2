@@ -202,7 +202,6 @@
                             @empty<tr><td colspan="{{ count($importFields) + 3 }}" class="empty-state">No rows match this filter.</td></tr>@endforelse
                         </tbody></table>
                     </div>
-                    @if(($summary['invalid'] ?? 0) > count($summary['errors'] ?? []))<p class="help-text mt-2">The downloadable report contains the first {{ count($summary['errors']) }} detailed validation errors. Totals include every row.</p>@endif
                     @error('import')<p class="field-error" role="alert">{{ $message }}</p>@enderror
                     <div class="transfer-export-confirm">
                         <div><strong>{{ number_format($summary['eligible'] ?? 0) }} records are eligible to import</strong><p>Importing adds new records only. Duplicates are skipped and existing records are never overwritten.</p></div>
