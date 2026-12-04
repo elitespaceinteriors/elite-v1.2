@@ -196,7 +196,8 @@ final class BackupManagerService
 
     private function createDirectoryZip(string $zipPath): void
     {
-        $root = base_path();
+        $root = rtrim((string) config('backups.directory_source', base_path()), '/\\');
+        if (! is_dir($root)) throw new RuntimeException('The configured application directory is unavailable for backup.');
         $zip = new ZipArchive();
         if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) throw new RuntimeException('Unable to open the full-directory ZIP archive.');
         $files = 0;

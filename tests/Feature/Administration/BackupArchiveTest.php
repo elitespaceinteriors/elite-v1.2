@@ -6,6 +6,7 @@ use App\Models\BackupDestination;
 use App\Services\BackupManagerService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 use ZipArchive;
 
@@ -16,6 +17,11 @@ final class BackupArchiveTest extends TestCase
     public function test_manual_backup_creates_all_three_archives_and_uploads_to_a_validated_destination(): void
     {
         if (! class_exists(ZipArchive::class)) self::markTestSkipped('ZipArchive extension is required.');
+        $fixtureRoot = storage_path('framework/testing/backup-fixture-'.Str::uuid());
+        mkdir($fixtureRoot, 0700, true);
+        file_put_contents($fixtureRoot.'/index.php', '<?php return "synthetic";');
+        file_put_contents($fixtureRoot.'/.env', 'APP_KEY=synthetic-not-a-secret');
+        config(['backups.directory_source' => $fixtureRoot]);
         Storage::fake('backup_remote');
         config(['filesystems.disks.backup_remote.driver' => 's3']);
         $destination = BackupDestination::query()->create([
@@ -40,5 +46,13 @@ final class BackupArchiveTest extends TestCase
         self::assertSame(3, $run->destination_results[$destination->id]['files']);
         self::assertTrue($run->destination_results[$destination->id]['ok']);
         self::assertFalse($run->destination_results[$unavailable->id]['ok']);
+        $directory = new ZipArchive();
+        self::assertTrue($directory->open($run->artifacts()->where('kind', 'directory')->value('local_path')));
+        self::assertNotFalse($directory->getFromName('index.php'));
+        self::assertSame('APP_KEY=synthetic-not-a-secret', $directory->getFromName('.env'));
+        $directory->close();
+        @unlink($fixtureRoot.'/index.php');
+        @unlink($fixtureRoot.'/.env');
+        @rmdir($fixtureRoot);
     }
 }
