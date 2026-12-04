@@ -1,0 +1,115 @@
+# UI/UX specification — Elite MBOQ
+
+**Status:** Authoritative Phase 1 contract; implementation must conform.  
+**Audience:** Estimators, reviewers, managers, and administrators using a private commercial workspace.
+
+## Product and interaction goals
+
+- Make daily catalog review and quotation preparation fast, predictable, and legible.
+- Keep long BOQs usable without forcing navigation away from the editor.
+- Use consistent names and placement for actions, filters, statuses, errors, and save state.
+- Prefer dense, scannable work surfaces over decorative dashboard cards.
+- Make permission limits clear without exposing inaccessible records or controls.
+- Support keyboard operation and readable focus indicators throughout.
+
+## User groups and working context
+
+- Estimator: search the catalog, inspect rate state, assemble and save a quotation draft.
+- Reviewer: inspect rates and quotation work and take only explicitly granted review actions.
+- Manager: resume work and inspect commercial registers within effective scope.
+- Administrator: manage users, configurable roles, permission overrides, and system configuration.
+
+People may have multiple roles. Every displayed record and action must also pass server-side authorization. View-only and disabled states must explain the required permission where safe.
+
+## Navigation and shell
+
+### Data Management transfer wizard
+
+The Administration > Data Management content area uses a four-step Import/Export wizard inside the existing authenticated workspace shell. Import presents module cards followed by one shared upload area, field mapping, fixed add-only rules and a server-side dry-run review before confirmation. Export presents module/scope selection, field selection and ordering, a summary and record preview before generating a private CSV. A compact recent-transfer table below the wizard shows real backend audit rows and permission-scoped detail/report/download actions. Only controls supported by the installed backend are displayed; the current supported format is CSV.
+
+Use Elite's restrained blue palette, white surfaces, light neutral workspace canvas, 8/12/16px radii, practical whitespace, accessible focus states and responsive stacking. Avoid repeating module upload forms or changing the persistent navigation/authentication shell.
+
+### Sidebar
+
+Persistent left navigation with compact mode and collapsible groups:
+
+- Dashboard
+- MBOQ: Items, Categories, Units, Rate review, Rate history
+- Quotations: Prepare quotation, Working drafts, Saved quotations, Purchase orders, Resources
+- Clients
+- Source management
+- Administration: Users, Roles, Permissions, Commercial settings, System settings, Audit logs, System health
+
+Render a destination only if the signed-in user's effective permission allows it. A direct URL must still be protected. Preserve expanded/collapsed preference per user.
+
+### Top bar
+
+Show the current page title and useful breadcrumbs, contextual actions, an optional global search, save state in editing contexts, and the user menu with sign-out. Do not repeat the full sidebar navigation here.
+
+### Main workspace
+
+Use a stable page header: title and short contextual description at left, primary action at right, then toolbar/filter content, then main content. At narrow widths collapse the sidebar behind a labeled control and let wide tables scroll horizontally without hiding their key actions.
+
+## Screen contracts
+
+1. **Dashboard:** compact resume-work links and permission-filtered counts/activity. Avoid presenting synthetic records as real commercial data.
+2. **MBOQ item catalog:** server-side search, all/any keyword mode, category/unit/approval filters, sort, visible/resizeable columns, density/page size, sticky header, row selection, and stable pagination. Show source, rate basis, approval, and manual-lock state together where possible. Historical rates are not represented as approved current rates.
+3. **Item details:** inspect full specification, category, unit, source and rate state in a side panel or detail page. Keep catalog filters and scroll context on return.
+4. **Rate review:** show before/proposed values, source/date, review state and notes; review decisions are explicit and permission-checked.
+5. **Quotation editor:** dedicated workspace with searchable client selector, project/location, subject/reference, tax and terms; a line grid with editable quantity/rate/description/unit, add-item panel, custom lines, ordered rows, line actions, running totals, and a sticky summary. Autosave status and conflict/error state remain visible. Keyboard Tab navigation and focusable line actions are required. Do not open a modal for ordinary row edits.
+6. **Working drafts:** filter/search drafts, client/project context, owner and updated time, clear resume action, and empty/loading/error states.
+7. **Saved quotations:** searchable register with number/revision, client/subject, date, total, status, PO link, preparer, updated time, and authorized view/edit/revise/download actions.
+8. **Purchase orders:** register tied to the accepted quotation revision, with received date and a clear distinction between a customer-provided PO attachment and an internally generated record PDF.
+9. **Clients:** compact, searchable client/contact list with clear duplicate-checking and detail entry workflow.
+10. **User management:** account state, Entra identity, roles and last login; unauthorized/pending users cannot gain workspace access from sign-in alone.
+11. **Roles and permissions:** permission registry grouped by module; role assignment and user overrides; show inherited, direct override, effective result, and source/reason. Protect the final active Super Administrator.
+12. **System settings:** Phase 1 authentication/authorization-facing configuration with clear deployment-managed vs app-managed labeling. Phase 3 service settings are not to be built in Phase 1.
+
+## Data grid interaction
+
+- Render only the current server-side page; never send the entire catalog to the browser.
+- Debounce search and target Livewire updates to the relevant grid region.
+- Filters combine with AND between filter dimensions; keyword All/Any mode governs only search terms.
+- Sort indicators, active filters, result count, page size, and current page remain visible.
+- Use accessible sort and filter controls, visible selected-row state, keyboard focus, and an explicit reset-to-default action.
+- Persist table column and density preferences per user only after authentication.
+- Every workspace data table supports resizing each column with a pointer or keyboard. Keep a usable minimum width, retain horizontal scrolling inside the table container, and expose a reset-to-default-width action after a user changes a width. Store width preferences in browser storage scoped to the signed-in user and table; never store them for a guest.
+- Preserve filter state and scroll when opening and closing a row detail panel.
+
+## Quotation editor interaction
+
+- Tab advances through editable cells in a row and then to the next row; arrow keys do not steal normal text editing.
+- Quantity, rate and computed amount use decimal-safe server-side representations. The visible prototype may use synthetic values only.
+- Drag reorder has keyboard-accessible move-up/move-down alternatives.
+- Duplicate and remove actions are attached to the row. Removal offers an undo toast for draft-only UI interactions; avoid repeated modal confirmation.
+- Custom columns and long descriptions stay readable via overflow/expansion, not clipped text.
+- Autosave shows Saving, Saved with timestamp, Offline/Retry, or Conflict. Never imply saved before persistence confirms it.
+- Warn before leaving only when unsaved work exists; offer a direct save/retry path.
+
+## Content, status, and feedback
+
+- Use explicit labels, not color alone, for Approved, Review, historical, locked, pending, disabled, and error states.
+- Inline validation appears beside the field and in an accessible summary when submission fails.
+- Toasts announce recoverable successes/failures and disappear without stealing focus.
+- Empty states state what the view contains and offer a permission-appropriate next action.
+- Loading skeletons preserve the expected content shape; avoid blocking full-page spinners for targeted updates.
+- Destructive or commercially consequential actions use a concise confirmation that names the record and consequence.
+
+## Responsive and accessible behavior
+
+- Desktop-first at 1280px and wider, while remaining operable at tablet and phone widths.
+- At smaller widths, move filters to a disclosure panel and retain primary actions and record identity.
+- Meet WCAG 2.2 AA as the target: semantic landmarks, headings, labels, keyboard access, focus visibility, contrast, status announcements, and reduced-motion support.
+- Never use color as the only signal. Respect reduced motion and browser zoom.
+
+## Prototype and data integrity
+
+Prototypes must be clearly labeled as preview/demo data; use synthetic names, IDs, amounts and quotations. Do not reproduce customer names, line items, or prices from export files. The component showcase remains disabled unless `UI_SHOWCASE_ENABLED=true`; when enabled, both its route and navigation require `administration.system.manage`.
+
+## Verification checklist
+
+- Sidebar collapse, group expansion, permission-hidden destinations, responsive navigation.
+- Search/filter/sort/page interactions with stable context and loading/error states.
+- Editor row add/edit/duplicate/remove/reorder, totals, save/error/conflict states, keyboard operation.
+- User role and direct override displays, including explicit deny and final-admin protection states.
+- Browser console and server-side authorization checks; screenshots of the key work surfaces.

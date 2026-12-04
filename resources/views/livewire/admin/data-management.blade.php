@@ -159,7 +159,7 @@
                 <div class="transfer-rules-grid">
                     <article class="transfer-rule"><span class="transfer-rule-mark">✓</span><div><strong>Skip existing records</strong><p>Duplicates are detected using the module’s existing unique key. No automatic updates are supported.</p></div></article>
                     <article class="transfer-rule"><span class="transfer-rule-mark">✓</span><div><strong>Ignore unmapped columns</strong><p>Only fields mapped in Step 2 reach the importer. Other spreadsheet columns are discarded.</p></div></article>
-                    <article class="transfer-rule"><span class="transfer-rule-mark">✓</span><div><strong>Preserve blank values</strong><p>Blank cells become null and follow the existing module validation rules.</p></div></article>
+                    <article class="transfer-rule"><span class="transfer-rule-mark">✓</span><div><strong>Treat blank cells as empty</strong><p>Blank cells become null and follow the existing module validation rules.</p></div></article>
                     @if($moduleKey === 'mboq_items')<article class="transfer-rule"><span class="transfer-rule-mark">✓</span><div><strong>Rate review remains required</strong><p>Rates and approval state cannot be imported. New MBOQ items enter the existing pending-rate review flow.</p></div></article>@endif
                     @if($moduleKey === 'users')<article class="transfer-rule"><span class="transfer-rule-mark">✓</span><div><strong>New users remain pending</strong><p>The CSV cannot set passwords, Entra identities, roles, or permissions.</p></div></article>@endif
                     @if($moduleKey === 'clients')<article class="transfer-rule"><span class="transfer-rule-mark">✓</span><div><strong>Match client records safely</strong><p>Existing GSTIN values are skipped. Contact data must be a valid JSON array in the contacts_json field.</p></div></article>@endif
@@ -246,11 +246,11 @@
                     @foreach($exportFields as $fieldKey)
                         @php($field = $moduleFields[$fieldKey])
                         @php($isRequired = in_array($fieldKey, $requiredExportFields, true))
-                        <label class="transfer-field-option" wire:key="export-field-{{ $fieldKey }}">
-                            <input type="checkbox" value="{{ $fieldKey }}" wire:model.live="selectedFields" @disabled($isRequired)>
-                            <span><strong>{{ $field['label'] }}</strong><small>{{ $fieldKey }}{{ $isRequired ? ' · identifier' : '' }}</small></span>
+                        <div class="transfer-field-option" wire:key="export-field-{{ $fieldKey }}">
+                            <input id="export-field-{{ $fieldKey }}" type="checkbox" value="{{ $fieldKey }}" wire:model.live="selectedFields" @disabled($isRequired)>
+                            <label for="export-field-{{ $fieldKey }}"><strong>{{ $field['label'] }}</strong><small>{{ $fieldKey }}{{ $isRequired ? ' · identifier' : '' }}</small></label>
                             @if(in_array($fieldKey, $selectedFields, true))<span class="transfer-field-order"><button type="button" aria-label="Move {{ $field['label'] }} up" wire:click.prevent="reorderField('{{ $fieldKey }}','up')">↑</button><button type="button" aria-label="Move {{ $field['label'] }} down" wire:click.prevent="reorderField('{{ $fieldKey }}','down')">↓</button></span>@endif
-                        </label>
+                        </div>
                     @endforeach
                 </div>
                 @error('selectedFields')<p class="field-error" role="alert">{{ $message }}</p>@enderror
@@ -299,7 +299,7 @@
     </section>
 
     <section class="transfer-history" aria-labelledby="transfer-history-title">
-        <div class="transfer-history-heading"><div><h2 id="transfer-history-title">Recent Transfers</h2><p>Completed and failed transfers are recorded here with their actor, counts and results.</p></div><span class="transfer-history-link">Transfer history · {{ number_format($history instanceof \Illuminate\Pagination\LengthAwarePaginator ? $history->total() : 0) }}</span></div>
+        <div class="transfer-history-heading"><div><h2 id="transfer-history-title">Recent Transfers</h2><p>Completed and failed transfers are recorded here with their actor, counts and results.</p></div><a class="transfer-history-link" href="#transfer-history-title">View all transfers · {{ number_format($history instanceof \Illuminate\Pagination\LengthAwarePaginator ? $history->total() : 0) }}</a></div>
         <div class="transfer-history-filters">
             <label class="field"><span class="field-label">Search file name</span><input class="input" type="search" wire:model.live.debounce.350ms="historySearch" wire:change="updateHistoryFilters" placeholder="Search transfers"></label>
             <label class="field"><span class="field-label">Direction</span><select class="select" wire:model.live="historyDirection" wire:change="updateHistoryFilters"><option value="all">All directions</option><option value="import">Import</option><option value="export">Export</option></select></label>

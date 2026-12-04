@@ -1,0 +1,137 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\DataTransferRun;
+use App\Models\MboqItem;
+use App\Models\Permission;
+use App\Models\Role;
+use App\Models\User;
+use App\Services\DataTransferWizardService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+final class DataTransferWizardTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed();
+    }
+
+    public function test_module_cards_are_permission_scoped_and_hide_sensitive_rate_fields(): void
+    {
+        $user = $this->userWithPermissions(['mboq.items.view', 'clients.view']);
+        $modules = app(DataTransferWizardService::class)->definitions($user);
+
+        $this->assertArrayHasKey('mboq_items', $modules);
+        $this->assertArrayHasKey('clients', $modules);
+        $this->assertArrayNotHasKey('users', $modules);
+        $this->assertArrayNotHasKey('historical_rate', $modules['mboq_items']['fields']);
+        $this->assertArrayNotHasKey('saved_quotations', $modules);
+    }
+
+    public function test_import_dry_run_maps_rows_and_does_not_write_database_records(): void
+    {
+        $admin = $this->admin();
+        $this->actingAs($admin);
+        $path = tempnam(sys_get_temp_dir(), 'elite-transfer-');
+        file_put_contents($path, "item_code,title,ignored\nSYN-WIZ-1,Wizard item,discard this\nSYN-WIZ-1,Duplicate in file,discard this\nSYN-WIZ-BAD,,discard this\n");
+
+        try {
+            $result = app(DataTransferWizardService::class)->validateImport('mboq_items', $path, 1, [0 => 'item_code', 1 => 'title', 2 => 'skip']);
+        } finally {
+            @unlink($path);
+        }
+
+        $this->assertSame(3, $result['total']);
+        $this->assertSame(2, $result['valid']);
+        $this->assertSame(1, $result['duplicates']);
+        $this->assertSame(1, $result['invalid']);
+        $this->assertSame(1, $result['eligible']);
+        $this->assertDatabaseMissing('mboq_items', ['item_code' => 'SYN-WIZ-1']);
+    }
+
+    public function test_confirmed_wizard_import_creates_new_pending_rate_item(): void
+    {
+        $this->actingAs($this->admin());
+
+        $wizard = Livewire::test(\App\Livewire\DataManagement::class)
+            ->set('upload', UploadedFile::fake()->createWithContent('items.csv', "item_code,title\nSYN-WIZ-CONFIRM,Wizard confirmed item\n"))
+            ->call('continueStep')
+            ->call('continueStep')
+            ->call('continueStep')
+            ->assertSee('no database records have been modified');
+
+        $this->assertDatabaseMissing('mboq_items', ['item_code' => 'SYN-WIZ-CONFIRM']);
+        $wizard->call('importValidated')->assertSet('validationResult.import_result.successful', 1);
+
+        $this->assertDatabaseHas('mboq_items', [
+            'item_code' => 'SYN-WIZ-CONFIRM', 'approval_status' => 'pending',
+            'historical_rate' => null, 'reviewed_rate' => null,
+        ]);
+        $this->assertDatabaseHas('data_transfer_runs', [
+            'module_key' => 'mboq_items', 'direction' => 'import', 'status' => 'completed',
+            'successful_records' => 1,
+        ]);
+    }
+
+    public function test_quotation_and_purchase_order_exports_are_visible_only_to_authorized_users(): void
+    {
+        $user = $this->userWithPermissions(['quotations.view_own', 'purchase_orders.view']);
+        $modules = app(DataTransferWizardService::class)->definitions($user);
+
+        $this->assertArrayHasKey('saved_quotations', $modules);
+        $this->assertArrayHasKey('purchase_orders', $modules);
+        $this->assertFalse($modules['saved_quotations']['can_import']);
+        $this->assertFalse($modules['purchase_orders']['can_import']);
+        $this->assertNotContains('password', array_keys($modules['users']['fields'] ?? []));
+    }
+
+    public function test_export_mode_renders_real_modules_and_records_have_private_download_permissions(): void
+    {
+        $admin = $this->admin();
+        $this->actingAs($admin);
+
+        Livewire::test(\App\Livewire\DataManagement::class)
+            ->call('changeMode', 'export')
+            ->assertSee('Choose a data module')
+            ->assertSee('Saved Quotations')
+            ->assertSee('Purchase Orders')
+            ->assertSee('CSV format');
+
+        $run = DataTransferRun::query()->create([
+            'run_token' => (string) \Illuminate\Support\Str::uuid(), 'performed_by' => $admin->id,
+            'module_key' => 'users', 'direction' => 'export', 'format' => 'csv', 'file_name' => 'private.csv',
+            'private_file_path' => 'data-transfers/exports/private.csv', 'status' => 'completed',
+        ]);
+        Storage::disk('local')->put('data-transfers/exports/private.csv', "email\nowner@example.test\n");
+
+        $otherUser = $this->userWithPermissions(['clients.view']);
+        $this->actingAs($otherUser);
+        $this->expectException(\Symfony\Component\HttpKernel\Exception\HttpException::class);
+        app(\App\Livewire\DataManagement::class)->downloadExport($run->id);
+    }
+
+    private function admin(): User
+    {
+        $user = User::factory()->create(['status' => 'active', 'local_admin' => true]);
+        $user->roles()->attach(Role::query()->where('is_super_admin', true)->firstOrFail());
+        return $user;
+    }
+
+    /** @param list<string> $permissionKeys */
+    private function userWithPermissions(array $permissionKeys): User
+    {
+        $user = User::factory()->create(['status' => 'active', 'local_admin' => true]);
+        $role = Role::query()->where('slug', 'viewer')->firstOrFail();
+        $role->permissions()->sync(Permission::query()->whereIn('key', $permissionKeys)->pluck('id'));
+        $user->roles()->attach($role);
+        return $user;
+    }
+}

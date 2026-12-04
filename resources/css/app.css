@@ -182,7 +182,7 @@ button { cursor: pointer; }
 .transfer-format-card p { margin: 3px 0 0; color: var(--transfer-muted); font-size: 10px; }
 .transfer-field-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; }
 .transfer-field-option { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 9px 10px; border: 1px solid #e5eaf1; border-radius: 8px; }
-.transfer-field-option > span:nth-child(2) { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.transfer-field-option > label { display: grid; flex: 1; gap: 2px; min-width: 0; cursor: pointer; }
 .transfer-field-option strong { overflow: hidden; color: #344762; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .transfer-field-option small { color: var(--transfer-muted); font-size: 10px; }
 .transfer-field-option input { accent-color: var(--transfer-blue); }

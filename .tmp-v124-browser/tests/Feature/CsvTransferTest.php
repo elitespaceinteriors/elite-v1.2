@@ -1,0 +1,205 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\BillingUnit;
+use App\Models\Client;
+use App\Models\MboqCategory;
+use App\Models\MboqItem;
+use App\Models\Permission;
+use App\Models\Role;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Tests\TestCase;
+
+class CsvTransferTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed();
+    }
+
+    public function test_application_timezone_is_taken_from_the_environment(): void
+    {
+        $this->assertSame('Asia/Kolkata', config('app.timezone'));
+        $this->assertSame('Asia/Kolkata', date_default_timezone_get());
+    }
+
+    public function test_sample_downloads_and_authorized_exports_are_csv(): void
+    {
+        $admin = $this->admin();
+        $this->actingAs($admin);
+        foreach ([
+            'mboq.items.csv-sample', 'catalog.categories.csv-sample', 'catalog.units.csv-sample',
+            'clients.csv-sample', 'admin.users.csv-sample',
+        ] as $route) {
+            $response = $this->get(route($route));
+            $response->assertOk()->assertHeader('content-type', 'text/csv; charset=UTF-8');
+            $this->assertStringContainsString(',', $response->streamedContent());
+        }
+
+        $item = MboqItem::query()->create(['item_code' => 'SYN-EXPORT-1', 'title' => 'Synthetic export row', 'historical_rate' => '42.5000']);
+        $itemCsv = $this->get(route('mboq.items.csv-export'))->assertOk()->streamedContent();
+        $this->assertStringContainsString('historical_rate', $itemCsv);
+        $this->assertStringContainsString('42.5000', $itemCsv);
+        $this->assertStringContainsString('contacts_json', $this->get(route('clients.csv-export'))->streamedContent());
+        $usersCsv = $this->get(route('admin.users.csv-export'))->streamedContent();
+        $this->assertStringContainsString('email,status', $usersCsv);
+        $this->assertStringNotContainsString('permission_overrides', $usersCsv);
+        $this->assertStringNotContainsString('entra_tenant_id', $usersCsv);
+        $this->assertStringNotContainsString('roles', $usersCsv);
+        $this->assertNotNull($item->id);
+    }
+
+    public function test_every_downloaded_sample_template_can_be_imported(): void
+    {
+        $this->actingAs($this->admin());
+        $templates = [
+            ['mboq.items.csv-sample', 'mboq.items.csv-import', 'items.csv', 'mboq.items'],
+            ['catalog.categories.csv-sample', 'catalog.categories.csv-import', 'categories.csv', 'mboq.configuration'],
+            ['catalog.units.csv-sample', 'catalog.units.csv-import', 'units.csv', 'mboq.configuration'],
+            ['clients.csv-sample', 'clients.csv-import', 'clients.csv', 'clients'],
+            ['admin.users.csv-sample', 'admin.users.csv-import', 'users.csv', 'admin.users'],
+        ];
+        foreach ($templates as [$sampleRoute, $importRoute, $filename, $returnRoute]) {
+            $sample = $this->get(route($sampleRoute))->assertOk()->streamedContent();
+            $this->from(route($returnRoute))->post(route($importRoute), ['file' => UploadedFile::fake()->createWithContent($filename, $sample)])
+                ->assertRedirect(route($returnRoute))
+                ->assertSessionHas('csv_summary', fn (array $summary): bool => $summary['failed'] === 0 && $summary['imported'] + $summary['skipped'] === 1);
+        }
+    }
+
+    public function test_item_import_validates_rows_skips_duplicates_and_keeps_new_items_unapproved(): void
+    {
+        $this->actingAs($this->admin());
+        MboqItem::query()->create(['item_code' => 'SYN-DUP-1', 'title' => 'Existing synthetic item']);
+        $csv = "item_code,legacy_identifier,title,description,category_slug,unit_code,internal_notes\n"
+            .'SYN-NEW-1,,Synthetic new item,Imported description,,,Imported note' . "\n"
+            .'SYN-DUP-1,,Duplicate item,,,, ' . "\n"
+            ."SYN-BAD-1,,,,,,\n";
+        $response = $this->from(route('mboq.items'))->post(route('mboq.items.csv-import'), ['file' => UploadedFile::fake()->createWithContent('items.csv', $csv)]);
+        $response->assertRedirect(route('mboq.items'));
+        $response->assertSessionHas('csv_summary', fn (array $summary): bool => $summary['imported'] === 1 && $summary['failed'] === 1 && $summary['skipped'] === 1);
+        $this->assertDatabaseHas('mboq_items', ['item_code' => 'SYN-NEW-1', 'approval_status' => 'pending', 'historical_rate' => null, 'reviewed_rate' => null]);
+
+        $this->from(route('mboq.items'))->post(route('mboq.items.csv-import'), ['file' => UploadedFile::fake()->createWithContent('bad-header.csv', "item_code,title\nSYN-X,Short file\n")])->assertRedirect(route('mboq.items'))->assertSessionHasErrors('file');
+    }
+
+    public function test_reference_imports_validate_and_skip_existing_keys(): void
+    {
+        $this->actingAs($this->admin());
+        MboqCategory::query()->create(['name' => 'Existing sample', 'slug' => 'existing-sample']);
+        $categoryCsv = "name,slug,is_active,sort_order\nNew sample,new-sample,true,5\nExisting sample,existing-sample,true,6\nBad category,,nope,7\n";
+        $this->from(route('mboq.configuration'))->post(route('catalog.categories.csv-import'), ['file' => UploadedFile::fake()->createWithContent('categories.csv', $categoryCsv)])
+            ->assertRedirect(route('mboq.configuration'))
+            ->assertSessionHas('csv_summary', fn (array $summary): bool => $summary['imported'] === 1 && $summary['failed'] === 1 && $summary['skipped'] === 1);
+        $this->assertDatabaseHas('mboq_categories', ['slug' => 'new-sample', 'is_active' => true]);
+
+        BillingUnit::query()->create(['code' => 'EA', 'label' => 'Each']);
+        $unitCsv = "code,label,is_active\nBOX,Box,true\nEA,Each,true\n\n";
+        $this->from(route('mboq.configuration'))->post(route('catalog.units.csv-import'), ['file' => UploadedFile::fake()->createWithContent('units.csv', $unitCsv)])
+            ->assertRedirect(route('mboq.configuration'))
+            ->assertSessionHas('csv_summary', fn (array $summary): bool => $summary['imported'] === 1 && $summary['skipped'] === 2);
+        $this->assertDatabaseHas('billing_units', ['code' => 'BOX', 'label' => 'Box']);
+    }
+
+    public function test_client_import_keeps_contacts_and_skips_matching_gstin(): void
+    {
+        $this->actingAs($this->admin());
+        Client::query()->create(['company_name' => 'Existing synthetic client', 'gstin' => '27ABCDE1234F1Z5']);
+        $contacts = json_encode([['name' => 'Example Contact', 'email' => 'contact@example.com', 'phone' => '555-0100', 'is_primary' => true, 'notes' => 'Synthetic note']], JSON_THROW_ON_ERROR);
+        $csv = "company_name,legacy_identifier,billing_address,site_address,gstin,internal_remarks,contacts_json\n"
+            .'New synthetic client,EX-1,Billing,Site,,Note,'.'"'.str_replace('"', '""', $contacts).'"' . "\n"
+            ."Duplicate GSTIN,,Billing,Site,27ABCDE1234F1Z5,,[]\n"
+            ."Bad contact,,Billing,Site,,,\"not-json\"\n";
+        $this->from(route('clients'))->post(route('clients.csv-import'), ['file' => UploadedFile::fake()->createWithContent('clients.csv', $csv)])
+            ->assertRedirect(route('clients'))
+            ->assertSessionHas('csv_summary', fn (array $summary): bool => $summary['imported'] === 1 && $summary['failed'] === 1 && $summary['skipped'] === 1);
+        $client = Client::query()->where('company_name', 'New synthetic client')->firstOrFail();
+        $this->assertDatabaseHas('client_contacts', ['client_id' => $client->id, 'name' => 'Example Contact', 'is_primary' => true]);
+    }
+
+    public function test_user_import_creates_pending_roleless_accounts_and_requires_manage_permission(): void
+    {
+        $admin = $this->admin();
+        $csv = "name,email\nSynthetic Pending,synthetic.pending@example.com\nSynthetic Pending,synthetic.pending@example.com\nInvalid Email,not-an-email\n";
+        $this->actingAs($admin)->from(route('admin.users'))->post(route('admin.users.csv-import'), ['file' => UploadedFile::fake()->createWithContent('users.csv', $csv)])
+            ->assertRedirect(route('admin.users'))
+            ->assertSessionHas('csv_summary', fn (array $summary): bool => $summary['imported'] === 1 && $summary['failed'] === 1 && $summary['skipped'] === 1);
+        $user = User::query()->where('email', 'synthetic.pending@example.com')->firstOrFail();
+        $this->assertSame('pending', $user->status);
+        $this->assertSame(0, $user->roles()->count());
+        $this->assertNull($user->entra_object_id);
+
+        $viewer = User::factory()->create(['status' => 'active', 'entra_tenant_id' => '11111111-1111-4111-8111-111111111111', 'entra_object_id' => '22222222-2222-4222-8222-222222222222']);
+        $role = Role::query()->where('slug', 'viewer')->firstOrFail();
+        $role->permissions()->sync(Permission::query()->where('key', 'administration.users-or-permissions.manage')->pluck('id'));
+        $viewer->roles()->attach($role);
+        $this->actingAs($viewer)->post(route('admin.users.csv-import'), ['file' => UploadedFile::fake()->createWithContent('users.csv', "name,email\nNo Permission,no.permission@example.com\n")])->assertForbidden();
+    }
+
+    public function test_item_exports_hide_rates_without_rate_permission(): void
+    {
+        MboqItem::query()->create(['item_code' => 'SYN-PRIVATE-RATE', 'title' => 'Synthetic restricted rate', 'historical_rate' => '987.6500']);
+        $user = User::factory()->create(['status' => 'active', 'entra_tenant_id' => '11111111-1111-4111-8111-111111111111', 'entra_object_id' => '33333333-3333-4333-8333-333333333333']);
+        $role = Role::query()->where('slug', 'estimator')->firstOrFail();
+        $role->permissions()->sync(Permission::query()->whereIn('key', ['mboq.items.view'])->pluck('id'));
+        $user->roles()->attach($role);
+        $response = $this->actingAs($user)->get(route('mboq.items.csv-export'));
+        $content = $response->assertOk()->streamedContent();
+        $this->assertStringNotContainsString('historical_rate', $content);
+        $this->assertStringNotContainsString('987.6500', $content);
+    }
+
+    public function test_csv_routes_enforce_view_and_import_permissions_independently(): void
+    {
+        $catalogViewer = $this->userWithPermissions(['mboq.items.view']);
+        $this->actingAs($catalogViewer)->get(route('mboq.items.csv-export'))->assertOk();
+        $this->get(route('mboq.items.csv-sample'))->assertOk();
+        $this->post(route('mboq.items.csv-import'), ['file' => UploadedFile::fake()->createWithContent('items.csv', "item_code,legacy_identifier,title,description,category_slug,unit_code,internal_notes\nX,,X,,,,\n")])->assertForbidden();
+        $this->get(route('clients.csv-export'))->assertForbidden();
+
+        $clientViewer = $this->userWithPermissions(['clients.view']);
+        $this->actingAs($clientViewer)->get(route('clients.csv-export'))->assertOk();
+        $this->post(route('clients.csv-import'), ['file' => UploadedFile::fake()->createWithContent('clients.csv', "company_name,legacy_identifier,billing_address,site_address,gstin,internal_remarks,contacts_json\nX,,,,,,\n")])->assertForbidden();
+
+        $permissionManager = $this->userWithPermissions(['administration.permissions.manage']);
+        $this->actingAs($permissionManager)->get(route('admin.users.csv-export'))->assertOk();
+        $this->post(route('admin.users.csv-import'), ['file' => UploadedFile::fake()->createWithContent('users.csv', "name,email\nX,x@example.com\n")])->assertForbidden();
+        $this->get(route('catalog.categories.csv-export'))->assertForbidden();
+    }
+
+    public function test_resources_route_is_open_to_permitted_users_only(): void
+    {
+        $resourceViewer = $this->userWithPermissions(['resources.view']);
+        $this->actingAs($resourceViewer)->get(route('resources.library'))->assertOk()->assertSee('Resources');
+
+        $unauthorized = $this->userWithPermissions([]);
+        $this->actingAs($unauthorized)->get(route('resources.library'))->assertForbidden();
+
+        $rules = file_get_contents(base_path('.htaccess'));
+        $this->assertStringContainsString('RewriteRule ^resources/?$ public/index.php [L,NC]', $rules);
+        $this->assertStringContainsString('resources|routes', $rules);
+    }
+
+    private function admin(): User
+    {
+        $user = User::factory()->create(['status' => 'active', 'local_admin' => true, 'entra_tenant_id' => '11111111-1111-4111-8111-111111111111', 'entra_object_id' => fake()->uuid()]);
+        $user->roles()->attach(Role::query()->where('is_super_admin', true)->firstOrFail());
+        return $user;
+    }
+
+    /** @param list<string> $permissionKeys */
+    private function userWithPermissions(array $permissionKeys): User
+    {
+        $user = User::factory()->create(['status' => 'active', 'entra_tenant_id' => '11111111-1111-4111-8111-111111111111', 'entra_object_id' => fake()->uuid()]);
+        $role = Role::query()->where('slug', 'viewer')->firstOrFail();
+        $role->permissions()->sync(Permission::query()->whereIn('key', $permissionKeys)->pluck('id'));
+        $user->roles()->attach($role);
+        return $user;
+    }
+}

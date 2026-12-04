@@ -39,7 +39,7 @@ final class DataManagementTest extends TestCase
         $this->actingAs($user->fresh())
             ->get('/admin/data-management')
             ->assertOk()
-            ->assertSee('Import &amp; Export Wizard')
+            ->assertSee('Import & Export Wizard')
             ->assertSee('MBOQ Items')
             ->assertSee('Catalog Categories')
             ->assertSee('Billing Units')
