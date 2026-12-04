@@ -23,6 +23,12 @@ class CsvTransferTest extends TestCase
         $this->seed();
     }
 
+    public function test_application_timezone_is_taken_from_the_environment(): void
+    {
+        $this->assertSame('Asia/Kolkata', config('app.timezone'));
+        $this->assertSame('Asia/Kolkata', date_default_timezone_get());
+    }
+
     public function test_sample_downloads_and_authorized_exports_are_csv(): void
     {
         $admin = $this->admin();

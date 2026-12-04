@@ -60,3 +60,13 @@
 
 - **Decision:** User explicitly approved implementation of Phases 2 and 3. Stop at the local phase gate; deployment and production data work are out of scope.
 - **State:** Implementation complete; browser acceptance remains outstanding and is reported separately.
+
+## D-013 — CSV import trust boundaries
+
+- **Decision:** CSV imports create new records only and skip existing unique keys. Item imports leave rates and approval pending. User imports create pending, roleless accounts and do not accept passwords, Entra identities, or permissions. Client duplicate handling follows the existing unique GSTIN constraint; matching company names without GSTIN remain allowed for separate entities.
+- **State:** Implemented in v1.2.1.
+
+## D-014 — Application timezone
+
+- **Decision:** Read Laravel's application timezone from `APP_TIMEZONE`; default fresh installations to `Asia/Kolkata`.
+- **State:** Implemented in v1.2.1; the deployment environment may select another valid IANA timezone.

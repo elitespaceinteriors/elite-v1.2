@@ -21,6 +21,7 @@ Route middleware and application services enforce permissions server-side. Recor
 | `mboq.sources.review` | Source and source review actions |
 | `resources.view`, `resources.manage` | Private resource listing/download and resource administration |
 | `clients.view`, `clients.manage` | Client and contact records |
+| CSV transfers | MBOQ export: `mboq.items.view` (rate columns additionally require `mboq.rates.view`); MBOQ import: `mboq.items.create`; catalog-reference transfers: `administration.system.manage`; client export/import: `clients.view` / `clients.manage`; user export/import: `administration.users-or-permissions.manage` / `administration.users.manage` |
 | `quotations.view_own`, `quotations.view_all` | Quotation register and record scope |
 | `quotations.create`, `quotations.edit_own`, `quotations.edit_all` | Draft creation and edit scope |
 | `quotations.override_rate` | Nonstandard rate override |
@@ -41,6 +42,7 @@ Route middleware and application services enforce permissions server-side. Recor
 - SMTP and Redis tests use deployment allowlists and reject private/reserved DNS addresses. Connections are pinned to the checked IP with TLS peer-name verification.
 - Unapproved rate warnings are visible in quotation review/issue flow. The hard-stop behavior is configurable; creator self-approval is configurable and disabled by default.
 - Files remain private. Controllers check download permission and record access before streaming and record a safe audit event.
+- CSV routes authorize downloads and imports independently. CSV import creates new records only; duplicates are skipped. User imports always create pending accounts with no Entra identity, role, password supplied by the file, or permission override. Item imports never set rate values or approval state.
 - Automated feature coverage includes identity, permission resolution, settings, resources, and quotation workflows. Continue expanding route-level denial coverage for PDFs, custom images, and PO attachments before production acceptance.
 
 ## Default role policy

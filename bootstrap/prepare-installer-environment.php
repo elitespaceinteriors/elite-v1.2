@@ -29,6 +29,7 @@ $initialValues = [
     'APP_KEY' => 'base64:'.base64_encode(random_bytes(32)),
     'APP_DEBUG' => 'false',
     'APP_URL' => 'https://localhost',
+    'APP_TIMEZONE' => 'Asia/Kolkata',
     'DB_CONNECTION' => 'sqlite',
     'SESSION_DRIVER' => 'file',
     'CACHE_STORE' => 'file',
