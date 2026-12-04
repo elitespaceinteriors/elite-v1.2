@@ -218,6 +218,7 @@ final class BackupManagerService
                 $bytes += $file->getSize();
                 if ($bytes > (int) config('backups.max_directory_bytes')) throw new RuntimeException('The project directory exceeds the configured backup size limit.');
                 if (! $zip->addFile($path, $relative)) throw new RuntimeException('Unable to add an application file to the directory archive.');
+                $zip->setCompressionName($relative, ZipArchive::CM_DEFLATE, 1);
             }
             if (! $zip->addFromString('backup-manifest.json', $this->manifest('full-directory'))) throw new RuntimeException('Unable to write the directory archive manifest.');
         } finally {
@@ -243,6 +244,8 @@ final class BackupManagerService
             foreach ($files as $name => $file) {
                 $added = is_file($file) ? $zip->addFile($file, $name) : $zip->addFromString($name, $file);
                 if (! $added) throw new RuntimeException('Unable to add a generated backup component.');
+                if (str_ends_with(strtolower($name), '.zip')) $zip->setCompressionName($name, ZipArchive::CM_STORE);
+                else $zip->setCompressionName($name, ZipArchive::CM_DEFLATE, 1);
             }
         } finally { $zip->close(); }
     }
