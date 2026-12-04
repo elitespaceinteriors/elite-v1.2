@@ -24,6 +24,7 @@ return new class extends Migration
         Schema::create('backup_runs', function (Blueprint $table): void {
             $table->id();
             $table->uuid('run_uuid')->unique();
+            $table->string('execution_key', 100)->unique();
             $table->string('schedule_type', 16)->index();
             $table->date('backup_date')->index();
             $table->string('status', 24)->index();
@@ -32,7 +33,6 @@ return new class extends Migration
             $table->timestamp('started_at');
             $table->timestamp('completed_at')->nullable();
             $table->timestamps();
-            $table->unique(['schedule_type', 'backup_date']);
         });
 
         Schema::create('backup_artifacts', function (Blueprint $table): void {

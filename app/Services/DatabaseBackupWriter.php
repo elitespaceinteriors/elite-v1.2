@@ -35,7 +35,7 @@ final class DatabaseBackupWriter
     private function tables(string $driver): array
     {
         if ($driver === 'mysql') {
-            return array_values(array_map(static fn (object $row): string => (string) $row->Tables_in_ . DB::connection()->getDatabaseName(), DB::select('SHOW TABLES')));
+            return array_values(array_map(static fn (object $row): string => (string) array_values((array) $row)[0], DB::select('SHOW FULL TABLES WHERE Table_type = ?', ['BASE TABLE'])));
         }
 
         return array_values(array_map(static fn (object $row): string => (string) $row->name,

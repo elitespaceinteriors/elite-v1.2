@@ -7,6 +7,7 @@ use App\Http\Middleware\EnsureApprovedAccount;
 use App\Http\Middleware\RequestCorrelationId;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Http\Request;
+use Illuminate\Console\Scheduling\Schedule;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -14,6 +15,10 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
+    ->withSchedule(function (Schedule $schedule): void {
+        $schedule->call(fn () => app(\App\Services\BackupManagerService::class)->runDue())
+            ->everyMinute()->withoutOverlapping(1440)->name('elite-backup-schedules');
+    })
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias(['approved' => EnsureApprovedAccount::class]);
         $middleware->append(RequestCorrelationId::class);

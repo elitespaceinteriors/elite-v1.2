@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 final class BackupRun extends Model
 {
-    protected $fillable = ['run_uuid', 'schedule_type', 'backup_date', 'status', 'failure_summary', 'destination_results', 'started_at', 'completed_at'];
+    protected $fillable = ['run_uuid', 'execution_key', 'schedule_type', 'backup_date', 'status', 'failure_summary', 'destination_results', 'started_at', 'completed_at'];
 
     protected function casts(): array
     {
