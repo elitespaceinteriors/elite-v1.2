@@ -131,7 +131,13 @@ final class BackupManager extends Component
     {
         $disks = [];
         foreach (config('filesystems.disks', []) as $name => $definition) {
-            if (in_array($definition['driver'] ?? '', config('backups.eligible_disk_drivers', []), true)) $disks[$name] = $name.' ('.strtoupper($definition['driver']).')';
+            if (! in_array($definition['driver'] ?? '', config('backups.eligible_disk_drivers', []), true)) continue;
+            try {
+                \Illuminate\Support\Facades\Storage::disk($name); // Hide configured drivers whose optional adapter is not installed.
+                $disks[$name] = $name.' ('.strtoupper($definition['driver']).')';
+            } catch (\Throwable) {
+                continue;
+            }
         }
         return $disks;
     }

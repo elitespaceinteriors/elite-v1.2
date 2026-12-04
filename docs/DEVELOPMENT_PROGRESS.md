@@ -1,7 +1,7 @@
 # Development progress
 
 **Current phase:** Phases 1, 2 and 3 implemented locally.
-**v1.2.2 status:** Backup management now has schedule/retention settings, destination validation, three archive types, scheduler integration, independent destination uploads, retention cleanup, notifications, and run history. Automated verification and a fresh v1.2.2 build are in progress; no live database, remote storage, mail service, or production host has been contacted.
+**v1.2.2 status:** Backup management now has schedule/retention settings, destination validation, three archive types, scheduler integration, independent destination uploads, retention cleanup, failure notifications, and run history. The full automated suite passes (**92 tests, 416 assertions**) and the Vite production asset build passes. The v1.2.2 package is being assembled; no live database, remote storage, mail service, or production host has been contacted.
 
 **Browser/access limitation:** CSV UI routes and authorization are feature-tested. `/resources` is tested for authorized 200 and unauthorized 403 responses, and the Apache exception is asserted in `.htaccess`; an actual Apache/Hostinger request to `/resources` and browser interaction with CSV controls have not yet been exercised for this release. Keyboard, accessibility and responsive acceptance remain outstanding.
 

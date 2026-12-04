@@ -37,4 +37,12 @@
 
 ## Current verification environment
 
+## v1.2.2 backup acceptance
+
+- WAMP PHP 8.3.37 synthetic SQLite suite: **92 tests, 416 assertions passed**. This includes schedule order/local-time checks, schedule and retention validation boundaries, all three generated ZIPs, `.env` presence in the full-directory snapshot, successful uploads to a fake remote disk, and proof that a failed destination does not block a valid destination.
+- PHP syntax checks passed for all new backup services, models, migration, Livewire admin screen and tests. `npm run build` passed after the backup UI changes.
+- No real S3/FTP/SFTP endpoint, SMTP delivery, production database, production backup, or restore drill was contacted or exercised. The test's external disks and database are synthetic.
+- A scheduler provider must invoke `php artisan schedule:run` each minute. The scheduler integration was unit-tested through schedule eligibility and ordering; no live host cron was configured.
+- The server must have ZipArchive enabled. The installer now checks this extension.
+
 The automated suite uses synthetic in-memory SQLite fixtures regardless of `.env`. WAMP PHP 8.3.37 has `mbstring`, `pdo_mysql` and `pdo_sqlite`; Symfony 7.4 matches PHP `^8.3`. Tests ran with a task-local PHP ini copy that suppresses a missing Xdebug DLL reference; WAMP itself was not changed. SMTP/Redis diagnostics are injected fakes; automated tests make no external network calls. The port-8014 browser pass was isolated to the new workspace-local SQLite file. An earlier port-8013 browser pass was mistakenly assumed isolated; `.dev/browser-qa.sqlite` remained empty while the browser displayed records. The admin QA agent reports it created a temporary role, template, numbering series and company-profile setting, then restored some values; the commercial agent reports a synthetic client, catalog item, source/rate review and draft quote. The actual target and final state of those writes are unverified. The user asked that the Hostinger database remain unchanged, so no cleanup or further remote access was attempted. No application deployment, historical data import, SMTP/Redis connection, or real Microsoft Entra test occurred. Align `APP_URL` with the deployed origin before Entra sign-in.

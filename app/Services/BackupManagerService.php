@@ -204,15 +204,22 @@ final class BackupManagerService
         $bytes = 0;
         $backupRoot = realpath((string) config('backups.root')) ?: (string) config('backups.root');
         try {
+            $directories = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::SELF_FIRST);
+            foreach ($directories as $directory) {
+                if (! $directory->isDir() || $directory->isLink()) continue;
+                $path = $directory->getPathname();
+                $relative = str_replace('\\', '/', substr($path, strlen($root) + 1));
+                if ($this->excludedDirectory($relative)) continue;
+                $resolved = realpath($path);
+                if ($resolved && ($resolved === $backupRoot || str_starts_with($resolved, rtrim($backupRoot, '/\\').DIRECTORY_SEPARATOR))) continue;
+                if (! $zip->addEmptyDir($relative)) throw new RuntimeException('Unable to add an application directory to the ZIP archive.');
+            }
             $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS));
             foreach ($iterator as $file) {
                 if ($file->isLink() || ! $file->isFile()) continue;
                 $path = $file->getPathname();
                 $relative = str_replace('\\', '/', substr($path, strlen($root) + 1));
-                if ($relative === '.git' || str_starts_with($relative, '.git/') || $relative === 'build' || str_starts_with($relative, 'build/') || str_starts_with($relative, 'storage/framework/cache/')) continue;
-                if (str_starts_with($relative, 'storage/app/private/backup-work/')) continue;
-                if (str_starts_with($relative, 'storage/app/private/backup-work/')) continue;
-                if (str_starts_with($relative, 'storage/framework/sessions/') || str_starts_with($relative, 'storage/framework/views/') || str_starts_with($relative, 'storage/logs/')) continue;
+                if ($this->excludedDirectory($relative)) continue;
                 $resolved = realpath($path);
                 if ($resolved && ($resolved === $backupRoot || str_starts_with($resolved, rtrim($backupRoot, '/\\').DIRECTORY_SEPARATOR))) continue;
                 if (++$files > (int) config('backups.max_directory_files')) throw new RuntimeException('The project directory exceeds the configured backup file-count limit.');
@@ -225,6 +232,7 @@ final class BackupManagerService
         } finally {
             $zip->close();
         }
+        $this->assertValidZip($zipPath);
     }
 
     private function createCombinedZip(string $zipPath, string $work): void
@@ -249,6 +257,24 @@ final class BackupManagerService
                 else $zip->setCompressionName($name, ZipArchive::CM_DEFLATE, 1);
             }
         } finally { $zip->close(); }
+        $this->assertValidZip($path);
+    }
+
+    private function excludedDirectory(string $relative): bool
+    {
+        foreach (['.git', 'build', 'storage/framework/cache', 'storage/framework/sessions', 'storage/framework/views', 'storage/logs', 'storage/app/private/backup-work'] as $directory) {
+            if ($relative === $directory || str_starts_with($relative, $directory.'/')) return true;
+        }
+        return false;
+    }
+
+    private function assertValidZip(string $path): void
+    {
+        $zip = new ZipArchive();
+        if ($zip->open($path, ZipArchive::CHECKCONS) !== true) throw new RuntimeException('A generated backup ZIP did not pass integrity validation.');
+        $hasEntries = $zip->numFiles > 0;
+        $zip->close();
+        if (! $hasEntries) throw new RuntimeException('A generated backup ZIP is empty.');
     }
 
     private function manifest(string $kind): string
@@ -292,6 +318,7 @@ final class BackupManagerService
     {
         $address = (string) ($this->configuration()['notification_email'] ?? '');
         if (! filter_var($address, FILTER_VALIDATE_EMAIL)) return;
+        if (config('operations.mail_status') !== 'active' || config('mail.default') === 'operations-suppressed') return;
         try {
             Mail::raw("Backup date: {$date}\nRun: ".($run?->run_uuid ?? 'destination validation')."\n\n".implode("\n", $reasons), function ($message) use ($address, $date): void {
                 $message->to($address)->subject('Elite MBOQ backup issue — '.$date);
