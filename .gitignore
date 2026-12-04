@@ -25,6 +25,9 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 /build
+/.dev
+/.laravel-bootstrap
+/.toolss
 
 /export-data.sql
 /export-data.xlsx

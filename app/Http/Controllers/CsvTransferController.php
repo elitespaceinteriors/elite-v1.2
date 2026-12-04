@@ -81,7 +81,7 @@ final class CsvTransferController extends Controller
             ]);
             return true;
         });
-        return back()->with('csv_summary', $summary);
+        return back()->with('csv_summary', $summary)->with('csv_module', 'mboq_items');
     }
 
     public function categoriesExport(CsvTransferService $csv): Response
@@ -103,7 +103,7 @@ final class CsvTransferController extends Controller
             DB::transaction(fn () => MboqCategory::query()->create(['name' => trim($data['name']), 'slug' => $slug, 'is_active' => $this->csvBoolean($data['is_active'] ?? null, true), 'sort_order' => (int) ($data['sort_order'] ?? 0)]));
             return true;
         });
-        return back()->with('csv_summary', $summary);
+        return back()->with('csv_summary', $summary)->with('csv_module', 'catalog_categories');
     }
 
     public function unitsExport(CsvTransferService $csv): Response
@@ -125,7 +125,7 @@ final class CsvTransferController extends Controller
             DB::transaction(fn () => BillingUnit::query()->create(['code' => $code, 'label' => trim($data['label']), 'is_active' => $this->csvBoolean($data['is_active'] ?? null, true)]));
             return true;
         });
-        return back()->with('csv_summary', $summary);
+        return back()->with('csv_summary', $summary)->with('csv_module', 'catalog_units');
     }
 
     public function clientsExport(CsvTransferService $csv): Response
@@ -164,7 +164,7 @@ final class CsvTransferController extends Controller
             $directory->save(['company_name' => $data['company_name'], 'legacy_identifier' => $data['legacy_identifier'] ?? null, 'billing_address' => $data['billing_address'] ?? null, 'site_address' => $data['site_address'] ?? null, 'gstin' => filled($data['gstin'] ?? null) ? mb_strtoupper($data['gstin']) : null, 'internal_remarks' => $data['internal_remarks'] ?? null, 'is_active' => true], $contacts);
             return true;
         });
-        return back()->with('csv_summary', $summary);
+        return back()->with('csv_summary', $summary)->with('csv_module', 'clients');
     }
 
     public function usersExport(CsvTransferService $csv): Response
@@ -192,7 +192,7 @@ final class CsvTransferController extends Controller
             User::query()->create(['name' => trim($data['name']), 'email' => $email, 'password' => Str::random(64), 'status' => 'pending', 'local_admin' => false]);
             return true;
         });
-        return back()->with('csv_summary', $summary);
+        return back()->with('csv_summary', $summary)->with('csv_module', 'users');
     }
 
     private function runImport(Request $request, CsvTransferService $csv, array $headers, callable $saveRow): array
@@ -200,14 +200,7 @@ final class CsvTransferController extends Controller
         $request->validate(['file' => ['required', 'file', 'max:10240']]);
         $file = $request->file('file');
         if (mb_strtolower($file->getClientOriginalExtension()) !== 'csv') throw ValidationException::withMessages(['file' => 'Upload a .csv file.']);
-        try {
-            return $csv->import($file, $headers, $saveRow);
-        } catch (QueryException $exception) {
-            if ((string) $exception->getCode() === '23000') {
-                return ['imported' => 0, 'failed' => 1, 'skipped' => 0, 'errors' => [['row' => 0, 'message' => 'The import hit a database uniqueness or relationship constraint. Check for duplicate records and valid references, then retry.']]];
-            }
-            throw $exception;
-        }
+        return $csv->import($file, $headers, $saveRow);
     }
 
     private function sample(string $filename): Response

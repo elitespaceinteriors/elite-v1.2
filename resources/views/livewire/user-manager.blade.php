@@ -1,5 +1,6 @@
 <div>
     <div class="page-header"><div><div class="eyebrow">Administration</div><h1 class="page-title">Users & permissions</h1><p class="page-description">Approve Entra-linked accounts, assign configurable roles, and inspect effective access.</p></div></div>
+    <x-csv-tools module="users" sample-route="admin.users.csv-sample" export-route="admin.users.csv-export" import-route="admin.users.csv-import" :can-import="auth()->user()->hasPermission('administration.users.manage')" help="Imported users are created as pending, without Entra identity, roles, or permissions. Admins must approve and assign access separately." />
     @if($notice)<div class="notice" role="status">{{ $notice }}</div>@endif
     <div class="split-layout" style="margin-top:14px">
         <section class="panel">

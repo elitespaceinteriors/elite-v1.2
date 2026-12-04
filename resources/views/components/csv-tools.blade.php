@@ -1,4 +1,4 @@
-@props(['sampleRoute', 'exportRoute', 'importRoute', 'canImport' => false, 'help' => 'Import creates new records only. Existing records are skipped.'])
+@props(['sampleRoute', 'exportRoute', 'importRoute', 'module', 'canImport' => false, 'help' => 'Import creates new records only. Existing records are skipped.'])
 <section class="panel panel-content" aria-label="CSV tools">
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div><h2 class="font-semibold">CSV tools</h2><p class="help-text">{{ $help }}</p></div>
@@ -16,7 +16,7 @@
         </div>
     </div>
     @if ($errors->has('file'))<p class="field-error mt-2" role="alert">{{ $errors->first('file') }}</p>@endif
-    @if (session('csv_summary'))
+    @if (session('csv_summary') && session('csv_module') === $module)
         @php($summary = session('csv_summary'))
         <div class="notice notice-{{ ($summary['failed'] ?? 0) > 0 ? 'warning' : 'success' }} mt-3" role="status">
             Imported {{ $summary['imported'] ?? 0 }}, failed {{ $summary['failed'] ?? 0 }}, skipped {{ $summary['skipped'] ?? 0 }}.
