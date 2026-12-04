@@ -7,4 +7,4 @@
     <a href="{{ route('auth.microsoft.redirect') }}" class="button button-primary login-button"><span class="microsoft-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Continue with Microsoft</a>
     <p class="login-note">Sign in with your organization account. Workspace access requires administrator approval.</p>
     @if($devAuthEnabled)<div class="dev-preview"><strong>Local development only</strong><p>Uses synthetic preview data and a temporary local administrator role. No commercial records are saved.</p><form method="POST" action="{{ route('dev.login') }}">@csrf<button class="button button-secondary login-button" type="submit">Open demo workspace</button></form></div>@endif
-</main></body></html>
+</main><x-app-version /></body></html>

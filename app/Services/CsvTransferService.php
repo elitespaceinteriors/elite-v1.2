@@ -103,7 +103,7 @@ final class CsvTransferService
     {
         $validator = Validator::make($row, $rules);
         if ($validator->fails()) {
-            throw ValidationException::withMessages($validator->errors()->all());
+            throw ValidationException::withMessages(['row' => $validator->errors()->all()]);
         }
         return $validator->validated();
     }

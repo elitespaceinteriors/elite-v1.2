@@ -7,4 +7,4 @@
 <form method="POST" action="{{ route('installation.authenticate') }}" class="space-y-4">@csrf
 <label class="block">Email<input class="input mt-2 w-full" type="email" name="email" required autocomplete="username"></label>
 <label class="block">Password<input class="input mt-2 w-full" type="password" name="password" required autocomplete="current-password"></label>
-<button class="button button-primary" type="submit">Sign in</button></form><a class="block mt-6" href="{{ route('login') }}">Microsoft sign in</a></main></body></html>
+<button class="button button-primary" type="submit">Sign in</button></form><a class="block mt-6" href="{{ route('login') }}">Microsoft sign in</a></main><x-app-version /></body></html>

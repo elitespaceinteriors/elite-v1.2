@@ -11,7 +11,6 @@ use App\Models\User;
 use App\Services\ClientDirectoryService;
 use App\Services\CsvTransferService;
 use App\Services\MboqCatalogService;
-use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -100,7 +99,10 @@ final class CsvTransferController extends Controller
             $data = $csv->validateRow($row, ['name' => ['required', 'string', 'max:120'], 'slug' => ['nullable', 'string', 'max:140'], 'is_active' => ['nullable', 'boolean'], 'sort_order' => ['nullable', 'integer', 'min:0', 'max:4294967295']]);
             $slug = Str::slug($data['slug'] ?: $data['name']);
             if ($slug === '' || MboqCategory::query()->where('name', $data['name'])->orWhere('slug', $slug)->exists()) return false;
-            DB::transaction(fn () => MboqCategory::query()->create(['name' => trim($data['name']), 'slug' => $slug, 'is_active' => $this->csvBoolean($data['is_active'] ?? null, true), 'sort_order' => (int) ($data['sort_order'] ?? 0)]));
+            DB::transaction(function () use ($data, $slug): void {
+                $category = MboqCategory::query()->create(['name' => trim($data['name']), 'slug' => $slug, 'is_active' => $this->csvBoolean($data['is_active'] ?? null, true), 'sort_order' => (int) ($data['sort_order'] ?? 0)]);
+                if (class_exists(\App\Services\AuditLogger::class)) app(\App\Services\AuditLogger::class)->record('mboq.category.created', $category, [], ['name' => $category->name, 'slug' => $category->slug, 'imported' => true]);
+            });
             return true;
         });
         return back()->with('csv_summary', $summary)->with('csv_module', 'catalog_categories');
@@ -122,7 +124,10 @@ final class CsvTransferController extends Controller
             $data = $csv->validateRow($row, ['code' => ['required', 'string', 'max:24'], 'label' => ['required', 'string', 'max:80'], 'is_active' => ['nullable', 'boolean']]);
             $code = mb_strtoupper(trim($data['code']));
             if (BillingUnit::query()->where('code', $code)->exists()) return false;
-            DB::transaction(fn () => BillingUnit::query()->create(['code' => $code, 'label' => trim($data['label']), 'is_active' => $this->csvBoolean($data['is_active'] ?? null, true)]));
+            DB::transaction(function () use ($data, $code): void {
+                $unit = BillingUnit::query()->create(['code' => $code, 'label' => trim($data['label']), 'is_active' => $this->csvBoolean($data['is_active'] ?? null, true)]);
+                if (class_exists(\App\Services\AuditLogger::class)) app(\App\Services\AuditLogger::class)->record('mboq.billing_unit.created', $unit, [], ['code' => $unit->code, 'label' => $unit->label, 'imported' => true]);
+            });
             return true;
         });
         return back()->with('csv_summary', $summary)->with('csv_module', 'catalog_units');
@@ -134,7 +139,7 @@ final class CsvTransferController extends Controller
         $rows = (static function () {
             foreach (Client::query()->with('contacts')->orderBy('id')->lazyById(250) as $client) {
                 $contacts = $client->contacts->map(fn ($contact): array => ['name' => $contact->name, 'email' => $contact->email, 'phone' => $contact->phone, 'is_primary' => (bool) $contact->is_primary, 'notes' => $contact->notes])->all();
-                yield [$client->id, $client->company_name, $client->legacy_identifier, $client->billing_address, $client->site_address, $client->gstin, $client->internal_remarks, $client->is_active ? 'true' : 'false', json_encode($contacts, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $client->created_at?->toIso8601String(), $client->updated_at?->toIso8601String()];
+                yield [$client->id, $client->company_name, $client->legacy_identifier, $client->billing_address, $client->site_address, $client->gstin, $client->internal_remarks, $client->is_active ? 'true' : 'false', json_encode($contacts, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE), $client->created_at?->toIso8601String(), $client->updated_at?->toIso8601String()];
             }
         })();
         return $csv->download('clients.csv', ['id', 'company_name', 'legacy_identifier', 'billing_address', 'site_address', 'gstin', 'internal_remarks', 'is_active', 'contacts_json', 'created_at', 'updated_at'], $rows);
@@ -146,6 +151,7 @@ final class CsvTransferController extends Controller
     {
         Gate::authorize('clients.manage');
         $summary = $this->runImport($request, $csv, self::CLIENT_HEADERS, function (array $row) use ($csv, $directory): bool {
+            if (filled($row['gstin'] ?? null)) $row['gstin'] = mb_strtoupper($row['gstin']);
             $data = $csv->validateRow($row, [
                 'company_name' => ['required', 'string', 'max:180'], 'legacy_identifier' => ['nullable', 'string', 'max:180'],
                 'billing_address' => ['nullable', 'string', 'max:4000'], 'site_address' => ['nullable', 'string', 'max:4000'],
@@ -189,7 +195,10 @@ final class CsvTransferController extends Controller
             $data = $csv->validateRow($row, ['name' => ['required', 'string', 'max:255'], 'email' => ['required', 'email', 'max:254']]);
             $email = mb_strtolower(trim($data['email']));
             if (User::query()->whereRaw('LOWER(email) = ?', [$email])->exists()) return false;
-            User::query()->create(['name' => trim($data['name']), 'email' => $email, 'password' => Str::random(64), 'status' => 'pending', 'local_admin' => false]);
+            DB::transaction(function () use ($data, $email): void {
+                $user = User::query()->create(['name' => trim($data['name']), 'email' => $email, 'password' => Str::random(64), 'status' => 'pending', 'local_admin' => false]);
+                if (class_exists(\App\Services\AuditLogger::class)) app(\App\Services\AuditLogger::class)->record('admin.user.imported_pending', $user, [], ['email' => $user->email, 'status' => $user->status]);
+            });
             return true;
         });
         return back()->with('csv_summary', $summary)->with('csv_module', 'users');
