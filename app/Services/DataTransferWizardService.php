@@ -89,6 +89,7 @@ final class DataTransferWizardService
             if ($key === 'mboq_items' && ! $user->hasPermission('mboq.rates.view')) {
                 foreach (['historical_rate', 'reviewed_rate', 'approval_status', 'rate_locked'] as $sensitiveRateField) unset($module['fields'][$sensitiveRateField]);
             }
+            $module['key'] = $key;
             $module['can_import'] = is_string($module['import_permission']) && $user->hasPermission($module['import_permission']);
             $module['count'] = $this->count($key, $user);
             $visible[$key] = $module;
@@ -301,6 +302,17 @@ final class DataTransferWizardService
     {
         $fields = $this->definitions($user)[$module]['fields'] ?? [];
         return array_keys(array_filter($fields, static fn (array $definition): bool => $definition['required']));
+    }
+
+    /** @return list<string> */
+    public function requiredExportFieldKeys(string $module, User $user): array
+    {
+        $required = match ($module) {
+            'mboq_items' => ['item_code'], 'catalog_categories' => ['id', 'name'], 'catalog_units' => ['id', 'code'],
+            'clients' => ['id', 'company_name'], 'users' => ['id', 'email'],
+            'saved_quotations' => ['quotation_number', 'revision_number'], 'purchase_orders' => ['po_number'], default => [],
+        };
+        return array_values(array_intersect($required, $this->exportFieldKeys($module, $user)));
     }
 
     /** @return array<string, bool> */
