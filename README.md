@@ -2,6 +2,8 @@
 
 A private Elite Space Interiors workspace for catalog rates, quotations, and purchase-order records. This is a clean redevelopment; `elite-mboq.md` records observed user-facing workflows, not hidden implementation details.
 
+**Current release:** v1.2.1. See the [changelog](CHANGELOG.md) and [installation instructions](INSTALLATION.txt).
+
 ## Current status
 
 Phases 1–3 are implemented locally. The current automated suite passes. Browser verification and live deployment integrations remain outstanding; this is not a production deployment. See [development progress](docs/DEVELOPMENT_PROGRESS.md), [testing report](docs/TESTING_REPORT.md), and [project requirements](docs/PROJECT_REQUIREMENTS.md).

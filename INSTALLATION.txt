@@ -10,6 +10,7 @@ This release includes Laravel's Composer dependencies and the built browser asse
 
 3. OPEN THE INSTALLER
    Visit https://YOUR-DOMAIN/install. On first load the application creates a protected .env with a fresh application key. The wizard checks the PHP version and required extensions. Fix any reported hosting requirement before continuing.
+   The default timezone is Asia/Kolkata. Set APP_TIMEZONE in .env to another valid IANA timezone when needed.
 
 4. DATABASE
    Enter the MySQL/MariaDB host, port, database name, username, and password from hPanel. Use the database TLS hostname and CA details if the provider requires verified TLS. The installer requires an empty database; it creates the tables and reference rows.

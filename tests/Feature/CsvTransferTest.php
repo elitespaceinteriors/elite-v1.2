@@ -51,6 +51,24 @@ class CsvTransferTest extends TestCase
         $this->assertNotNull($item->id);
     }
 
+    public function test_every_downloaded_sample_template_can_be_imported(): void
+    {
+        $this->actingAs($this->admin());
+        $templates = [
+            ['mboq.items.csv-sample', 'mboq.items.csv-import', 'items.csv', 'mboq.items'],
+            ['catalog.categories.csv-sample', 'catalog.categories.csv-import', 'categories.csv', 'mboq.configuration'],
+            ['catalog.units.csv-sample', 'catalog.units.csv-import', 'units.csv', 'mboq.configuration'],
+            ['clients.csv-sample', 'clients.csv-import', 'clients.csv', 'clients'],
+            ['admin.users.csv-sample', 'admin.users.csv-import', 'users.csv', 'admin.users'],
+        ];
+        foreach ($templates as [$sampleRoute, $importRoute, $filename, $returnRoute]) {
+            $sample = $this->get(route($sampleRoute))->assertOk()->streamedContent();
+            $this->from(route($returnRoute))->post(route($importRoute), ['file' => UploadedFile::fake()->createWithContent($filename, $sample)])
+                ->assertRedirect(route($returnRoute))
+                ->assertSessionHas('csv_summary', fn (array $summary): bool => $summary['failed'] === 0 && $summary['imported'] + $summary['skipped'] === 1);
+        }
+    }
+
     public function test_item_import_validates_rows_skips_duplicates_and_keeps_new_items_unapproved(): void
     {
         $this->actingAs($this->admin());
@@ -63,6 +81,8 @@ class CsvTransferTest extends TestCase
         $response->assertRedirect(route('mboq.items'));
         $response->assertSessionHas('csv_summary', fn (array $summary): bool => $summary['imported'] === 1 && $summary['failed'] === 1 && $summary['skipped'] === 1);
         $this->assertDatabaseHas('mboq_items', ['item_code' => 'SYN-NEW-1', 'approval_status' => 'pending', 'historical_rate' => null, 'reviewed_rate' => null]);
+
+        $this->from(route('mboq.items'))->post(route('mboq.items.csv-import'), ['file' => UploadedFile::fake()->createWithContent('bad-header.csv', "item_code,title\nSYN-X,Short file\n")])->assertRedirect(route('mboq.items'))->assertSessionHasErrors('file');
     }
 
     public function test_reference_imports_validate_and_skip_existing_keys(): void
@@ -131,6 +151,24 @@ class CsvTransferTest extends TestCase
         $this->assertStringNotContainsString('987.6500', $content);
     }
 
+    public function test_csv_routes_enforce_view_and_import_permissions_independently(): void
+    {
+        $catalogViewer = $this->userWithPermissions(['mboq.items.view']);
+        $this->actingAs($catalogViewer)->get(route('mboq.items.csv-export'))->assertOk();
+        $this->get(route('mboq.items.csv-sample'))->assertOk();
+        $this->post(route('mboq.items.csv-import'), ['file' => UploadedFile::fake()->createWithContent('items.csv', "item_code,legacy_identifier,title,description,category_slug,unit_code,internal_notes\nX,,X,,,,\n")])->assertForbidden();
+        $this->get(route('clients.csv-export'))->assertForbidden();
+
+        $clientViewer = $this->userWithPermissions(['clients.view']);
+        $this->actingAs($clientViewer)->get(route('clients.csv-export'))->assertOk();
+        $this->post(route('clients.csv-import'), ['file' => UploadedFile::fake()->createWithContent('clients.csv', "company_name,legacy_identifier,billing_address,site_address,gstin,internal_remarks,contacts_json\nX,,,,,,\n")])->assertForbidden();
+
+        $permissionManager = $this->userWithPermissions(['administration.permissions.manage']);
+        $this->actingAs($permissionManager)->get(route('admin.users.csv-export'))->assertOk();
+        $this->post(route('admin.users.csv-import'), ['file' => UploadedFile::fake()->createWithContent('users.csv', "name,email\nX,x@example.com\n")])->assertForbidden();
+        $this->get(route('catalog.categories.csv-export'))->assertForbidden();
+    }
+
     public function test_resources_route_is_open_to_permitted_users_only(): void
     {
         $admin = $this->admin();
@@ -151,6 +189,16 @@ class CsvTransferTest extends TestCase
     {
         $user = User::factory()->create(['status' => 'active', 'local_admin' => true, 'entra_tenant_id' => '11111111-1111-4111-8111-111111111111', 'entra_object_id' => fake()->uuid()]);
         $user->roles()->attach(Role::query()->where('is_super_admin', true)->firstOrFail());
+        return $user;
+    }
+
+    /** @param list<string> $permissionKeys */
+    private function userWithPermissions(array $permissionKeys): User
+    {
+        $user = User::factory()->create(['status' => 'active', 'entra_tenant_id' => '11111111-1111-4111-8111-111111111111', 'entra_object_id' => fake()->uuid()]);
+        $role = Role::query()->where('slug', 'viewer')->firstOrFail();
+        $role->permissions()->sync(Permission::query()->whereIn('key', $permissionKeys)->pluck('id'));
+        $user->roles()->attach($role);
         return $user;
     }
 }
