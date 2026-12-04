@@ -1,9 +1,11 @@
 # Development progress
 
 **Current phase:** Phases 1, 2 and 3 implemented locally.
-**Gate status:** Phases 2 and 3 are implemented locally. The full automated suite and production asset build pass. An explicitly isolated SQLite browser pass exercised catalog/source/rate approval, quotation commit/review/status, PO recording/amendment, resource and commercial administration flows. Responsive breakpoint, keyboard and accessibility acceptance remain outstanding. No application deployment was performed.
+**v1.2.1 status:** CSV import/export, downloadable templates, `APP_TIMEZONE`, version display, and the `/resources` rewrite exception are implemented locally. The full automated suite passes (86 tests, 398 assertions), and the production asset build passes. The v1.2.1 ZIP is prepared locally; it has not been deployed. The user-managed stage remains separate.
 
-**Current deployment finding:** The staging Entra connection test reached the callback but failed before code exchange because JWKS validation expected the `/common/` path instead of the tenant-scoped path returned by Microsoft metadata. The validator and synthetic metadata fixture are corrected locally. A successful live sign-in has not yet been verified; rotate the client secret exposed in chat before retrying.
+**Browser/access limitation:** CSV UI routes and authorization are feature-tested. `/resources` is tested for authorized 200 and unauthorized 403 responses, and the Apache exception is asserted in `.htaccess`; an actual Apache/Hostinger request to `/resources` and browser interaction with CSV controls have not yet been exercised for this release. Keyboard, accessibility and responsive acceptance remain outstanding.
+
+**Current deployment finding:** The prior staging Entra connection test reached the callback but failed before code exchange because JWKS validation expected the `/common/` path instead of the tenant-scoped path returned by Microsoft metadata. The validator and synthetic metadata fixture are corrected locally. A successful live sign-in has not yet been verified; rotate the client secret exposed in chat before retrying.
 
 ## Phase 1 — Foundation, UI and access control
 

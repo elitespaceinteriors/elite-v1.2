@@ -23,7 +23,7 @@ Build a clean, private Laravel application for Elite Space Interiors' MBOQ, rate
 
 ## Gates and limits
 
-The user explicitly approved Phases 2 and 3. A user-designated fresh Hostinger MariaDB database was migrated and seeded with synthetic reference/access data only; no client/item business rows exist. No application deployment, Entra sign-in, SMTP/Redis communication, historical import, or backup restore was performed. Browser verification remains outstanding and is reported as such. Do not claim unverified external integrations as complete.
+The user explicitly approved Phases 2 and 3. A user-designated fresh Hostinger MariaDB database was migrated and seeded with synthetic reference/access data only; no client/item business rows exist. The user-managed staging application has been deployed and a Microsoft Entra connection attempt was made, but successful sign-in was not verified. The local v1.2.1 release has not been deployed. No SMTP/Redis communication, historical import, production database change, or backup restore was performed for v1.2.1. Browser verification for its CSV controls remains outstanding; do not claim unverified external integrations as complete.
 
 ## Acceptance evidence
 

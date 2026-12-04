@@ -1,5 +1,13 @@
 # Testing report
 
+## v1.2.1 release checks
+
+- Full PHPUnit suite: **86 tests passed, 398 assertions**. It ran under WAMP PHP 8.3.37 on an isolated temporary code copy with synthetic SQLite fixtures. The copy explicitly excluded the workspace `.env`, SQLite database, runtime storage, and historical export files.
+- CSV coverage includes template downloads and importing each actual sample file; exports; rate-field visibility; row validation; duplicate skip behavior; import summaries; pending/roleless user imports; and independent import/export permissions.
+- Resource coverage verifies a `resources.view` user receives 200, a user without it receives 403, and the root Apache rule routes the exact application path before continuing to deny source files.
+- `npm run build`, PHP syntax checks for the new controller/service/tests, and `git diff --check` passed.
+- No Hostinger database, live site, SMTP, Redis, or Entra connection was contacted. The Apache rewrite was inspected and asserted in a feature test but was not exercised through an Apache server; CSV controls were not browser-tested for this release.
+
 **Status:** Symfony dependencies are resolved to the PHP 8.3-compatible 7.4 series. WAMP PHP 8.3.37 passed the Composer platform check. The final suite passes **73 tests and 305 assertions**, and the production frontend build succeeds. An explicitly isolated port-8014 SQLite browser pass exercised representative Phase 2 and Phase 3 record workflows. Entra, SMTP, Redis, responsive-breakpoint, keyboard and accessibility acceptance remain unverified.
 
 ## Local automated and build checks

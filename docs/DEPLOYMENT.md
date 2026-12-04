@@ -1,6 +1,6 @@
 # Deployment
 
-**Status:** Application deployment remains pending. The user-designated fresh Hostinger MariaDB 11.8.9 database was confirmed empty, then migrated and seeded with synthetic reference/access data. No app code, assets, business records or domain were deployed. Proposed domain `https://hub.elitespaceinteriors.com` is unconfirmed and not configured.
+**Status:** The user-managed staging application exists, but this local v1.2.1 release has not been deployed or live-verified. The user-designated fresh Hostinger MariaDB 11.8.9 database was confirmed empty, then migrated and seeded with synthetic reference/access data. No production deployment, production records, or historical import occurred in this release task.
 
 ## Local prerequisites (target)
 

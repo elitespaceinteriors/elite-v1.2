@@ -171,14 +171,11 @@ class CsvTransferTest extends TestCase
 
     public function test_resources_route_is_open_to_permitted_users_only(): void
     {
-        $admin = $this->admin();
-        $this->actingAs($admin)->get(route('resources.library'))->assertOk()->assertSee('Resources');
+        $resourceViewer = $this->userWithPermissions(['resources.view']);
+        $this->actingAs($resourceViewer)->get(route('resources.library'))->assertOk()->assertSee('Resources');
 
-        $viewer = User::factory()->create(['status' => 'active', 'entra_tenant_id' => '11111111-1111-4111-8111-111111111111', 'entra_object_id' => '44444444-4444-4444-8444-444444444444']);
-        $role = Role::query()->where('slug', 'viewer')->firstOrFail();
-        $role->permissions()->sync([]);
-        $viewer->roles()->attach($role);
-        $this->actingAs($viewer)->get(route('resources.library'))->assertForbidden();
+        $unauthorized = $this->userWithPermissions([]);
+        $this->actingAs($unauthorized)->get(route('resources.library'))->assertForbidden();
 
         $rules = file_get_contents(base_path('.htaccess'));
         $this->assertStringContainsString('RewriteRule ^resources/?$ public/index.php [L,NC]', $rules);
