@@ -9,7 +9,7 @@ final class InstallationServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
-        if (! app(InstallationService::class)->installed()) {
+        if (! app()->environment('testing') && ! app(InstallationService::class)->installed()) {
             config(['session.driver' => 'file', 'cache.default' => 'file']);
         }
     }

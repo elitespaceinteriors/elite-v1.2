@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Tests\TestCase;
 
@@ -23,22 +22,16 @@ class InstallationWizardTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_setup_is_closed_until_a_server_generated_token_exists(): void
+    public function test_first_browser_visit_claims_setup_without_a_terminal_token(): void
     {
-        $this->get('/install')->assertNotFound();
-
-        $this->artisan('install:prepare')->assertExitCode(0);
-        $this->get('/install')->assertOk()->assertSee('Unlock installation')->assertSee('Installation token');
+        $this->get('/install')->assertOk()->assertSee('1. Server requirements')->assertSee('PHP extension: pdo_mysql')->assertDontSee('Unlock installation');
+        $this->assertArrayHasKey('token_hash', app(\App\Services\InstallationService::class)->state());
     }
 
-    public function test_wizard_requires_the_temporary_token_before_showing_steps(): void
+    public function test_setup_steps_require_the_claiming_browser_session(): void
     {
-        $setup = app(\App\Services\InstallationService::class);
-        $token = $setup->prepare();
-
-        $this->withSession(['installation.authorization' => 'wrong'])->get('/install')->assertOk()->assertSee('Unlock installation')->assertDontSee('1. Server requirements');
+        $this->get('/install')->assertOk()->assertSee('1. Server requirements');
         $this->post('/install/unlock', ['token' => 'wrong'])->assertForbidden();
-        $this->post('/install/unlock', ['token' => $token])->assertRedirect(route('installation.show'));
-        $this->get('/install')->assertOk()->assertSee('1. Server requirements')->assertSee('PHP extension: pdo_mysql');
+        $this->withSession(['installation.authorization' => 'wrong'])->post('/install', ['step' => 1])->assertForbidden();
     }
 }

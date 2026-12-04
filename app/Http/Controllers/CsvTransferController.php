@@ -96,9 +96,11 @@ final class CsvTransferController extends Controller
     {
         Gate::authorize('administration.system.manage');
         $summary = $this->runImport($request, $csv, self::CATEGORY_HEADERS, function (array $row) use ($csv): bool {
+            $row['is_active'] = $this->normalizeCsvBoolean($row['is_active'] ?? null);
             $data = $csv->validateRow($row, ['name' => ['required', 'string', 'max:120'], 'slug' => ['nullable', 'string', 'max:140'], 'is_active' => ['nullable', 'boolean'], 'sort_order' => ['nullable', 'integer', 'min:0', 'max:4294967295']]);
             $slug = Str::slug($data['slug'] ?: $data['name']);
-            if ($slug === '' || MboqCategory::query()->where('name', $data['name'])->orWhere('slug', $slug)->exists()) return false;
+            if ($slug === '') throw ValidationException::withMessages(['slug' => 'The category name or slug must contain letters or numbers.']);
+            if (MboqCategory::query()->where('name', $data['name'])->orWhere('slug', $slug)->exists()) return false;
             DB::transaction(function () use ($data, $slug): void {
                 $category = MboqCategory::query()->create(['name' => trim($data['name']), 'slug' => $slug, 'is_active' => $this->csvBoolean($data['is_active'] ?? null, true), 'sort_order' => (int) ($data['sort_order'] ?? 0)]);
                 if (class_exists(\App\Services\AuditLogger::class)) app(\App\Services\AuditLogger::class)->record('mboq.category.created', $category, [], ['name' => $category->name, 'slug' => $category->slug, 'imported' => true]);
@@ -121,6 +123,7 @@ final class CsvTransferController extends Controller
     {
         Gate::authorize('administration.system.manage');
         $summary = $this->runImport($request, $csv, self::UNIT_HEADERS, function (array $row) use ($csv): bool {
+            $row['is_active'] = $this->normalizeCsvBoolean($row['is_active'] ?? null);
             $data = $csv->validateRow($row, ['code' => ['required', 'string', 'max:24'], 'label' => ['required', 'string', 'max:80'], 'is_active' => ['nullable', 'boolean']]);
             $code = mb_strtoupper(trim($data['code']));
             if (BillingUnit::query()->where('code', $code)->exists()) return false;
@@ -223,5 +226,11 @@ final class CsvTransferController extends Controller
     {
         if ($value === null || $value === '') return $default;
         return filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? $default;
+    }
+
+    private function normalizeCsvBoolean(?string $value): bool|string|null
+    {
+        if ($value === null || trim($value) === '') return null;
+        return filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? $value;
     }
 }
