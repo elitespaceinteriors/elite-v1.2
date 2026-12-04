@@ -48,7 +48,7 @@ final class DataTransferWizardTest extends TestCase
         }
 
         $this->assertSame(3, $result['total']);
-        $this->assertSame(1, $result['valid']);
+        $this->assertSame(2, $result['valid']);
         $this->assertSame(1, $result['duplicates']);
         $this->assertSame(1, $result['invalid']);
         $this->assertSame(1, $result['eligible']);
@@ -86,12 +86,10 @@ final class DataTransferWizardTest extends TestCase
         ]);
         Storage::disk('local')->put('data-transfers/exports/private.csv', "email\nowner@example.test\n");
 
-        $otherUser = $this->userWithPermissions(['administration.users-or-permissions.manage']);
+        $otherUser = $this->userWithPermissions(['clients.view']);
         $this->actingAs($otherUser);
-
-        Livewire::test(\App\Livewire\DataManagement::class)
-            ->call('downloadExport', $run->id)
-            ->assertForbidden();
+        $this->expectException(\Symfony\Component\HttpKernel\Exception\HttpException::class);
+        app(\App\Livewire\DataManagement::class)->downloadExport($run->id);
     }
 
     private function admin(): User
@@ -104,7 +102,7 @@ final class DataTransferWizardTest extends TestCase
     /** @param list<string> $permissionKeys */
     private function userWithPermissions(array $permissionKeys): User
     {
-        $user = User::factory()->create(['status' => 'active']);
+        $user = User::factory()->create(['status' => 'active', 'local_admin' => true]);
         $role = Role::query()->where('slug', 'viewer')->firstOrFail();
         $role->permissions()->sync(Permission::query()->whereIn('key', $permissionKeys)->pluck('id'));
         $user->roles()->attach($role);

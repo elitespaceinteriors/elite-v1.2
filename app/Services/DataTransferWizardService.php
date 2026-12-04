@@ -500,6 +500,7 @@ final class DataTransferWizardService
     private function canViewModule(string $module, User $user): bool
     {
         return match ($module) {
+            'users' => $user->hasPermission('administration.users.manage') || $user->hasPermission('administration.permissions.manage'),
             'saved_quotations' => $user->hasPermission('quotations.view_all') || $user->hasPermission('quotations.view_own'),
             'purchase_orders' => $user->hasPermission('purchase_orders.view') && ($user->hasPermission('quotations.view_all') || $user->hasPermission('quotations.view_own')),
             default => isset($this->basePermissions()[$module]) && $user->hasPermission($this->basePermissions()[$module]),
