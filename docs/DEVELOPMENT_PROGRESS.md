@@ -1,7 +1,7 @@
 # Development progress
 
 **Current phase:** Phases 1, 2 and 3 implemented locally.
-**v1.2.4 status:** Local implementation in progress. The Data Management area now has import/export wizard workflows for authorized modules, an additive history migration, and responsive branded styling. Release verification and browser visual inspection remain pending; staging, production and existing databases are not contacted.
+**v1.2.4 status:** Implemented locally and packaged. Import/export wizard workflows are permission-scoped, use an additive transfer-history migration, and follow the responsive Elite design system. Full automated verification passes (104 tests, 493 assertions) and the Vite production build succeeds. Desktop browser review confirmed the branded layout and import entry flow; the browser tab stalled during the export-mode switch, so the complete export journey and mobile visual review were not confirmed there. Staging, production and existing databases were not contacted.
 **v1.2.3 status:** Implemented and packaged at `build/elite-v1.2.3.zip`. Adds pointer/keyboard-adjustable widths for workspace tables with per-user preferences, a permission-filtered Administration > Data Management hub for supported CSV transfers, and global dismissible 30-second feedback toasts. CSV controls are removed from the MBOQ items, catalog reference, clients, and users pages. No live database or production host was contacted.
 
 **Browser/access limitation:** CSV UI routes and authorization are feature-tested. `/resources` is tested for authorized 200 and unauthorized 403 responses, and the Apache exception is asserted in `.htaccess`; an actual Apache/Hostinger request to `/resources` and browser interaction with CSV controls have not yet been exercised for this release. Keyboard, accessibility and responsive acceptance remain outstanding.
@@ -40,7 +40,7 @@
 - Import is add-only and CSV-only. Mapping, row validation and duplicate detection run before the explicit final confirmation. MBOQ items still enter pending rate review; user imports do not accept credentials or access assignments.
 - Export is CSV-only and uses permission-scoped query builders. Saved quotations and purchase orders are export-only to protect committed numbering, relationships and history. User exports omit Entra identifiers, roles and permission overrides.
 - Transfer history uses the additive `data_transfer_runs` migration and local private storage for generated exports and temporary staging files.
-- **Checks pending:** WAMP PHP 8.3 test execution, full workflow and access-control tests, Vite final build, and local browser visual inspection. Do not deploy or apply migrations to a production database as part of this task.
+- **Verification:** WAMP PHP 8.3.37 with synthetic SQLite: 104 tests and 493 assertions pass. Vite production build succeeds. Desktop visual inspection covered the main wizard and import entry; browser automation stalled when the native confirmation interrupted switching to export mode. Export wizard workflow is covered by feature tests, but its full browser journey and mobile visual review remain unverified. Do not deploy or apply migrations to a production database as part of this task.
 - Backup/restore and manual migration guidance documented; no production restore drill or data import performed.
 
 ## Confirmed commercial policy

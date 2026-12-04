@@ -1,0 +1,55 @@
+<?php
+
+namespace App\Auth;
+
+final class PermissionCatalog
+{
+    /** @return array<string, array{module: string, label: string, description: string}> */
+    public static function all(): array
+    {
+        return [
+            'dashboard.view' => ['module' => 'Dashboard', 'label' => 'View dashboard', 'description' => 'View permitted workspace activity.'],
+            'mboq.items.view' => ['module' => 'MBOQ', 'label' => 'View items', 'description' => 'View the master item catalog.'],
+            'mboq.items.create' => ['module' => 'MBOQ', 'label' => 'Create items', 'description' => 'Create catalog items.'],
+            'mboq.items.update' => ['module' => 'MBOQ', 'label' => 'Update items', 'description' => 'Edit catalog items.'],
+            'mboq.items.archive' => ['module' => 'MBOQ', 'label' => 'Archive items', 'description' => 'Archive catalog items.'],
+            'mboq.rates.view' => ['module' => 'MBOQ', 'label' => 'View rates', 'description' => 'View current and historical rate information.'],
+            'mboq.rates.edit' => ['module' => 'MBOQ', 'label' => 'Propose rates', 'description' => 'Propose selling-rate changes.'],
+            'mboq.rates.approve' => ['module' => 'MBOQ', 'label' => 'Approve rates', 'description' => 'Approve reviewed selling rates.'],
+            'mboq.rates.unlock' => ['module' => 'MBOQ', 'label' => 'Unlock rates', 'description' => 'Unlock manually protected rates.'],
+            'mboq.sources.review' => ['module' => 'Sources', 'label' => 'Review sources', 'description' => 'Review source records.'],
+            'resources.view' => ['module' => 'Resources', 'label' => 'View resources', 'description' => 'View approved internal reference documents.'],
+            'resources.manage' => ['module' => 'Resources', 'label' => 'Manage resources', 'description' => 'Upload and manage internal reference documents.'],
+            'quotations.view_own' => ['module' => 'Quotations', 'label' => 'View own quotations', 'description' => 'View quotations assigned to this user.'],
+            'quotations.view_all' => ['module' => 'Quotations', 'label' => 'View all quotations', 'description' => 'View all permitted quotations.'],
+            'quotations.create' => ['module' => 'Quotations', 'label' => 'Create quotations', 'description' => 'Create quotation drafts.'],
+            'quotations.edit_own' => ['module' => 'Quotations', 'label' => 'Edit own quotations', 'description' => 'Edit own draft quotations.'],
+            'quotations.edit_all' => ['module' => 'Quotations', 'label' => 'Edit all quotations', 'description' => 'Edit all permitted draft quotations.'],
+            'quotations.override_rate' => ['module' => 'Quotations', 'label' => 'Override quotation rates', 'description' => 'Override a catalog rate on a quotation.'],
+            'quotations.review' => ['module' => 'Quotations', 'label' => 'Review quotations', 'description' => 'Review quotations.'],
+            'quotations.approve' => ['module' => 'Quotations', 'label' => 'Approve quotations', 'description' => 'Approve quotations.'],
+            'quotations.revise' => ['module' => 'Quotations', 'label' => 'Create revisions', 'description' => 'Create a quotation revision.'],
+            'quotations.change_status' => ['module' => 'Quotations', 'label' => 'Change quotation status', 'description' => 'Change a quotation commercial status.'],
+            'quotations.download' => ['module' => 'Quotations', 'label' => 'Download quotations', 'description' => 'Download permitted quotation documents.'],
+            'purchase_orders.view' => ['module' => 'Purchase orders', 'label' => 'View purchase orders', 'description' => 'View purchase-order records.'],
+            'purchase_orders.create' => ['module' => 'Purchase orders', 'label' => 'Create purchase orders', 'description' => 'Create purchase-order records.'],
+            'purchase_orders.amend' => ['module' => 'Purchase orders', 'label' => 'Amend purchase orders', 'description' => 'Amend purchase-order records.'],
+            'purchase_orders.download' => ['module' => 'Purchase orders', 'label' => 'Download purchase orders', 'description' => 'Download internal purchase-order record documents.'],
+            'clients.view' => ['module' => 'Clients', 'label' => 'View clients', 'description' => 'View client records.'],
+            'clients.manage' => ['module' => 'Clients', 'label' => 'Manage clients', 'description' => 'Create and update client records.'],
+            'administration.users.manage' => ['module' => 'Administration', 'label' => 'Manage users', 'description' => 'Review accounts, account states, and role assignments.'],
+            'administration.roles.manage' => ['module' => 'Administration', 'label' => 'Manage roles', 'description' => 'Create roles and assign permissions.'],
+            'administration.permissions.manage' => ['module' => 'Administration', 'label' => 'Manage permission overrides', 'description' => 'Manage direct per-user permission overrides.'],
+            'administration.smtp.manage' => ['module' => 'Administration', 'label' => 'Manage SMTP', 'description' => 'Manage email delivery settings (Phase 3).'],
+            'administration.redis.manage' => ['module' => 'Administration', 'label' => 'Manage Redis', 'description' => 'Manage optional Redis settings (Phase 3).'],
+            'administration.audit.view' => ['module' => 'Administration', 'label' => 'View audit logs', 'description' => 'View searchable audit events (Phase 3).'],
+            'administration.system.manage' => ['module' => 'Administration', 'label' => 'Manage system settings', 'description' => 'Manage application system settings.'],
+        ];
+    }
+
+    /** @return list<string> */
+    public static function protectedSuperAdminPermissions(): array
+    {
+        return ['administration.users.manage', 'administration.roles.manage', 'administration.permissions.manage', 'administration.system.manage'];
+    }
+}

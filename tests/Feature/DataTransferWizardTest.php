@@ -93,6 +93,23 @@ final class DataTransferWizardTest extends TestCase
         $this->assertNotContains('password', array_keys($modules['users']['fields'] ?? []));
     }
 
+    public function test_each_supported_export_module_uses_a_live_permission_scoped_query(): void
+    {
+        $admin = $this->admin();
+        $service = app(DataTransferWizardService::class);
+        $modules = $service->definitions($admin);
+
+        $this->assertSame([
+            'mboq_items', 'catalog_categories', 'catalog_units', 'clients', 'users', 'saved_quotations', 'purchase_orders',
+        ], array_keys($modules));
+
+        foreach (array_keys($modules) as $module) {
+            $count = $service->count($module, $admin, ['scope' => 'all', 'status' => 'all']);
+            $this->assertIsInt($count, "{$module} must return a live count.");
+            $this->assertGreaterThanOrEqual(0, $count);
+        }
+    }
+
     public function test_export_mode_renders_real_modules_and_records_have_private_download_permissions(): void
     {
         $admin = $this->admin();
