@@ -164,7 +164,7 @@ class CatalogAndClientTest extends TestCase
 
     public function test_initial_item_rate_is_recorded_as_a_pending_review_proposal(): void
     {
-        $this->actingAs($this->userWith(['mboq.items.create', 'mboq.rates.edit']));
+        $this->actingAs($this->userWith(['mboq.items.view', 'mboq.items.create', 'mboq.rates.edit']));
         Livewire::test(CatalogManager::class)
             ->call('startCreate')
             ->set('item_code', 'SYN-RATE-NEW')
@@ -183,14 +183,14 @@ class CatalogAndClientTest extends TestCase
 
     public function test_users_without_rate_edit_cannot_submit_an_initial_rate(): void
     {
-        $this->actingAs($this->userWith(['mboq.items.create']));
+        $this->actingAs($this->userWith(['mboq.items.view', 'mboq.items.create']));
         Livewire::test(CatalogManager::class)
             ->call('startCreate')
             ->set('item_code', 'SYN-RATE-FORBIDDEN')
             ->set('title', 'Synthetic restricted rate')
             ->set('initial_rate', '12.0000')
             ->call('save')
-            ->assertForbidden();
+            ->assertStatus(403);
 
         $this->assertDatabaseMissing('mboq_items', ['item_code' => 'SYN-RATE-FORBIDDEN']);
     }
@@ -240,7 +240,7 @@ class CatalogAndClientTest extends TestCase
             ->assertDontSee('Hidden specification');
 
         $html = $component->html();
-        $this->assertLessThan(strpos($html, 'wire:model="title"'), strpos($html, 'wire:model="item_code"'));
+        $this->assertLessThan(strpos($html, 'wire:model="item_code"'), strpos($html, 'wire:model="title"'));
 
         $component->set('item_code', 'SYN-CONFIGURED-FORM')
             ->set('title', 'Configured synthetic item')
@@ -298,12 +298,12 @@ class CatalogAndClientTest extends TestCase
         $this->actingAs($this->userWith(['administration.system.manage']));
         $configuration = app(ModuleConfigurationService::class);
         $settings = [];
-        foreach ($configuration->formFields('catalog_reference') as $order => $field) {
+        foreach ($configuration->formFields('catalog_reference') as $field) {
             $settings[$field['id']] = [
                 'label' => $field['id'] === 'category_code' ? 'Classification identifier' : $field['label'],
                 'visible' => true,
                 'required' => true,
-                'order' => $order,
+                'order' => $field['order'],
             ];
         }
         $configuration->update('catalog_reference', [

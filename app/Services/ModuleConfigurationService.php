@@ -6,6 +6,7 @@ use App\Models\ApplicationModule;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Str;
@@ -36,7 +37,7 @@ final class ModuleConfigurationService
     /** @return array<string, array<string, mixed>> */
     public function catalog(): array
     {
-        $stored = ApplicationModule::query()->get()->keyBy('module_key');
+        $stored = Schema::hasTable('application_modules') ? ApplicationModule::query()->get()->keyBy('module_key') : collect();
         $modules = [];
         foreach (self::MODULES as $key => $defaults) {
             $row = $stored->get($key);
@@ -57,7 +58,7 @@ final class ModuleConfigurationService
     public function isEnabled(string $module): bool
     {
         abort_unless(array_key_exists($module, self::MODULES), 404);
-        return ApplicationModule::query()->find($module)?->is_enabled ?? true;
+        return $this->storedModule($module)?->is_enabled ?? true;
     }
 
     public function moduleForPath(string $path): ?string
@@ -76,14 +77,14 @@ final class ModuleConfigurationService
     {
         abort_unless(array_key_exists($module, self::MODULES), 404);
         if (! in_array($module, self::CUSTOM_FIELD_MODULES, true)) return [];
-        return array_filter($this->normalizeFields(ApplicationModule::query()->find($module)?->custom_fields ?? []), static fn (array $field): bool => $field['visible']);
+        return array_filter($this->normalizeFields($this->storedModule($module)?->custom_fields ?? []), static fn (array $field): bool => $field['visible']);
     }
 
     /** Built-in and custom form fields in configured order; callers render only this allowlisted metadata. */
     public function formFields(string $module): array
     {
         $definition = self::MODULES[$module] ?? abort(404);
-        $row = ApplicationModule::query()->find($module);
+        $row = $this->storedModule($module);
         $fields = [...$this->builtinFields($module, $definition['fields'], $row?->field_settings ?? []), ...$this->normalizeFields($row?->custom_fields ?? [])];
         $fields = array_filter($fields, static fn (array $field): bool => $field['visible']);
         uasort($fields, static fn (array $left, array $right): int => $left['order'] <=> $right['order']);
@@ -93,7 +94,7 @@ final class ModuleConfigurationService
     public function requiredBuiltinFields(string $module): array
     {
         $definition = self::MODULES[$module] ?? abort(404);
-        $row = ApplicationModule::query()->find($module);
+        $row = $this->storedModule($module);
         $fields = $this->builtinFields($module, $definition['fields'], $row?->field_settings ?? []);
         return array_keys(array_filter($fields, static fn (array $field): bool => $field['required']));
     }
@@ -148,7 +149,7 @@ final class ModuleConfigurationService
             'label' => ['required', 'string', 'min:2', 'max:120'],
             'description' => ['nullable', 'string', 'max:1000'],
             'is_enabled' => ['required', 'boolean'],
-            'field_settings' => ['present', 'array', 'max:60'],
+            'field_settings' => ['sometimes', 'array', 'max:60'],
             'field_settings.*.label' => ['required', 'string', 'min:1', 'max:120'],
             'field_settings.*.visible' => ['required', 'boolean'],
             'field_settings.*.required' => ['required', 'boolean'],
@@ -161,6 +162,9 @@ final class ModuleConfigurationService
             'custom_fields.*.options' => ['nullable', 'array', 'max:30'],
             'custom_fields.*.options.*' => ['required', 'string', 'max:120'],
         ])->validate();
+        if (! array_key_exists('field_settings', $changes)) {
+            $changes['field_settings'] = $this->storedModule($module)?->field_settings ?? [];
+        }
 
         if (! in_array($module, self::CUSTOM_FIELD_MODULES, true) && $changes['custom_fields'] !== []) {
             throw ValidationException::withMessages(['custom_fields' => 'Custom fields are not supported by this module yet.']);
@@ -205,7 +209,7 @@ final class ModuleConfigurationService
 
         DB::transaction(function () use ($module, $changes, $fields, $fieldSettings): void {
             $row = ApplicationModule::query()->lockForUpdate()->firstOrNew(['module_key' => $module]);
-            $before = $row->exists ? $row->only(['label', 'description', 'is_enabled', 'field_settings', 'custom_fields']) : null;
+            $before = $row->exists ? $row->only(['label', 'description', 'is_enabled', 'field_settings', 'custom_fields']) : [];
             $row->fill([
                 'label' => trim($changes['label']), 'description' => trim($changes['description'] ?? ''),
                 'is_enabled' => (bool) $changes['is_enabled'], 'field_settings' => $fieldSettings, 'custom_fields' => $fields, 'updated_by' => auth()->id(),
@@ -245,5 +249,10 @@ final class ModuleConfigurationService
             ];
         }
         return $normalized;
+    }
+
+    private function storedModule(string $module): ?ApplicationModule
+    {
+        return Schema::hasTable('application_modules') ? ApplicationModule::query()->find($module) : null;
     }
 }
