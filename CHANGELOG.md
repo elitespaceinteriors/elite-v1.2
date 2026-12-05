@@ -7,8 +7,8 @@
 - Added quotation-line foreign-key traceability to rate history, with quotation reference links, actor and update timestamp on the MBOQ item detail page.
 - Made MBOQ item rows link across their full width, removed the Actions column, and made the column-resize handle subtly visible by default.
 - Added unique category codes with safe backfill for existing categories, create/edit/list support, and CSV import/export fields.
-- Automated tests use in-memory SQLite. The existing local `.env` points to MariaDB on `127.0.0.1`, but its generic database name was not inspected or modified; no production connection was made.
-- This source update is not packaged or deployed. Build generation remains intentionally deferred.
+- Full PHPUnit suite passes (109 tests, 533 assertions) using in-memory SQLite. All Laravel migrations apply successfully to the approved synthetic local MariaDB database at `127.0.0.1:3307/elitelocal`; MariaDB schema creation uses InnoDB to avoid MyISAM's `utf8mb4` key-size limit.
+- No production connection was made. This source update is not packaged or deployed; build generation remains intentionally deferred.
 
 ## v1.2.4 — 2026-12-04
 

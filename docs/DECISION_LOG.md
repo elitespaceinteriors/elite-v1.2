@@ -87,3 +87,9 @@
 - **Decision:** Imported rows are mapped to existing supported fields, dry-run validated and duplicate checked before confirmation. Existing rows are never updated. Rate fields and access-control assignments remain outside the import surface.
 - **Decision:** User exports contain name, email, status and timestamps only. Entra identifiers, local-admin status, roles, super-admin status and per-user permission overrides are excluded.
 - **State:** Implemented locally in v1.2.4; 104 tests / 493 assertions pass. Desktop wizard layout and import entry were visually reviewed. Export-mode browser navigation and mobile visual review remain unverified because the local browser tab stalled during its confirmation dialog.
+
+## D-018 — MySQL/MariaDB migration table engine
+
+- **Decision:** New MySQL and MariaDB tables default to InnoDB through Laravel's database connection configuration, rather than inheriting a server-level MyISAM default.
+- **Reason:** MyISAM's 1000-byte key limit prevents valid `utf8mb4` indexes used by Laravel migrations.
+- **State:** Verified by applying all 13 migrations to the approved synthetic WAMP MariaDB database at `127.0.0.1:3307/elitelocal`.
