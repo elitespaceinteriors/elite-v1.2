@@ -13,6 +13,7 @@
 - Prepared the v1.2.7 installable ZIP after local verification. No deployment performed.
 - Follow-up local annotation verification covered Modules, MBOQ add/import, and quotation editor screens. A card display omission for the permission-scoped `proposed_rate` import field was fixed. No new build was generated for this follow-up.
 - Consolidated the Items, quotation, purchase-order and Resources links under **MBOQ and Quotations** in both sidebar layouts. Removed the old MBOQ and Quotations groups and the Categories & units sidebar link; its existing catalog action and route remain available. Existing route and permission checks are retained.
+- Added an expandable sidebar search that filters permission-visible menu links across groups, opens matching groups, reports empty results, and restores the full menu when cleared or dismissed with Escape.
 # Changelog
 
 ## v1.2.6 — 2026-12-05
