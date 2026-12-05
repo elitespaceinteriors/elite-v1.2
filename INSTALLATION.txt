@@ -13,7 +13,7 @@ This release includes Laravel's Composer dependencies and the built browser asse
    The default timezone is Asia/Kolkata. Set APP_TIMEZONE in .env to another valid IANA timezone when needed.
 
 4. DATABASE
-   Enter the MySQL/MariaDB host, port, database name, username, and password from hPanel. Use the database TLS hostname and CA details if the provider requires verified TLS. The installer requires an empty database; it creates the tables and reference rows.
+   Enter the MySQL/MariaDB host, port, database name, username, and password from hPanel. For a Hostinger website and database on the same hosting account, use 127.0.0.1:3306; the srvNNNN.hstgr.io database hostname is for connections from outside the hosting account. Use a remote hostname and provider CA only when the application is hosted elsewhere and verified TLS is required. The installer requires an empty database; it creates the tables and reference rows.
 
 5. REDIS (OPTIONAL)
    Configure and test Redis if available, or skip this step. Redis can be configured later in Administration settings.

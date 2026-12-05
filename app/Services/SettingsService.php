@@ -20,7 +20,16 @@ final class SettingsService
 
     public function settingsTableExists(): bool
     {
-        return $this->settingsTableExists ??= Schema::hasTable('system_settings');
+        if ($this->settingsTableExists === true) {
+            return true;
+        }
+
+        $exists = Schema::hasTable('system_settings');
+        if ($exists) {
+            $this->settingsTableExists = true;
+        }
+
+        return $exists;
     }
 
     public function get(string $key): mixed
