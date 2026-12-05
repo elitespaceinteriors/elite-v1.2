@@ -50,6 +50,7 @@ final class ModuleManagerTest extends TestCase
         $this->actingAs($user);
         app(ModuleConfigurationService::class)->update('clients', [
             'label' => 'Clients', 'description' => 'Client records', 'is_enabled' => false,
+            'field_settings' => [],
             'custom_fields' => [['id' => 'a1b2c3d4e5f6', 'label' => 'Onboarding date', 'type' => 'date', 'required' => true, 'options' => []]],
         ]);
 

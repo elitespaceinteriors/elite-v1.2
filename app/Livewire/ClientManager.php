@@ -54,7 +54,7 @@ class ClientManager extends Component
         $this->editing = true;
     }
 
-    public function edit(int $id): void
+    public function edit(int $id, ModuleConfigurationService $configuration): void
     {
         Gate::authorize('clients.manage');
         $client = Client::with('contacts')->findOrFail($id);
@@ -64,7 +64,8 @@ class ClientManager extends Component
         $this->site_address = $client->site_address ?? '';
         $this->gstin = $client->gstin ?? '';
         $this->internal_remarks = $client->internal_remarks ?? '';
-        $this->customValues = $client->custom_fields ?? [];
+        $visibleCustomFields = $configuration->fields('clients');
+        $this->customValues = array_intersect_key($client->custom_fields ?? [], $visibleCustomFields);
         $this->contacts = $client->contacts->map(fn ($contact): array => [
             'id' => $contact->id, 'name' => $contact->name, 'email' => $contact->email ?? '',
             'phone' => $contact->phone ?? '', 'is_primary' => $contact->is_primary,
@@ -91,12 +92,14 @@ class ClientManager extends Component
     {
         Gate::authorize('clients.manage');
         $this->gstin = mb_strtoupper(trim($this->gstin));
+        $fieldDefinitions = $configuration->formFields('clients');
+        $required = array_filter($fieldDefinitions, static fn (array $field): bool => $field['required']);
         $data = $this->validate([
-            'company_name' => ['required', 'string', 'max:180'],
-            'billing_address' => ['nullable', 'string', 'max:4000'],
-            'site_address' => ['nullable', 'string', 'max:4000'],
-            'gstin' => ['nullable', 'string', 'regex:/^[0-9A-Z]{15}$/', Rule::unique('clients', 'gstin')->ignore($this->editingId)],
-            'internal_remarks' => ['nullable', 'string', 'max:5000'],
+            'company_name' => [isset($required['company_name']) ? 'required' : 'nullable', 'string', 'max:180'],
+            'billing_address' => [isset($required['billing_address']) ? 'required' : 'nullable', 'string', 'max:4000'],
+            'site_address' => [isset($required['site_address']) ? 'required' : 'nullable', 'string', 'max:4000'],
+            'gstin' => [isset($required['gstin']) ? 'required' : 'nullable', 'string', 'regex:/^[0-9A-Z]{15}$/', Rule::unique('clients', 'gstin')->ignore($this->editingId)],
+            'internal_remarks' => [isset($required['internal_remarks']) ? 'required' : 'nullable', 'string', 'max:5000'],
             'contacts' => ['array', 'max:20'],
             'contacts.*.id' => ['nullable', 'integer'],
             'contacts.*.name' => ['nullable', 'string', 'max:140'],
@@ -136,7 +139,7 @@ class ClientManager extends Component
                         ->orWhereHas('contacts', fn ($contacts) => $contacts->where('name', 'like', $needle)->orWhere('email', 'like', $needle));
                 });
             })->orderBy('company_name')->paginate(25);
-        return view('livewire.client-manager', ['clients' => $clients, 'customFields' => app(ModuleConfigurationService::class)->fields('clients')])->layout('components.layouts.app', ['title' => 'Clients']);
+        return view('livewire.client-manager', ['clients' => $clients, 'formFields' => app(ModuleConfigurationService::class)->formFields('clients')])->layout('components.layouts.app', ['title' => 'Clients']);
     }
 
     private function resetForm(): void

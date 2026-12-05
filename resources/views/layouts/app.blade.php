@@ -43,6 +43,7 @@
                     @can('administration.users.manage') <a class="nav-sub {{ request()->routeIs('admin.users') ? 'is-active' : '' }}" href="{{ route('admin.users') }}">Users & permissions</a>@endcan
                     @can('administration.roles.manage') <a class="nav-sub {{ request()->routeIs('admin.roles') ? 'is-active' : '' }}" href="{{ route('admin.roles') }}">Roles</a>@endcan
                     @can('administration.system.manage') <a class="nav-sub" href="{{ route('admin.settings') }}">System settings</a>@endcan
+                    @can('administration.system.manage') <a class="nav-sub {{ request()->routeIs('admin.modules') ? 'is-active' : '' }}" href="{{ route('admin.modules') }}">Modules</a>@endcan
                 </details>
             @endif
             @if(config('app.ui_showcase_enabled') && auth()->user()->can('administration.system.manage'))

@@ -386,7 +386,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--elite-burgundy
 .module-enabled-toggle small { color:var(--muted,#64748b); }
 .module-fields-heading { padding-top:4px; border-top:1px solid var(--line,#e3e8ef); }
 .module-fields-heading h3 { margin:12px 0 3px; }
-.module-field-row,.module-add-field { display:grid; grid-template-columns:minmax(130px,1.3fr) minmax(110px,.8fr) minmax(140px,1.2fr) auto auto; gap:10px; align-items:end; padding:12px; border:1px solid var(--line,#e3e8ef); border-radius:10px; background:#fff; }
+.module-field-row,.module-add-field { display:grid; grid-template-columns:minmax(130px,1.3fr) minmax(105px,.8fr) minmax(130px,1.2fr) auto auto minmax(70px,.4fr) auto; gap:10px; align-items:end; padding:12px; border:1px solid var(--line,#e3e8ef); border-radius:10px; background:#fff; }
 .module-editor-footer { display:flex; justify-content:flex-end; padding-top:4px; }
 @media(max-width:900px) { .module-manager-layout { grid-template-columns:1fr; } }
 @media(max-width:640px) { .module-field-row,.module-add-field { grid-template-columns:1fr; } }

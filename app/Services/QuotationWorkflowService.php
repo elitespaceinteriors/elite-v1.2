@@ -47,7 +47,7 @@ final class QuotationWorkflowService
                 true,
             );
             if (empty($payload['lines'])) throw ValidationException::withMessages(['lines' => 'Add at least one line before saving the quotation.']);
-            $payload = Validator::make($payload, [
+            $quotationRules = [
                 'client_id' => ['required', 'integer', 'exists:clients,id'],
                 'commercial_template_id' => ['nullable', 'integer', 'exists:commercial_templates,id'],
                 'commercial_template_snapshot' => ['nullable', 'array'],
@@ -82,7 +82,18 @@ final class QuotationWorkflowService
                 'custom_columns' => ['present', 'array', 'max:12'],
                 'custom_columns.*.label' => ['required', 'string', 'max:100'],
                 'custom_columns.*.value_type' => ['required', 'in:text,image'],
-            ])->validate();
+            ];
+            foreach ($moduleConfiguration->formFields('quotations') as $fieldId => $field) {
+                if (! $field['required'] || $fieldId === 'client' || preg_match('/^[a-f0-9]{12}$/', (string) $fieldId)) continue;
+                $property = match ($fieldId) {
+                    'project_name', 'location', 'subject', 'reference', 'terms', 'internal_notes' => $fieldId,
+                    default => null,
+                };
+                if ($property !== null && isset($quotationRules[$property])) {
+                    $quotationRules[$property][0] = 'required';
+                }
+            }
+            $payload = Validator::make($payload, $quotationRules)->validate();
             $client = Client::query()->findOrFail($locked->client_id);
             $calc = $this->calculator->calculate($payload['lines'], (string) ($payload['tax_percent'] ?? '0'));
 

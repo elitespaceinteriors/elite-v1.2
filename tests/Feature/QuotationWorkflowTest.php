@@ -201,6 +201,46 @@ class QuotationWorkflowTest extends TestCase
         $this->get(route('quotations.show', $revision))->assertOk()->assertSee('Project code')->assertSee('PRJ-TEST-01');
     }
 
+    public function test_quotation_builtin_fields_follow_module_visibility_order_and_required_settings(): void
+    {
+        app(\App\Services\ModuleConfigurationService::class)->update('quotations', [
+            'label' => 'Quotations',
+            'description' => 'Quotation form test.',
+            'is_enabled' => true,
+            'field_settings' => [
+                'client' => ['label' => 'Customer', 'visible' => true, 'required' => true, 'order' => 0],
+                'subject' => ['label' => 'Scope brief', 'visible' => true, 'required' => true, 'order' => 1],
+                'project_name' => ['label' => 'Project title', 'visible' => true, 'required' => false, 'order' => 2],
+                'location' => ['label' => 'Location', 'visible' => false, 'required' => false, 'order' => 3],
+            ],
+            'custom_fields' => [],
+        ]);
+
+        $component = Livewire::actingAs($this->creator)->test(\App\Livewire\QuotationEditor::class)
+            ->assertSeeInOrder(['Scope brief *', 'Project title'])
+            ->assertDontSee('wire:model.live.debounce.700ms="payload.location"');
+
+        $component->set('clientSearch', $this->client->company_name)
+            ->call('selectExistingClient', $this->client->id)
+            ->set('payload.lines', [[
+                'mboq_item_id' => $this->item->id,
+                'item_code' => $this->item->item_code,
+                'title' => $this->item->title,
+                'description' => $this->item->description,
+                'category_name' => $this->item->category->name,
+                'unit_name' => $this->item->unit->name,
+                'rate_approval_status' => $this->item->approval_status,
+                'quantity' => '1.0000',
+                'selling_rate' => '100.0000',
+                'custom_values' => [],
+                'custom_images' => [],
+            ]])
+            ->call('saveQuotation')
+            ->assertHasErrors(['subject']);
+
+        self::assertSame(0, QuotationRevision::query()->count());
+    }
+
     public function test_locked_item_rate_blocks_quote_commit_without_partial_writes(): void
     {
         $this->item->update(['rate_locked' => true]);

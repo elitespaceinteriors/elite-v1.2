@@ -107,6 +107,7 @@ class CatalogManager extends Component
 
     public function save(MboqCatalogService $catalog, ModuleConfigurationService $modules): void
     {
+        $formFields = $modules->formFields('mboq_items');
         $rules = [
             'item_code' => ['required', 'string', 'max:80', Rule::unique('mboq_items', 'item_code')->ignore($this->editingId)],
             'legacy_identifier' => ['nullable', 'string', 'max:180'],
@@ -116,6 +117,15 @@ class CatalogManager extends Component
             'category_id' => ['nullable', 'integer', Rule::exists('mboq_categories', 'id')->where('is_active', true)],
             'unit_id' => ['nullable', 'integer', Rule::exists('billing_units', 'id')->where('is_active', true)],
         ];
+        foreach ($rules as $field => $fieldRules) {
+            if (! isset($formFields[$field])) {
+                unset($rules[$field]);
+                continue;
+            }
+            $required = in_array($field, ['item_code', 'title'], true) || $formFields[$field]['required'];
+            $fieldRules[0] = $required ? 'required' : 'nullable';
+            $rules[$field] = $fieldRules;
+        }
         if (auth()->user()?->hasPermission('mboq.rates.edit')) {
             $rules['initial_rate'] = ['nullable', 'numeric', 'min:0', 'decimal:0,4', 'max:99999999999999.9999'];
         } elseif (filled($this->initial_rate)) {
@@ -129,6 +139,11 @@ class CatalogManager extends Component
         }
         $attributes = collect($validated)->map(fn ($value) => $value === '' ? null : $value)->all();
         $item = $this->editingId ? MboqItem::active()->findOrFail($this->editingId) : null;
+        foreach (['item_code', 'legacy_identifier', 'title', 'description', 'internal_notes', 'category_id', 'unit_id'] as $field) {
+            if (! isset($formFields[$field])) {
+                $attributes[$field] = $item?->getAttribute($field);
+            }
+        }
         $activeCustomFields = $modules->fields('mboq_items');
         $customInput = array_intersect_key($this->customValues, $activeCustomFields);
         $attributes['custom_fields'] = $modules->validatedValues('mboq_items', $customInput, $item?->custom_fields ?? []);
@@ -225,6 +240,7 @@ class CatalogManager extends Component
             'categories' => MboqCategory::query()->where('is_active', true)->orderBy('sort_order')->orderBy('name')->get(),
             'units' => BillingUnit::query()->where('is_active', true)->orderBy('code')->get(),
             'customFields' => app(ModuleConfigurationService::class)->fields('mboq_items'),
+            'formFields' => app(ModuleConfigurationService::class)->formFields('mboq_items'),
             'title' => $title,
         ])->layout('components.layouts.app', ['title' => $title]);
     }

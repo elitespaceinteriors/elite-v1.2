@@ -16,7 +16,7 @@ final class ModuleConfigurationService
     /** @var array<string, array{label:string,description:string,path:string,fields:array<string,array{label:string,type:string,required?:bool,options?:array}>}> */
     private const MODULES = [
         'mboq_items' => ['label' => 'MBOQ Items', 'description' => 'Master item catalog, rates, and item forms.', 'path' => '/mboq', 'fields' => [
-            'item_code' => ['label' => 'Item code', 'type' => 'text', 'required' => true], 'title' => ['label' => 'Item title', 'type' => 'text', 'required' => true], 'description' => ['label' => 'Detailed specification', 'type' => 'textarea'], 'category_id' => ['label' => 'Category', 'type' => 'select'], 'unit_id' => ['label' => 'Billing unit', 'type' => 'select'], 'internal_notes' => ['label' => 'Internal notes', 'type' => 'textarea'],
+            'item_code' => ['label' => 'Item code', 'type' => 'text', 'required' => true], 'legacy_identifier' => ['label' => 'Legacy identifier', 'type' => 'text'], 'title' => ['label' => 'Item title', 'type' => 'text', 'required' => true], 'description' => ['label' => 'Detailed specification', 'type' => 'textarea'], 'category_id' => ['label' => 'Category', 'type' => 'select'], 'unit_id' => ['label' => 'Billing unit', 'type' => 'select'], 'internal_notes' => ['label' => 'Internal notes', 'type' => 'textarea'],
         ]],
         'clients' => ['label' => 'Clients', 'description' => 'Client directory and client forms.', 'path' => '/clients', 'fields' => [
             'company_name' => ['label' => 'Company name', 'type' => 'text', 'required' => true], 'billing_address' => ['label' => 'Billing address', 'type' => 'textarea'], 'site_address' => ['label' => 'Site address', 'type' => 'textarea'], 'gstin' => ['label' => 'GSTIN', 'type' => 'text'], 'internal_remarks' => ['label' => 'Internal remarks', 'type' => 'textarea'],
@@ -47,7 +47,7 @@ final class ModuleConfigurationService
                 'description' => $row?->description ?: $defaults['description'],
                 'path' => $defaults['path'],
                 'is_enabled' => $row?->is_enabled ?? true,
-                'fields' => [...$this->builtinFields($key, $defaults['fields']), ...$this->normalizeFields($custom)],
+                'fields' => [...$this->builtinFields($key, $defaults['fields'], $row?->field_settings ?? []), ...$this->normalizeFields($custom)],
                 'custom_fields_supported' => in_array($key, self::CUSTOM_FIELD_MODULES, true),
             ];
         }
@@ -76,7 +76,26 @@ final class ModuleConfigurationService
     {
         abort_unless(array_key_exists($module, self::MODULES), 404);
         if (! in_array($module, self::CUSTOM_FIELD_MODULES, true)) return [];
-        return $this->normalizeFields(ApplicationModule::query()->find($module)?->custom_fields ?? []);
+        return array_filter($this->normalizeFields(ApplicationModule::query()->find($module)?->custom_fields ?? []), static fn (array $field): bool => $field['visible']);
+    }
+
+    /** Built-in and custom form fields in configured order; callers render only this allowlisted metadata. */
+    public function formFields(string $module): array
+    {
+        $definition = self::MODULES[$module] ?? abort(404);
+        $row = ApplicationModule::query()->find($module);
+        $fields = [...$this->builtinFields($module, $definition['fields'], $row?->field_settings ?? []), ...$this->normalizeFields($row?->custom_fields ?? [])];
+        $fields = array_filter($fields, static fn (array $field): bool => $field['visible']);
+        uasort($fields, static fn (array $left, array $right): int => $left['order'] <=> $right['order']);
+        return $fields;
+    }
+
+    public function requiredBuiltinFields(string $module): array
+    {
+        $definition = self::MODULES[$module] ?? abort(404);
+        $row = ApplicationModule::query()->find($module);
+        $fields = $this->builtinFields($module, $definition['fields'], $row?->field_settings ?? []);
+        return array_keys(array_filter($fields, static fn (array $field): bool => $field['required']));
     }
 
     /** @return array<string, string|array<int, string>> */
@@ -93,7 +112,7 @@ final class ModuleConfigurationService
                 'checkbox' => ['nullable', 'boolean'],
                 default => ['nullable', 'string', 'max:1000'],
             };
-            if ($field['required'] && $enforceRequired) {
+            if ($field['required'] && $enforceRequired && $field['visible']) {
                 $rules[$key][0] = $field['type'] === 'checkbox' ? 'accepted' : 'required';
             }
         }
@@ -129,6 +148,11 @@ final class ModuleConfigurationService
             'label' => ['required', 'string', 'min:2', 'max:120'],
             'description' => ['nullable', 'string', 'max:1000'],
             'is_enabled' => ['required', 'boolean'],
+            'field_settings' => ['present', 'array', 'max:60'],
+            'field_settings.*.label' => ['required', 'string', 'min:1', 'max:120'],
+            'field_settings.*.visible' => ['required', 'boolean'],
+            'field_settings.*.required' => ['required', 'boolean'],
+            'field_settings.*.order' => ['required', 'integer', 'between:0,999'],
             'custom_fields' => ['present', 'array', 'max:30'],
             'custom_fields.*.id' => ['required', 'string', 'regex:/^[a-f0-9]{12}$/'],
             'custom_fields.*.label' => ['required', 'string', 'min:2', 'max:120'],
@@ -140,6 +164,25 @@ final class ModuleConfigurationService
 
         if (! in_array($module, self::CUSTOM_FIELD_MODULES, true) && $changes['custom_fields'] !== []) {
             throw ValidationException::withMessages(['custom_fields' => 'Custom fields are not supported by this module yet.']);
+        }
+
+        $builtinDefinitions = $catalog['fields'];
+        $fieldSettings = [];
+        foreach ($changes['field_settings'] as $id => $settings) {
+            if (! isset($builtinDefinitions[$id]) || preg_match('/^[a-f0-9]{12}$/', (string) $id)) {
+                throw ValidationException::withMessages(['field_settings' => 'One or more selected form fields are unavailable.']);
+            }
+            $isCore = in_array($id, match ($module) {
+                'mboq_items' => ['item_code', 'title'], 'clients' => ['company_name'], 'quotations' => ['client'],
+                'catalog_reference' => ['category_name', 'unit_code', 'unit_label'], default => [],
+            }, true);
+            if ($isCore && (! $settings['visible'] || ! $settings['required'])) {
+                throw ValidationException::withMessages(['field_settings' => 'Core fields required by the application cannot be hidden or made optional.']);
+            }
+            $fieldSettings[$id] = [
+                'label' => trim($settings['label']), 'visible' => (bool) $settings['visible'],
+                'required' => (bool) $settings['required'], 'order' => (int) $settings['order'],
+            ];
         }
 
         $fields = [];
@@ -157,26 +200,33 @@ final class ModuleConfigurationService
                 throw ValidationException::withMessages(['custom_fields' => 'Select fields need at least one non-empty option.']);
             }
             if ($type !== 'select') $options = [];
-            $fields[$id] = ['id' => $id, 'label' => trim($field['label']), 'type' => $type, 'required' => (bool) $field['required'], 'options' => $options];
+            $fields[$id] = ['id' => $id, 'label' => trim($field['label']), 'type' => $type, 'required' => (bool) $field['required'], 'options' => $options, 'visible' => (bool) ($field['visible'] ?? true), 'order' => (int) ($field['order'] ?? (100 + count($fields)))];
         }
 
-        DB::transaction(function () use ($module, $changes, $fields): void {
+        DB::transaction(function () use ($module, $changes, $fields, $fieldSettings): void {
             $row = ApplicationModule::query()->lockForUpdate()->firstOrNew(['module_key' => $module]);
-            $before = $row->exists ? $row->only(['label', 'description', 'is_enabled', 'custom_fields']) : null;
+            $before = $row->exists ? $row->only(['label', 'description', 'is_enabled', 'field_settings', 'custom_fields']) : null;
             $row->fill([
                 'label' => trim($changes['label']), 'description' => trim($changes['description'] ?? ''),
-                'is_enabled' => (bool) $changes['is_enabled'], 'custom_fields' => $fields, 'updated_by' => auth()->id(),
+                'is_enabled' => (bool) $changes['is_enabled'], 'field_settings' => $fieldSettings, 'custom_fields' => $fields, 'updated_by' => auth()->id(),
             ])->save();
-            app(AuditLogger::class)->record('application_module.updated', $row, $before, $row->only(['label', 'description', 'is_enabled', 'custom_fields']), ['module_key' => $module]);
+            app(AuditLogger::class)->record('application_module.updated', $row, $before, $row->only(['label', 'description', 'is_enabled', 'field_settings', 'custom_fields']), ['module_key' => $module]);
         });
     }
 
     /** @return array<string, array{id:string,label:string,type:string,required:bool,options:array<string>}> */
-    private function builtinFields(string $module, array $defaults): array
+    private function builtinFields(string $module, array $defaults, array $settings = []): array
     {
         $fields = [];
         foreach ($defaults as $key => $field) {
-            $fields[$key] = ['id' => $key, 'label' => $field['label'], 'type' => $field['type'], 'required' => (bool) ($field['required'] ?? false), 'options' => $field['options'] ?? []];
+            $override = $settings[$key] ?? [];
+            $required = (bool) ($field['required'] ?? false) || (bool) ($override['required'] ?? false);
+            $visible = (bool) ($override['visible'] ?? true);
+            if (($field['required'] ?? false) === true || in_array($key, match ($module) { 'mboq_items' => ['item_code', 'title'], 'clients' => ['company_name'], 'quotations' => ['client'], 'catalog_reference' => ['category_name', 'unit_code', 'unit_label'], default => [] }, true)) {
+                $required = true;
+                $visible = true;
+            }
+            $fields[$key] = ['id' => $key, 'label' => (string) ($override['label'] ?? $field['label']), 'type' => $field['type'], 'required' => $required, 'visible' => $visible, 'order' => (int) ($override['order'] ?? count($fields)), 'options' => $field['options'] ?? []];
         }
         return $fields;
     }
@@ -191,6 +241,7 @@ final class ModuleConfigurationService
             $normalized[$field['id']] = [
                 'id' => $field['id'], 'label' => (string) ($field['label'] ?? ''), 'type' => (string) ($field['type'] ?? 'text'),
                 'required' => (bool) ($field['required'] ?? false), 'options' => array_values(array_filter($field['options'] ?? [], 'is_string')),
+                'visible' => (bool) ($field['visible'] ?? true), 'order' => (int) ($field['order'] ?? 100),
             ];
         }
         return $normalized;

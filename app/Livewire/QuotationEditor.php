@@ -315,6 +315,7 @@ class QuotationEditor extends Component
         return view('livewire.quotation-editor', [
             'clientSuggestions' => $this->clientSuggestions(),
             'canCreateClient' => auth()->user()->hasPermission('clients.manage'),
+            'formFields' => app(\App\Services\ModuleConfigurationService::class)->formFields('quotations'),
             'customFields' => array_filter(app(\App\Services\ModuleConfigurationService::class)->fields('quotations'), fn (array $field, string $id): bool => preg_match('/^[a-f0-9]{12}$/', $id) === 1, ARRAY_FILTER_USE_BOTH),
             'commercialTemplates' => CommercialTemplate::query()->where('is_active', true)->orderByDesc('is_default')->orderBy('name')->get(),
             'numberSeries' => QuotationNumberSeries::query()->where('is_active', true)->orderBy('series_name')->get(),

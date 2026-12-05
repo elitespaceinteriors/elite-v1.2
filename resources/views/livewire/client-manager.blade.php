@@ -3,15 +3,24 @@
     @if($notice)<div class="notice notice-success" role="status">{{ $notice }}</div>@endif
     @if($editing)
         <section class="panel" style="margin:14px 0"><div class="panel-heading"><h2>{{ $editingId ? 'Edit client' : 'New client' }}</h2><button class="button button-quiet button-sm" type="button" wire:click="$set('editing', false)">Close</button></div>
-            <form class="panel-content" wire:submit="save"><div class="grid-2"><label class="field"><span class="field-label">Client / company name *</span><input class="input" wire:model.live.debounce.300ms="company_name" maxlength="180">@error('company_name')<span class="field-error">{{ $message }}</span>@enderror</label><label class="field"><span class="field-label">GSTIN</span><input class="input" wire:model.live.debounce.300ms="gstin" maxlength="15" autocapitalize="characters">@error('gstin')<span class="field-error">{{ $message }}</span>@enderror</label><label class="field"><span class="field-label">Billing address</span><textarea class="textarea" wire:model="billing_address" rows="3"></textarea></label><label class="field"><span class="field-label">Project / site address</span><textarea class="textarea" wire:model="site_address" rows="3"></textarea></label><label class="field" style="grid-column:1/-1"><span class="field-label">Internal remarks</span><textarea class="textarea" wire:model="internal_remarks" rows="2"></textarea></label>
-                @foreach($customFields as $fieldId => $customField)
-                    <label class="field {{ $customField['type'] === 'textarea' ? 'module-custom-field-wide' : '' }}" wire:key="client-custom-{{ $fieldId }}"><span class="field-label">{{ $customField['label'] }}@if($customField['required']) * @endif</span>
-                        @if($customField['type'] === 'textarea')<textarea class="textarea" wire:model="customValues.{{ $fieldId }}" rows="3" @required($customField['required'])></textarea>
-                        @elseif($customField['type'] === 'select')<select class="select" wire:model="customValues.{{ $fieldId }}" @required($customField['required'])><option value="">Select…</option>@foreach($customField['options'] as $option)<option value="{{ $option }}">{{ $option }}</option>@endforeach</select>
-                        @elseif($customField['type'] === 'checkbox')<input type="checkbox" wire:model="customValues.{{ $fieldId }}">
-                        @else<input class="input" type="{{ in_array($customField['type'], ['number','date'], true) ? $customField['type'] : 'text' }}" wire:model="customValues.{{ $fieldId }}" @required($customField['required'])>@endif
-                        @error("customValues.$fieldId")<span class="field-error">{{ $message }}</span>@enderror
-                    </label>
+            <form class="panel-content" wire:submit="save"><div class="grid-2">
+                @foreach($formFields as $fieldId => $field)
+                    @php($isCustom = preg_match('/^[a-f0-9]{12}$/', $fieldId) === 1)
+                    @if($field['visible'])
+                        <label class="field {{ $field['type'] === 'textarea' ? 'module-custom-field-wide' : '' }}" wire:key="client-field-{{ $fieldId }}"><span class="field-label">{{ $field['label'] }}@if($field['required']) * @endif</span>
+                            @if($isCustom)
+                                @if($field['type'] === 'textarea')<textarea class="textarea" wire:model="customValues.{{ $fieldId }}" rows="3"></textarea>
+                                @elseif($field['type'] === 'select')<select class="select" wire:model="customValues.{{ $fieldId }}"><option value="">Select…</option>@foreach($field['options'] as $option)<option value="{{ $option }}">{{ $option }}</option>@endforeach</select>
+                                @elseif($field['type'] === 'checkbox')<input type="checkbox" wire:model="customValues.{{ $fieldId }}">
+                                @else<input class="input" type="{{ in_array($field['type'], ['number','date'], true) ? $field['type'] : 'text' }}" wire:model="customValues.{{ $fieldId }}">@endif
+                                @error("customValues.$fieldId")<span class="field-error">{{ $message }}</span>@enderror
+                            @elseif($fieldId === 'billing_address' || $fieldId === 'site_address' || $fieldId === 'internal_remarks')
+                                <textarea class="textarea" wire:model="{{ $fieldId }}" rows="3"></textarea>@error($fieldId)<span class="field-error">{{ $message }}</span>@enderror
+                            @else
+                                <input class="input" wire:model.live.debounce.300ms="{{ $fieldId }}" maxlength="{{ $fieldId === 'company_name' ? 180 : ($fieldId === 'gstin' ? 15 : 500) }}" @if($fieldId === 'gstin') autocapitalize="characters" @endif>@error($fieldId)<span class="field-error">{{ $message }}</span>@enderror
+                            @endif
+                        </label>
+                    @endif
                 @endforeach
                 </div>
                 @if($duplicateCandidates)<div class="notice notice-warning" style="margin-top:10px"><strong>Possible duplicate records:</strong><ul>@foreach($duplicateCandidates as $candidate)<li><a href="{{ route('clients') }}?search={{ urlencode($candidate['name']) }}">{{ $candidate['name'] }} @if($candidate['gstin']) · {{ $candidate['gstin'] }} @endif</a></li>@endforeach</ul><span class="help-text">Review these records before saving. Similar names are allowed when they represent separate legal entities.</span></div>@endif

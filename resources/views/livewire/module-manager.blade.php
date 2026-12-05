@@ -27,6 +27,16 @@
                     </div>
                     <label class="module-enabled-toggle"><input type="checkbox" wire:model="form.is_enabled"><span><strong>Module enabled</strong><small>Disabled modules are blocked server-side. Existing records are retained.</small></span></label>
 
+                    <div class="module-fields-heading"><div><h3>Built-in form fields</h3><p class="help-text">Edit field labels, visibility, required rules, and display order. Core fields stay visible and required for data integrity.</p></div></div>
+                    @foreach($form['builtin_fields'] as $index => $field)
+                        <div class="module-field-row module-builtin-field" wire:key="builtin-field-{{ $field['id'] }}">
+                            <label class="field"><span class="field-label">Field label</span><input class="input" wire:model="form.builtin_fields.{{ $index }}.label" maxlength="120"></label>
+                            <label class="module-required-toggle"><input type="checkbox" wire:model="form.builtin_fields.{{ $index }}.visible" @disabled($field['core'])> Visible</label>
+                            <label class="module-required-toggle"><input type="checkbox" wire:model="form.builtin_fields.{{ $index }}.required" @disabled($field['core'])> Required</label>
+                            <label class="field module-order-field"><span class="field-label">Order</span><input class="input" type="number" min="0" max="999" wire:model="form.builtin_fields.{{ $index }}.order"></label>
+                        </div>
+                    @endforeach
+
                     <div class="module-fields-heading"><div><h3>Custom form fields</h3><p class="help-text">These values are stored with the record. Quotation values are included in each saved revision snapshot.</p></div></div>
                     @if(! $modules[$selectedModuleKey]['custom_fields_supported'])
                         <p class="notice notice-info">Custom fields are not enabled for this module yet. No custom fields can be added until its forms support validation and persistence.</p>
@@ -37,7 +47,9 @@
                             <label class="field"><span class="field-label">Field label</span><input class="input" wire:model="form.custom_fields.{{ $index }}.label" maxlength="120">@error("form.custom_fields.$index.label")<span class="field-error">{{ $message }}</span>@enderror</label>
                             <label class="field"><span class="field-label">Input type</span><select class="select" wire:model="form.custom_fields.{{ $index }}.type"><option value="text">Text</option><option value="textarea">Long text</option><option value="number">Number</option><option value="date">Date</option><option value="select">Dropdown</option><option value="checkbox">Checkbox</option></select></label>
                             <label class="field"><span class="field-label">Dropdown options</span><textarea class="textarea" rows="2" wire:model="form.custom_fields.{{ $index }}.options_text" placeholder="One option per line" @disabled($field['type'] !== 'select')></textarea></label>
+                            <label class="module-required-toggle"><input type="checkbox" wire:model="form.custom_fields.{{ $index }}.visible"> Visible</label>
                             <label class="module-required-toggle"><input type="checkbox" wire:model="form.custom_fields.{{ $index }}.required"> Required</label>
+                            <label class="field module-order-field"><span class="field-label">Order</span><input class="input" type="number" min="0" max="999" wire:model="form.custom_fields.{{ $index }}.order"></label>
                             <button type="button" class="button button-quiet button-sm" wire:click="removeField({{ $index }})" wire:confirm="Remove this field from future edits? Existing saved values are retained.">Remove</button>
                         </div>
                     @empty

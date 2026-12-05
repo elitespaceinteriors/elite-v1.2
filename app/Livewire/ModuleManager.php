@@ -11,8 +11,8 @@ use Livewire\Component;
 final class ModuleManager extends Component
 {
     public ?string $selectedModuleKey = null;
-    /** @var array{label:string,description:string,is_enabled:bool,custom_fields:array<int,array<string,mixed>>} */
-    public array $form = ['label' => '', 'description' => '', 'is_enabled' => true, 'custom_fields' => []];
+    /** @var array{label:string,description:string,is_enabled:bool,builtin_fields:array<int,array<string,mixed>>,custom_fields:array<int,array<string,mixed>>} */
+    public array $form = ['label' => '', 'description' => '', 'is_enabled' => true, 'builtin_fields' => [], 'custom_fields' => []];
     public string $newFieldLabel = '';
     public string $newFieldType = 'text';
     public string $newFieldOptions = '';
@@ -53,6 +53,8 @@ final class ModuleManager extends Component
             'label' => trim($validated['newFieldLabel']),
             'type' => $validated['newFieldType'],
             'required' => (bool) $validated['newFieldRequired'],
+            'visible' => true,
+            'order' => 100 + count($this->form['custom_fields']),
             'options_text' => implode("\n", $options),
         ];
         $this->reset(['newFieldLabel', 'newFieldOptions', 'newFieldRequired']);
@@ -75,11 +77,19 @@ final class ModuleManager extends Component
             'form.label' => ['required', 'string', 'min:2', 'max:120'],
             'form.description' => ['nullable', 'string', 'max:1000'],
             'form.is_enabled' => ['required', 'boolean'],
+            'form.builtin_fields' => ['present', 'array', 'max:60'],
+            'form.builtin_fields.*.id' => ['required', 'string', 'max:80'],
+            'form.builtin_fields.*.label' => ['required', 'string', 'min:1', 'max:120'],
+            'form.builtin_fields.*.visible' => ['required', 'boolean'],
+            'form.builtin_fields.*.required' => ['required', 'boolean'],
+            'form.builtin_fields.*.order' => ['required', 'integer', 'between:0,999'],
             'form.custom_fields' => ['present', 'array', 'max:30'],
             'form.custom_fields.*.id' => ['required', 'string', 'regex:/^[a-f0-9]{12}$/'],
             'form.custom_fields.*.label' => ['required', 'string', 'min:2', 'max:120'],
             'form.custom_fields.*.type' => ['required', 'in:text,textarea,number,date,select,checkbox'],
             'form.custom_fields.*.required' => ['required', 'boolean'],
+            'form.custom_fields.*.visible' => ['required', 'boolean'],
+            'form.custom_fields.*.order' => ['required', 'integer', 'between:0,999'],
             'form.custom_fields.*.options_text' => ['nullable', 'string', 'max:3000'],
         ]);
         $fields = [];
@@ -93,10 +103,17 @@ final class ModuleManager extends Component
                 'required' => (bool) $field['required'], 'options' => $field['type'] === 'select' ? $options : [],
             ];
         }
+        $fieldSettings = [];
+        foreach ($validated['form']['builtin_fields'] as $field) {
+            $fieldSettings[$field['id']] = [
+                'label' => trim($field['label']), 'visible' => (bool) $field['visible'],
+                'required' => (bool) $field['required'], 'order' => (int) $field['order'],
+            ];
+        }
 
         $configuration->update($this->selectedModuleKey, [
             'label' => $validated['form']['label'], 'description' => $validated['form']['description'] ?? '',
-            'is_enabled' => (bool) $validated['form']['is_enabled'], 'custom_fields' => $fields,
+            'is_enabled' => (bool) $validated['form']['is_enabled'], 'field_settings' => $fieldSettings, 'custom_fields' => $fields,
         ]);
         $this->dispatch('application-toast', message: 'Module and form fields saved.', tone: 'success');
         $this->loadSelected($configuration);
@@ -116,12 +133,23 @@ final class ModuleManager extends Component
         $stored = ApplicationModule::query()->find($this->selectedModuleKey);
         $fields = is_array($stored?->custom_fields) ? $stored->custom_fields : [];
         if (! in_array($this->selectedModuleKey, ['mboq_items', 'clients', 'quotations'], true)) $fields = [];
+        $builtins = array_filter($module['fields'], static fn (array $field): bool => ! preg_match('/^[a-f0-9]{12}$/', $field['id']));
+        $coreIds = match ($this->selectedModuleKey) {
+            'mboq_items' => ['item_code', 'title'], 'clients' => ['company_name'], 'quotations' => ['client'],
+            'catalog_reference' => ['category_name', 'unit_code', 'unit_label'], default => [],
+        };
         $this->form = [
             'label' => $module['label'], 'description' => $module['description'],
             'is_enabled' => (bool) $module['is_enabled'],
+            'builtin_fields' => array_values(array_map(static fn (array $field): array => [
+                'id' => $field['id'], 'label' => $field['label'], 'required' => (bool) $field['required'],
+                'visible' => (bool) $field['visible'], 'order' => (int) $field['order'],
+                'core' => in_array($field['id'], $coreIds, true),
+            ], $builtins)),
             'custom_fields' => array_values(array_map(static fn (array $field): array => [
                 'id' => $field['id'], 'label' => $field['label'], 'type' => $field['type'],
-                'required' => (bool) $field['required'], 'options_text' => implode("\n", $field['options'] ?? []),
+                'required' => (bool) $field['required'], 'visible' => (bool) ($field['visible'] ?? true),
+                'order' => (int) ($field['order'] ?? 100), 'options_text' => implode("\n", $field['options'] ?? []),
             ], $fields)),
         ];
     }

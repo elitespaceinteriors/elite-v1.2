@@ -28,50 +28,60 @@
             <section class="rounded-md border border-slate-200 bg-white p-4">
                 <h2 class="mb-3 text-base font-semibold text-slate-900">Quotation details</h2>
                 <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    <div class="relative text-sm text-slate-700" wire:key="quotation-client-picker">
-                        <label for="quotation-client-search">Client</label>
-                        <input id="quotation-client-search" type="text" wire:model.live.debounce.250ms="clientSearch" wire:keydown.enter.prevent="createClientFromSearch" autocomplete="off" placeholder="Search or enter a client name" class="mt-1 block h-9 w-full rounded border-slate-300 text-sm focus:border-brand focus:ring-brand" maxlength="180" aria-describedby="quotation-client-help">
-                        <p id="quotation-client-help" class="mt-1 text-xs text-slate-500">Type to find a client. A new client can be created from this field.</p>
-                        @error('client_id')<span class="mt-1 block text-xs text-rose-700">{{ $message }}</span>@enderror
-                        @if (filled($clientSearch))
-                            <div class="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-md border border-slate-200 bg-white py-1 shadow-lg" role="listbox" aria-label="Client suggestions">
-                                @forelse ($clientSuggestions as $client)
-                                    <button type="button" role="option" wire:key="client-suggestion-{{ $client->id }}" wire:click="selectExistingClient({{ $client->id }})" class="block w-full px-3 py-2 text-left text-sm hover:bg-slate-50">{{ $client->company_name }}</button>
-                                @empty
-                                    @if (! auth()->user()->hasPermission('clients.view') && ! auth()->user()->hasPermission('clients.manage'))
-                                        <p class="px-3 py-2 text-xs text-slate-500">You do not have permission to search client records.</p>
-                                    @endif
-                                @endforelse
-                                @if ($canCreateClient)
-                                    <button type="button" wire:click="createClientFromSearch" class="block w-full border-t border-slate-100 px-3 py-2 text-left text-sm font-medium text-brand hover:bg-[#f8eeee]">Create new client “{{ trim($clientSearch) }}”</button>
+                    @foreach ($formFields as $fieldId => $field)
+                        @if ($fieldId === 'client')
+                            <div wire:key="quotation-field-{{ $fieldId }}" class="relative text-sm text-slate-700">
+                                <label for="quotation-client-search">{{ $field['label'] }} *</label>
+                                <input id="quotation-client-search" type="text" wire:model.live.debounce.250ms="clientSearch" wire:keydown.enter.prevent="createClientFromSearch" autocomplete="off" placeholder="Search or enter a client name" class="mt-1 block h-9 w-full rounded border-slate-300 text-sm focus:border-brand focus:ring-brand" maxlength="180" aria-describedby="quotation-client-help">
+                                <p id="quotation-client-help" class="mt-1 text-xs text-slate-500">Type to find a client. A new client can be created from this field.</p>
+                                @error('client_id')<span class="mt-1 block text-xs text-rose-700">{{ $message }}</span>@enderror
+                                @if (filled($clientSearch))
+                                    <div class="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-md border border-slate-200 bg-white py-1 shadow-lg" role="listbox" aria-label="Client suggestions">
+                                        @forelse ($clientSuggestions as $client)
+                                            <button type="button" role="option" wire:key="client-suggestion-{{ $client->id }}" wire:click="selectExistingClient({{ $client->id }})" class="block w-full px-3 py-2 text-left text-sm hover:bg-slate-50">{{ $client->company_name }}</button>
+                                        @empty
+                                            @if (! auth()->user()->hasPermission('clients.view') && ! auth()->user()->hasPermission('clients.manage'))<p class="px-3 py-2 text-xs text-slate-500">You do not have permission to search client records.</p>@endif
+                                        @endforelse
+                                        @if ($canCreateClient)<button type="button" wire:click="createClientFromSearch" class="block w-full border-t border-slate-100 px-3 py-2 text-left text-sm font-medium text-brand hover:bg-[#f8eeee]">Create new client “{{ trim($clientSearch) }}”</button>@endif
+                                    </div>
                                 @endif
                             </div>
+                        @elseif (preg_match('/^[a-f0-9]{12}$/', (string) $fieldId))
+                            <label wire:key="quotation-custom-field-{{ $fieldId }}" class="text-sm text-slate-700 {{ in_array($field['type'], ['textarea'], true) ? 'sm:col-span-2 lg:col-span-3' : '' }}">
+                                {{ $field['label'] }}{{ $field['required'] ? ' *' : '' }}
+                                @if ($field['type'] === 'textarea')
+                                    <textarea wire:model.live.debounce.700ms="customValues.{{ $fieldId }}" rows="2" class="mt-1 block w-full rounded border-slate-300 text-sm"></textarea>
+                                @elseif ($field['type'] === 'select')
+                                    <select wire:model.live="customValues.{{ $fieldId }}" class="mt-1 block h-9 w-full rounded border-slate-300 text-sm"><option value="">Choose…</option>@foreach ($field['options'] as $option)<option value="{{ $option }}">{{ $option }}</option>@endforeach</select>
+                                @elseif ($field['type'] === 'checkbox')
+                                    <span class="mt-2 flex items-center gap-2"><input type="checkbox" wire:model.live="customValues.{{ $fieldId }}" class="rounded border-slate-300"><span class="text-xs">Yes</span></span>
+                                @else
+                                    <input type="{{ in_array($field['type'], ['number', 'date'], true) ? $field['type'] : 'text' }}" wire:model.live.debounce.700ms="customValues.{{ $fieldId }}" class="mt-1 block h-9 w-full rounded border-slate-300 text-sm">
+                                @endif
+                                @error('customValues.'.$fieldId)<span class="mt-1 block text-xs text-rose-700">{{ $message }}</span>@enderror
+                            </label>
+                        @else
+                            @php
+                                $property = match ($fieldId) {
+                                    'project_name' => 'project_name', 'location' => 'location', 'subject' => 'subject',
+                                    'reference' => 'reference', 'terms' => 'terms', 'internal_notes' => 'internal_notes', default => null,
+                                };
+                            @endphp
+                            @if ($property)
+                                <label wire:key="quotation-field-{{ $fieldId }}" class="text-sm text-slate-700 {{ $field['type'] === 'textarea' ? 'sm:col-span-2 lg:col-span-3' : '' }}">{{ $field['label'] }}{{ $field['required'] ? ' *' : '' }}
+                                    @if ($field['type'] === 'textarea')
+                                        <textarea wire:model.live.debounce.700ms="payload.{{ $property }}" rows="{{ $fieldId === 'terms' ? 3 : 2 }}" class="mt-1 block w-full rounded border-slate-300 text-sm"></textarea>
+                                    @else
+                                        <input type="text" wire:model.live.debounce.700ms="payload.{{ $property }}" maxlength="{{ $fieldId === 'project_name' || $fieldId === 'location' ? 180 : 240 }}" @required($field['required']) class="mt-1 block h-9 w-full rounded border-slate-300 text-sm">
+                                    @endif
+                                    @error($property)<span class="mt-1 block text-xs text-rose-700">{{ $message }}</span>@enderror
+                                </label>
+                            @endif
                         @endif
-                    </div>
-                    <label class="text-sm text-slate-700">Project name<input wire:model.live.debounce.700ms="payload.project_name" class="mt-1 block h-9 w-full rounded border-slate-300 text-sm" maxlength="180"></label>
-                    <label class="text-sm text-slate-700">Location<input wire:model.live.debounce.700ms="payload.location" class="mt-1 block h-9 w-full rounded border-slate-300 text-sm" maxlength="180"></label>
-                    <label class="text-sm text-slate-700">Subject<input wire:model.live.debounce.700ms="payload.subject" class="mt-1 block h-9 w-full rounded border-slate-300 text-sm" maxlength="240"></label>
-                    <label class="text-sm text-slate-700">Reference<input wire:model.live.debounce.700ms="payload.reference" class="mt-1 block h-9 w-full rounded border-slate-300 text-sm" maxlength="120"></label>
+                    @endforeach
                     <label class="text-sm text-slate-700">Tax %<input type="number" min="0" max="100" step="0.0001" wire:model.live.debounce.700ms="payload.tax_percent" class="mt-1 block h-9 w-full rounded border-slate-300 text-sm"></label>
                     <label class="text-sm text-slate-700">Number series<select wire:model.change="payload.series_name" class="mt-1 block h-9 w-full rounded border-slate-300 text-sm">@foreach ($numberSeries as $numberingSeries)<option value="{{ $numberingSeries->series_name }}">{{ $numberingSeries->display_prefix }} · {{ $numberingSeries->series_name }}</option>@endforeach</select></label>
                     <label class="text-sm text-slate-700">Commercial template<select wire:model.change="selectedTemplateId" class="mt-1 block h-9 w-full rounded border-slate-300 text-sm"><option value="">No template</option>@foreach ($commercialTemplates as $template)<option value="{{ $template->id }}">{{ $template->name }}{{ $template->is_default ? ' (default)' : '' }}</option>@endforeach</select></label>
-                    <label class="text-sm text-slate-700 sm:col-span-2 lg:col-span-3">Terms<textarea wire:model.live.debounce.700ms="payload.terms" rows="3" class="mt-1 block w-full rounded border-slate-300 text-sm"></textarea></label>
-                    <label class="text-sm text-slate-700 sm:col-span-2 lg:col-span-3">Internal remarks<textarea wire:model.live.debounce.700ms="payload.internal_notes" rows="2" class="mt-1 block w-full rounded border-slate-300 text-sm"></textarea></label>
-                    @foreach ($customFields as $fieldId => $field)
-                        <label wire:key="quotation-custom-field-{{ $fieldId }}" class="text-sm text-slate-700 {{ in_array($field['type'], ['textarea'], true) ? 'sm:col-span-2 lg:col-span-3' : '' }}">
-                            {{ $field['label'] }}{{ $field['required'] ? ' *' : '' }}
-                            @if ($field['type'] === 'textarea')
-                                <textarea wire:model.live.debounce.700ms="customValues.{{ $fieldId }}" rows="2" class="mt-1 block w-full rounded border-slate-300 text-sm"></textarea>
-                            @elseif ($field['type'] === 'select')
-                                <select wire:model.live="customValues.{{ $fieldId }}" class="mt-1 block h-9 w-full rounded border-slate-300 text-sm"><option value="">Choose…</option>@foreach ($field['options'] as $option)<option value="{{ $option }}">{{ $option }}</option>@endforeach</select>
-                            @elseif ($field['type'] === 'checkbox')
-                                <span class="mt-2 flex items-center gap-2"><input type="checkbox" wire:model.live="customValues.{{ $fieldId }}" class="rounded border-slate-300"><span class="text-xs">Yes</span></span>
-                            @else
-                                <input type="{{ in_array($field['type'], ['number', 'date'], true) ? $field['type'] : 'text' }}" wire:model.live.debounce.700ms="customValues.{{ $fieldId }}" class="mt-1 block h-9 w-full rounded border-slate-300 text-sm">
-                            @endif
-                            @error('customValues.'.$fieldId)<span class="mt-1 block text-xs text-rose-700">{{ $message }}</span>@enderror
-                        </label>
-                    @endforeach
                 </div>
             </section>
 

@@ -217,6 +217,44 @@ class CatalogAndClientTest extends TestCase
         $this->assertSame('SATIN-BLACK', $item->fresh()->custom_fields[$fieldId]);
     }
 
+    public function test_item_form_uses_configured_builtin_labels_visibility_order_and_required_fields(): void
+    {
+        ApplicationModule::query()->create([
+            'module_key' => 'mboq_items', 'label' => 'MBOQ Items', 'description' => 'Synthetic form field settings',
+            'is_enabled' => true, 'custom_fields' => [], 'field_settings' => [
+                'item_code' => ['label' => 'Catalog code', 'visible' => true, 'required' => true, 'order' => 20],
+                'title' => ['label' => 'Specification heading', 'visible' => true, 'required' => true, 'order' => 10],
+                'description' => ['label' => 'Hidden specification', 'visible' => false, 'required' => false, 'order' => 30],
+                'category_id' => ['label' => 'Classification', 'visible' => true, 'required' => true, 'order' => 5],
+            ],
+        ]);
+        $category = MboqCategory::query()->firstOrFail();
+        $this->actingAs($this->userWith(['mboq.items.view', 'mboq.items.create']));
+
+        $component = Livewire::test(CatalogManager::class)
+            ->call('startCreate')
+            ->assertSee('Classification')
+            ->assertSee('Specification heading')
+            ->assertSee('Catalog code')
+            ->assertDontSee('Hidden specification');
+
+        $html = $component->html();
+        $this->assertLessThan(strpos($html, 'wire:model="title"'), strpos($html, 'wire:model="item_code"'));
+
+        $component->set('item_code', 'SYN-CONFIGURED-FORM')
+            ->set('title', 'Configured synthetic item')
+            ->set('description', 'This hidden value must not be saved.')
+            ->call('save')
+            ->assertHasErrors('category_id')
+            ->set('category_id', (string) $category->id)
+            ->call('save');
+
+        $this->assertDatabaseHas('mboq_items', [
+            'item_code' => 'SYN-CONFIGURED-FORM', 'title' => 'Configured synthetic item',
+            'category_id' => $category->id, 'description' => null,
+        ]);
+    }
+
     public function test_mboq_listing_links_each_requested_cell_to_the_item_details_without_an_actions_column(): void
     {
         $item = MboqItem::query()->create(['item_code' => 'SYN-ROW', 'title' => 'Clickable synthetic item']);
