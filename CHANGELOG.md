@@ -3,7 +3,8 @@
 - Applied the Elite Burgundy design guide across the shared workspace shell and existing Blade/Livewire page components, including navigation, tables, controls, cards, alerts, toasts, dialogs, login, installer and the Data Management wizard.
 - Added Manrope, DM Sans, JetBrains Mono and Material Symbols font assets and a global legacy-class compatibility layer; preserved existing routes, permissions, real-data behavior and supported CSV workflows.
 - Updated the UI specification and design-system contract to the burgundy palette. Guide-only sample metrics/actions were not introduced.
-- Source-only update. No build generated, packaged, or deployed.
+- **Verification:** WAMP PHP 8.3.37 isolated suite passes (109 tests, 534 assertions); Vite production build succeeds; local authenticated MBOQ page visually verified with the new bundle.
+- Prepared the v1.2.7 installable ZIP after local verification. No deployment performed.
 # Changelog
 
 ## v1.2.6 — 2026-12-05
