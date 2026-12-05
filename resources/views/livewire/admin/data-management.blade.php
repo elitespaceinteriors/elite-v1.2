@@ -79,7 +79,7 @@
                             <div class="transfer-module-top"><span class="transfer-module-icon"><x-data-module-icon :name="$option['icon']" /></span><span class="transfer-module-count">{{ number_format($option['count']) }} records</span></div>
                             <span class="transfer-module-name">{{ $option['name'] }}</span>
                             <span class="transfer-module-description">{{ $option['description'] }}</span>
-                            <span class="transfer-module-fields"><span>Supported fields</span><strong>{{ collect($fieldKeys)->take(4)->join(', ') }}</strong></span>
+                            <span class="transfer-module-fields"><span>Supported fields</span><strong>{{ collect($fieldKeys)->join(', ') }}</strong></span>
                             <span class="transfer-radio" aria-hidden="true">{{ $isSelected ? '●' : '○' }}</span>
                         </button>
                     @endforeach

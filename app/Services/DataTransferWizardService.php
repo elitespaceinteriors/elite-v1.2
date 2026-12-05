@@ -96,6 +96,9 @@ final class DataTransferWizardService
             }
             $module['key'] = $key;
             $module['can_import'] = is_string($module['import_permission']) && $user->hasPermission($module['import_permission']);
+            if ($key === 'mboq_items' && $user->hasPermission('mboq.rates.edit')) {
+                $module['importFields'][] = 'proposed_rate';
+            }
             $module['count'] = $this->count($key, $user);
             $visible[$key] = $module;
         }
