@@ -13,12 +13,12 @@ class QuotationRevision extends Model
         'project_name', 'location', 'subject', 'reference', 'quotation_date', 'tax_percent',
         'commercial_status', 'review_status', 'terms', 'inclusions', 'exclusions', 'internal_notes', 'prepared_by',
         'reviewed_by', 'reviewed_at', 'reviewer_comment', 'revision_reason', 'subtotal', 'tax_amount',
-        'grand_total', 'has_unapproved_rates', 'lock_version', 'committed_at',
+        'grand_total', 'has_unapproved_rates', 'lock_version', 'committed_at', 'custom_fields',
     ];
 
     protected function casts(): array
     {
-        return ['client_snapshot' => 'array', 'commercial_template_snapshot' => 'array', 'quotation_date' => 'date', 'reviewed_at' => 'immutable_datetime', 'committed_at' => 'immutable_datetime', 'has_unapproved_rates' => 'boolean'];
+        return ['client_snapshot' => 'array', 'commercial_template_snapshot' => 'array', 'custom_fields' => 'array', 'quotation_date' => 'date', 'reviewed_at' => 'immutable_datetime', 'committed_at' => 'immutable_datetime', 'has_unapproved_rates' => 'boolean'];
     }
 
     public function family(): BelongsTo { return $this->belongsTo(QuotationFamily::class, 'quotation_family_id'); }

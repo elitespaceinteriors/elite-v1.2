@@ -27,7 +27,6 @@
                 <details class="nav-group" open><summary><span class="nav-icon material-symbols-outlined" aria-hidden="true">grid_view</span><span>MBOQ</span><span class="nav-chevron material-symbols-outlined" aria-hidden="true">expand_more</span></summary>
                     @can('mboq.items.view') <a class="nav-sub {{ request()->routeIs('mboq.items') ? 'is-active' : '' }}" href="{{ route('mboq.items') }}">Items</a>@endcan
                     @can('mboq.items.view') <a class="nav-sub" href="{{ route('mboq.details') }}">Item details</a>@endcan
-                    @can('mboq.rates.view') <a class="nav-sub {{ request()->routeIs('mboq.rate-review') ? 'is-active' : '' }}" href="{{ route('mboq.rate-review') }}">Rate review</a>@endcan
                 </details>
             @endif
             @if(auth()->user()->can('quotations.view_all') || auth()->user()->can('quotations.view_own') || auth()->user()->can('quotations.create') || auth()->user()->can('purchase_orders.view'))

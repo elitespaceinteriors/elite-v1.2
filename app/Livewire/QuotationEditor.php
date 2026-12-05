@@ -32,13 +32,12 @@ class QuotationEditor extends Component
     public int $lockVersion = 1;
 
     public array $payload = [];
+    public array $customValues = [];
     public string $catalogSearch = '';
+    public string $clientSearch = '';
     public string $saveState = 'Saved';
     public string $saveMessage = '';
     public ?int $selectedTemplateId = null;
-    public bool $showNewClient = false;
-    public ?int $duplicateClientId = null;
-    public array $newClient = ['company_name' => '', 'billing_address' => '', 'site_address' => '', 'gstin' => '', 'contact_name' => '', 'contact_email' => '', 'contact_phone' => ''];
     public $customImage;
 
     public function mount(?int $draftId = null): void
@@ -56,11 +55,19 @@ class QuotationEditor extends Component
         $this->payload = $draft->payload ?: app(QuotationDraftService::class)->emptyPayload();
         $this->payload['lines'] ??= [];
         $this->payload['custom_columns'] ??= [];
+        $this->customValues = $this->payload['custom_fields'] ?? [];
         $this->selectedTemplateId = isset($this->payload['commercial_template_id']) ? (int) $this->payload['commercial_template_id'] : null;
+        $this->clientSearch = Client::query()->whereKey($this->payload['client_id'] ?? null)->value('company_name') ?? '';
     }
 
     public function updatedPayload(): void
     {
+        $this->autosave();
+    }
+
+    public function updatedCustomValues(): void
+    {
+        $this->payload['custom_fields'] = $this->activeCustomValues();
         $this->autosave();
     }
 
@@ -69,57 +76,22 @@ class QuotationEditor extends Component
         $this->resetPage('catalogPage');
     }
 
-    public function createClientFromDraft(): void
+    public function updatedClientSearch(string $value): void
     {
+        $selectedName = Client::query()->whereKey($this->payload['client_id'] ?? null)->value('company_name');
+        if ($selectedName !== null && mb_strtolower(trim($selectedName)) === mb_strtolower(trim($value))) return;
+
+        $this->payload['client_id'] = null;
+        $this->resetErrorBag('client_id');
+        $this->autosave();
+    }
+
+    public function createClientFromSearch(): void
+    {
+        $this->authorizeDraftEdit();
         $user = auth()->user();
         if (! $user->hasPermission('clients.manage')) throw new AuthorizationException('You may not create client records.');
-        // Persist current editor values first so creating the client cannot drop draft work.
-        $this->autosave();
-        if ($this->saveState !== 'Saved') {
-            throw ValidationException::withMessages(['draft' => 'Save the current draft before creating a client. The draft has been preserved.']);
-        }
-        $data = validator($this->newClient, [
-            'company_name' => ['required', 'string', 'max:180'],
-            'billing_address' => ['nullable', 'string', 'max:5000'],
-            'site_address' => ['nullable', 'string', 'max:5000'],
-            'gstin' => ['nullable', 'string', 'size:15', 'regex:/^[0-9A-Z]{15}$/'],
-            'contact_name' => ['nullable', 'string', 'max:140'],
-            'contact_email' => ['nullable', 'email', 'max:255'],
-            'contact_phone' => ['nullable', 'string', 'max:40'],
-        ])->validate();
-        $companyName = trim($data['company_name']);
-        $duplicate = Client::query()->whereRaw('LOWER(company_name) = ?', [mb_strtolower($companyName)])->first();
-        if ($duplicate) {
-            $this->duplicateClientId = $duplicate->id;
-            $this->addError('newClient.company_name', 'A client with this name already exists. You can use the existing record.');
-            return;
-        }
-        $client = DB::transaction(function () use ($user, $data, $companyName): Client {
-            $client = Client::query()->create([
-                'company_name' => $companyName,
-                'billing_address' => $data['billing_address'] ?? null,
-                'site_address' => $data['site_address'] ?? null,
-                'gstin' => isset($data['gstin']) ? mb_strtoupper($data['gstin']) : null,
-                'is_active' => true,
-                'created_by' => $user->id,
-                'updated_by' => $user->id,
-            ]);
-            if (filled($data['contact_name'] ?? null) || filled($data['contact_email'] ?? null) || filled($data['contact_phone'] ?? null)) {
-                $client->contacts()->create([
-                    'name' => trim($data['contact_name'] ?? $companyName),
-                    'email' => $data['contact_email'] ?? null,
-                    'phone' => $data['contact_phone'] ?? null,
-                    'is_primary' => true,
-                ]);
-            }
-            if (class_exists(\App\Services\AuditLogger::class)) app(\App\Services\AuditLogger::class)->record('client.created_from_quotation', $client, [], ['company_name' => $client->company_name]);
-            return $client;
-        });
-        $this->payload['client_id'] = $client->id;
-        $this->newClient = ['company_name' => '', 'billing_address' => '', 'site_address' => '', 'gstin' => '', 'contact_name' => '', 'contact_email' => '', 'contact_phone' => ''];
-        $this->duplicateClientId = null;
-        $this->showNewClient = false;
-        $this->autosave();
+        $this->resolveClientName($this->clientSearch, true);
     }
 
     public function selectExistingClient(int $clientId): void
@@ -127,8 +99,7 @@ class QuotationEditor extends Component
         if (! auth()->user()->hasPermission('clients.view') && ! auth()->user()->hasPermission('clients.manage')) throw new AuthorizationException('You may not use client records.');
         $client = Client::query()->where('is_active', true)->findOrFail($clientId);
         $this->payload['client_id'] = $client->id;
-        $this->duplicateClientId = null;
-        $this->showNewClient = false;
+        $this->clientSearch = $client->company_name;
         $this->autosave();
     }
 
@@ -296,6 +267,11 @@ class QuotationEditor extends Component
     {
         $this->authorizeDraftEdit();
         try {
+            if (empty($this->payload['client_id']) && filled($this->clientSearch)) {
+                $this->resolveClientName($this->clientSearch, true);
+                if (empty($this->payload['client_id'])) return null;
+            }
+            $this->payload['custom_fields'] = $this->activeCustomValues();
             $draft = app(QuotationDraftService::class)->save(auth()->user(), QuotationDraft::query()->findOrFail($this->draftId), $this->lockVersion, $this->payload);
             $this->lockVersion = $draft->lock_version;
             $revision = app(\App\Services\QuotationWorkflowService::class)->commitDraft(auth()->user(), $draft, $this->lockVersion);
@@ -336,12 +312,12 @@ class QuotationEditor extends Component
         }
 
         return view('livewire.quotation-editor', [
-            'clients' => (auth()->user()->hasPermission('clients.view') || auth()->user()->hasPermission('clients.manage')) ? Client::query()->where('is_active', true)->orderBy('company_name')->limit(300)->get() : collect(),
+            'clientSuggestions' => $this->clientSuggestions(),
+            'canCreateClient' => auth()->user()->hasPermission('clients.manage'),
+            'customFields' => array_filter(app(\App\Services\ModuleConfigurationService::class)->fields('quotations'), fn (array $field, string $id): bool => preg_match('/^[a-f0-9]{12}$/', $id) === 1, ARRAY_FILTER_USE_BOTH),
             'commercialTemplates' => CommercialTemplate::query()->where('is_active', true)->orderByDesc('is_default')->orderBy('name')->get(),
             'numberSeries' => QuotationNumberSeries::query()->where('is_active', true)->orderBy('series_name')->get(),
-            'existingDuplicateClient' => $this->duplicateClientId ? Client::query()->find($this->duplicateClientId) : null,
-            'canCreateClient' => auth()->user()->hasPermission('clients.manage'),
-            'catalogItems' => $items->orderBy('item_code')->paginate(8, ['*'], 'catalogPage'),
+            'catalogItems' => $items->with(['category', 'unit'])->orderBy('item_code')->paginate(8, ['*'], 'catalogPage'),
             'totals' => $preview,
             'lineAmounts' => $lineAmounts,
             'hasUnapprovedRates' => $hasUnapprovedRates,
@@ -351,5 +327,59 @@ class QuotationEditor extends Component
     private function authorizeDraftEdit(): void
     {
         app(\App\Services\QuotationAccessService::class)->assertMayEditDraft(auth()->user(), QuotationDraft::query()->findOrFail($this->draftId));
+    }
+
+    /** @return \Illuminate\Support\Collection<int, Client> */
+    private function clientSuggestions(): \Illuminate\Support\Collection
+    {
+        if (! auth()->user()->hasPermission('clients.view') && ! auth()->user()->hasPermission('clients.manage')) return collect();
+        $term = trim($this->clientSearch);
+        if ($term === '') return collect();
+
+        return Client::query()->where('is_active', true)
+            ->where('company_name', 'like', '%'.$term.'%')
+            ->orderBy('company_name')->limit(8)->get(['id', 'company_name']);
+    }
+
+    private function resolveClientName(string $name, bool $createIfMissing): void
+    {
+        if (! auth()->user()->hasPermission('clients.view') && ! auth()->user()->hasPermission('clients.manage')) {
+            throw new AuthorizationException('You may not use client records.');
+        }
+        $validated = validator(['name' => $name], ['name' => ['required', 'string', 'max:180']])->validate();
+        $companyName = preg_replace('/\s+/', ' ', trim($validated['name']));
+        $client = Client::query()->where('is_active', true)->whereRaw('LOWER(TRIM(company_name)) = ?', [mb_strtolower($companyName)])->first();
+
+        if (! $client) {
+            if (! $createIfMissing || ! auth()->user()->hasPermission('clients.manage')) {
+                $this->addError('client_id', 'Choose an existing client or ask an administrator to create one.');
+                return;
+            }
+            $client = DB::transaction(function () use ($companyName): Client {
+                $existing = Client::query()->whereRaw('LOWER(TRIM(company_name)) = ?', [mb_strtolower($companyName)])->lockForUpdate()->first();
+                if ($existing) return $existing;
+                $record = Client::query()->create([
+                    'company_name' => $companyName,
+                    'is_active' => true,
+                    'created_by' => auth()->id(),
+                    'updated_by' => auth()->id(),
+                ]);
+                app(\App\Services\AuditLogger::class)->record('client.created_from_quotation', $record, [], ['company_name' => $record->company_name]);
+                return $record;
+            });
+        }
+
+        $this->payload['client_id'] = $client->id;
+        $this->clientSearch = $client->company_name;
+        $this->resetErrorBag('client_id');
+        $this->autosave();
+    }
+
+    /** @return array<string, mixed> */
+    private function activeCustomValues(): array
+    {
+        $fields = app(\App\Services\ModuleConfigurationService::class)->fields('quotations');
+        $allowed = array_fill_keys(array_keys(array_filter($fields, fn (array $field, string $id): bool => preg_match('/^[a-f0-9]{12}$/', $id) === 1, ARRAY_FILTER_USE_BOTH)), true);
+        return array_intersect_key($this->customValues, $allowed);
     }
 }

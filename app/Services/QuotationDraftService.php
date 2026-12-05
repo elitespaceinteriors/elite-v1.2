@@ -50,6 +50,7 @@ final class QuotationDraftService
             'commercial_template_snapshot' => $source->commercial_template_snapshot,
             'series_name' => $source->family->numberSeries?->series_name ?? 'standard',
             'internal_notes' => $source->internal_notes,
+            'custom_fields' => $source->custom_fields ?? [],
             'revision_reason' => $reason,
             'lines' => $source->lines()->with('customValues')->get()->map(function ($line) use ($columns): array {
                 $customValues = [];
@@ -109,6 +110,12 @@ final class QuotationDraftService
     {
         $this->access->assertMayEditDraft($user, $draft);
         if ($draft->committed_revision_id !== null) abort(409, 'Committed quotation drafts are immutable.');
+        $payload['custom_fields'] = app(ModuleConfigurationService::class)->validatedValues(
+            'quotations',
+            $payload['custom_fields'] ?? [],
+            $draft->payload['custom_fields'] ?? [],
+            false,
+        );
         $validated = Validator::make($payload, $this->rules())->validate();
         $validated = $this->normalizeCatalogLines($user, $draft->id, $validated);
 
@@ -130,7 +137,7 @@ final class QuotationDraftService
     /** @return array<string, mixed> */
     public function emptyPayload(): array
     {
-        return ['client_id' => null, 'commercial_template_id' => null, 'commercial_template_snapshot' => null, 'series_name' => 'standard', 'project_name' => '', 'location' => '', 'subject' => '', 'reference' => '', 'tax_percent' => '0', 'terms' => '', 'inclusions' => '', 'exclusions' => '', 'internal_notes' => '', 'revision_reason' => '', 'lines' => [], 'custom_columns' => []];
+        return ['client_id' => null, 'commercial_template_id' => null, 'commercial_template_snapshot' => null, 'series_name' => 'standard', 'project_name' => '', 'location' => '', 'subject' => '', 'reference' => '', 'tax_percent' => '0', 'terms' => '', 'inclusions' => '', 'exclusions' => '', 'internal_notes' => '', 'custom_fields' => [], 'revision_reason' => '', 'lines' => [], 'custom_columns' => []];
     }
 
     private function rules(): array
@@ -149,6 +156,8 @@ final class QuotationDraftService
             'inclusions' => ['nullable', 'string', 'max:20000'],
             'exclusions' => ['nullable', 'string', 'max:20000'],
             'internal_notes' => ['nullable', 'string', 'max:10000'],
+            'custom_fields' => ['sometimes', 'array', 'max:30'],
+            'custom_fields.*' => ['nullable'],
             'revision_reason' => ['nullable', 'string', 'max:500'],
             'lines' => ['required', 'array', 'max:500'],
             'lines.*.mboq_item_id' => ['nullable', 'integer', 'exists:mboq_items,id'],

@@ -9,11 +9,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class MboqItem extends Model
 {
-    protected $fillable = ['item_code', 'legacy_identifier', 'title', 'description', 'category_id', 'unit_id', 'historical_rate', 'reviewed_rate', 'source_id', 'approval_status', 'rate_locked', 'internal_notes', 'created_by', 'updated_by', 'archived_at'];
+    protected $fillable = ['item_code', 'legacy_identifier', 'title', 'description', 'category_id', 'unit_id', 'historical_rate', 'reviewed_rate', 'source_id', 'approval_status', 'rate_locked', 'internal_notes', 'custom_fields', 'created_by', 'updated_by', 'archived_at'];
 
     protected function casts(): array
     {
-        return ['historical_rate' => 'decimal:4', 'reviewed_rate' => 'decimal:4', 'rate_locked' => 'boolean', 'archived_at' => 'immutable_datetime'];
+        return ['historical_rate' => 'decimal:4', 'reviewed_rate' => 'decimal:4', 'rate_locked' => 'boolean', 'custom_fields' => 'array', 'archived_at' => 'immutable_datetime'];
     }
 
     public function category(): BelongsTo

@@ -28,7 +28,7 @@ final class DataTransferWizardService
     public function definitions(User $user): array
     {
         $modules = [
-            'mboq_items' => $this->module('MBOQ Items', 'inventory_2', 'Catalog items with their category and unit references. Imported items enter rate review; this transfer does not accept rates.', 'mboq.items.view', 'mboq.items.create', [
+            'mboq_items' => $this->module('MBOQ Items', 'inventory_2', 'Catalog items with their category and unit references. Optional proposed rates are submitted to rate review and never auto-approved.', 'mboq.items.view', 'mboq.items.create', [
                 'item_code' => $this->field('Item code', true), 'legacy_identifier' => $this->field('Legacy identifier'),
                 'title' => $this->field('Title', true), 'description' => $this->field('Description'),
                 'category_slug' => $this->field('Category slug'), 'unit_code' => $this->field('Billing unit code'),
@@ -82,6 +82,11 @@ final class DataTransferWizardService
             ], [], null),
         ];
 
+        if ($user->hasPermission('mboq.rates.edit')) {
+            $modules['mboq_items']['fields']['proposed_rate'] = $this->field('Proposed selling rate');
+            $modules['mboq_items']['fields']['proposed_rate']['import_only'] = true;
+        }
+
         $visible = [];
         foreach ($modules as $key => $module) {
             if (! $this->canViewModule($key, $user)) continue;
@@ -113,7 +118,7 @@ final class DataTransferWizardService
     /** @return list<string> */
     public function expectedHeaders(string $module): array
     {
-        return match ($module) {
+        $headers = match ($module) {
             'mboq_items' => ['item_code', 'legacy_identifier', 'title', 'description', 'category_slug', 'unit_code', 'internal_notes'],
             'catalog_categories' => ['code', 'name', 'slug', 'is_active', 'sort_order'],
             'catalog_units' => ['code', 'label', 'is_active'],
@@ -121,6 +126,8 @@ final class DataTransferWizardService
             'users' => ['name', 'email'],
             default => throw ValidationException::withMessages(['module' => 'This module does not support imports.']),
         };
+        if ($module === 'mboq_items' && auth()->user()?->hasPermission('mboq.rates.edit')) $headers[] = 'proposed_rate';
+        return $headers;
     }
 
     /** @return array{headers:list<string>,samples:list<?string>,rows:list<list<?string>>,row_numbers:list<int>,total:int} */
@@ -297,7 +304,8 @@ final class DataTransferWizardService
     /** @return list<string> */
     public function exportFieldKeys(string $module, User $user): array
     {
-        return array_keys($this->definitions($user)[$module]['fields'] ?? []);
+        $fields = $this->definitions($user)[$module]['fields'] ?? [];
+        return array_keys(array_filter($fields, static fn (array $field): bool => ! ($field['import_only'] ?? false)));
     }
 
     /** @return list<string> */
@@ -364,7 +372,7 @@ final class DataTransferWizardService
     private function validateImportRow(string $module, array $row): array
     {
         $rules = match ($module) {
-            'mboq_items' => ['item_code' => ['required', 'string', 'max:80'], 'legacy_identifier' => ['nullable', 'string', 'max:180'], 'title' => ['required', 'string', 'max:240'], 'description' => ['nullable', 'string', 'max:10000'], 'category_slug' => ['nullable', 'string', 'max:140', 'exists:mboq_categories,slug,is_active,1'], 'unit_code' => ['nullable', 'string', 'max:24', 'exists:billing_units,code,is_active,1'], 'internal_notes' => ['nullable', 'string', 'max:5000']],
+            'mboq_items' => ['item_code' => ['required', 'string', 'max:80'], 'legacy_identifier' => ['nullable', 'string', 'max:180'], 'title' => ['required', 'string', 'max:240'], 'description' => ['nullable', 'string', 'max:10000'], 'category_slug' => ['nullable', 'string', 'max:140', 'exists:mboq_categories,slug,is_active,1'], 'unit_code' => ['nullable', 'string', 'max:24', 'exists:billing_units,code,is_active,1'], 'internal_notes' => ['nullable', 'string', 'max:5000'], 'proposed_rate' => ['nullable', 'numeric', 'min:0', 'decimal:0,4', 'max:99999999999999.9999']],
             'catalog_categories' => ['code' => ['required', 'string', 'max:40', 'regex:/^[A-Za-z0-9][A-Za-z0-9_-]*$/'], 'name' => ['required', 'string', 'max:120'], 'slug' => ['nullable', 'string', 'max:140'], 'is_active' => ['nullable', 'boolean'], 'sort_order' => ['nullable', 'integer', 'min:0', 'max:4294967295']],
             'catalog_units' => ['code' => ['required', 'string', 'max:24'], 'label' => ['required', 'string', 'max:80'], 'is_active' => ['nullable', 'boolean']],
             'clients' => ['company_name' => ['required', 'string', 'max:180'], 'legacy_identifier' => ['nullable', 'string', 'max:180'], 'billing_address' => ['nullable', 'string', 'max:4000'], 'site_address' => ['nullable', 'string', 'max:4000'], 'gstin' => ['nullable', 'string', 'regex:/^[0-9A-Z]{15}$/'], 'internal_remarks' => ['nullable', 'string', 'max:5000'], 'contacts_json' => ['nullable', 'string', 'max:30000']],

@@ -5,10 +5,12 @@ namespace App\Livewire;
 use App\Models\BillingUnit;
 use App\Models\MboqCategory;
 use App\Models\MboqItem;
+use App\Services\ModuleConfigurationService;
 use App\Services\MboqCatalogService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 use Livewire\Attributes\Url;
@@ -43,6 +45,8 @@ class CatalogManager extends Component
     public string $category_id = '';
     public string $unit_id = '';
     public string $initial_rate = '';
+    /** @var array<string, mixed> */
+    public array $customValues = [];
     public ?int $itemId = null;
     public string $notice = '';
 
@@ -82,6 +86,7 @@ class CatalogManager extends Component
         $this->category_id = (string) ($item->category_id ?? '');
         $this->unit_id = (string) ($item->unit_id ?? '');
         $this->initial_rate = '';
+        $this->customValues = $item->custom_fields ?? [];
         $this->editing = true;
     }
 
@@ -96,10 +101,11 @@ class CatalogManager extends Component
         $this->internal_notes = $item->internal_notes ?? '';
         $this->category_id = (string) ($item->category_id ?? '');
         $this->unit_id = (string) ($item->unit_id ?? '');
+        $this->customValues = $item->custom_fields ?? [];
         $this->editing = true;
     }
 
-    public function save(MboqCatalogService $catalog): void
+    public function save(MboqCatalogService $catalog, ModuleConfigurationService $modules): void
     {
         $rules = [
             'item_code' => ['required', 'string', 'max:80', Rule::unique('mboq_items', 'item_code')->ignore($this->editingId)],
@@ -123,6 +129,7 @@ class CatalogManager extends Component
         }
         $attributes = collect($validated)->map(fn ($value) => $value === '' ? null : $value)->all();
         $item = $this->editingId ? MboqItem::active()->findOrFail($this->editingId) : null;
+        $attributes['custom_fields'] = $modules->validatedValues('mboq_items', $this->customValues, $item?->custom_fields ?? []);
         DB::transaction(function () use ($catalog, $attributes, $item, $initialRate): void {
             $saved = $catalog->saveItem($attributes, $item);
             if (! $item && filled($initialRate)) {
@@ -215,12 +222,13 @@ class CatalogManager extends Component
             'canViewRates' => $canViewRates,
             'categories' => MboqCategory::query()->where('is_active', true)->orderBy('sort_order')->orderBy('name')->get(),
             'units' => BillingUnit::query()->where('is_active', true)->orderBy('code')->get(),
+            'customFields' => app(ModuleConfigurationService::class)->fields('mboq_items'),
             'title' => $title,
         ])->layout('components.layouts.app', ['title' => $title]);
     }
 
     private function resetForm(): void
     {
-        $this->reset(['editingId', 'item_code', 'legacy_identifier', 'title', 'description', 'internal_notes', 'category_id', 'unit_id', 'initial_rate']);
+        $this->reset(['editingId', 'item_code', 'legacy_identifier', 'title', 'description', 'internal_notes', 'category_id', 'unit_id', 'initial_rate', 'customValues']);
     }
 }

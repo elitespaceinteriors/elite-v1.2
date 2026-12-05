@@ -52,13 +52,22 @@ final class CsvTransferController extends Controller
     public function itemsSample(CsvTransferService $csv): Response
     {
         Gate::authorize('mboq.items.view');
-        return $this->sample('mboq-items-sample.csv');
+        $headers = self::ITEM_IMPORT_HEADERS;
+        $example = ['EXAMPLE-ITEM-001', 'LEGACY-001', 'Example catalog item', 'Replace this synthetic row with your item description', '', '', 'Imported rows remain pending rate approval'];
+        if (auth()->user()->hasPermission('mboq.rates.edit')) {
+            $headers[] = 'proposed_rate';
+            $example[] = '1250.0000';
+        }
+        return $csv->download('mboq-items-sample.csv', $headers, [$example]);
     }
 
     public function itemsImport(Request $request, CsvTransferService $csv, MboqCatalogService $catalog): RedirectResponse
     {
         Gate::authorize('mboq.items.create');
-        $summary = $this->runImport($request, $csv, self::ITEM_IMPORT_HEADERS, function (array $row) use ($csv, $catalog): bool {
+        $headers = self::ITEM_IMPORT_HEADERS;
+        $canProposeRate = auth()->user()->hasPermission('mboq.rates.edit');
+        if ($canProposeRate) $headers[] = 'proposed_rate';
+        $summary = $this->runImport($request, $csv, $headers, function (array $row) use ($csv, $catalog, $canProposeRate): bool {
             if (filled($row['unit_code'] ?? null)) $row['unit_code'] = mb_strtoupper($row['unit_code']);
             $data = $csv->validateRow($row, [
                 'item_code' => ['required', 'string', 'max:80'],
@@ -68,15 +77,21 @@ final class CsvTransferController extends Controller
                 'category_slug' => ['nullable', 'string', 'max:140', 'exists:mboq_categories,slug,is_active,1'],
                 'unit_code' => ['nullable', 'string', 'max:24', 'exists:billing_units,code,is_active,1'],
                 'internal_notes' => ['nullable', 'string', 'max:5000'],
+                'proposed_rate' => ['nullable', 'numeric', 'min:0', 'decimal:0,4', 'max:99999999999999.9999'],
             ]);
             if (MboqItem::query()->where('item_code', $data['item_code'])->exists()) return false;
             $categoryId = filled($data['category_slug'] ?? null) ? MboqCategory::query()->where('slug', $data['category_slug'])->value('id') : null;
             $unitId = filled($data['unit_code'] ?? null) ? BillingUnit::query()->where('code', mb_strtoupper($data['unit_code']))->value('id') : null;
-            $catalog->saveItem([
+            DB::transaction(function () use ($catalog, $data, $categoryId, $unitId, $canProposeRate): void {
+                $item = $catalog->saveItem([
                 'item_code' => $data['item_code'], 'legacy_identifier' => $data['legacy_identifier'] ?? null,
                 'title' => $data['title'], 'description' => $data['description'] ?? null,
                 'category_id' => $categoryId, 'unit_id' => $unitId, 'internal_notes' => $data['internal_notes'] ?? null,
-            ]);
+                ]);
+                if ($canProposeRate && filled($data['proposed_rate'] ?? null)) {
+                    $catalog->proposeReviewedRate($item, (string) $data['proposed_rate'], null, null, 'Rate proposed during MBOQ CSV import. Pending rate review.');
+                }
+            });
             return true;
         });
         return back()->with('csv_summary', $summary)->with('csv_module', 'mboq_items');

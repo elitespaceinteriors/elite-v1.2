@@ -1,0 +1,21 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+final class ApplicationModule extends Model
+{
+    protected $primaryKey = 'module_key';
+
+    public $incrementing = false;
+
+    protected $keyType = 'string';
+
+    protected $fillable = ['module_key', 'label', 'description', 'is_enabled', 'custom_fields', 'updated_by'];
+
+    protected function casts(): array
+    {
+        return ['is_enabled' => 'boolean', 'custom_fields' => 'array'];
+    }
+}

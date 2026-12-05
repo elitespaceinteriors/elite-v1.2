@@ -18,7 +18,6 @@
             @if(auth()->user()->can('mboq.items.view') || auth()->user()->can('mboq.rates.view'))
                 <details class="nav-group" open><summary><span class="nav-icon material-symbols-outlined" aria-hidden="true">grid_view</span><span>MBOQ</span><span class="nav-chevron material-symbols-outlined" aria-hidden="true">expand_more</span></summary>
                     @can('mboq.items.view') <a class="nav-sub {{ request()->routeIs('mboq.items', 'mboq.details') ? 'is-active' : '' }}" href="{{ route('mboq.items') }}">Items</a>@endcan
-                    @can('mboq.rates.view') <a class="nav-sub {{ request()->routeIs('mboq.rate-review') ? 'is-active' : '' }}" href="{{ route('mboq.rate-review') }}">Rate review</a>@endcan
                     @can('administration.system.manage') <a class="nav-sub {{ request()->routeIs('mboq.configuration') ? 'is-active' : '' }}" href="{{ route('mboq.configuration') }}">Categories & units</a>@endcan
                 </details>
             @endif

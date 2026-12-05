@@ -37,6 +37,15 @@ final class QuotationWorkflowService
             if (! $locked->client_id) throw ValidationException::withMessages(['client_id' => 'Select a client before saving a quotation.']);
 
             $payload = $locked->payload;
+            $moduleConfiguration = app(ModuleConfigurationService::class);
+            $storedCustomFields = $payload['custom_fields'] ?? [];
+            $activeCustomFields = array_fill_keys(array_keys($moduleConfiguration->fields('quotations')), true);
+            $payload['custom_fields'] = $moduleConfiguration->validatedValues(
+                'quotations',
+                array_intersect_key($storedCustomFields, $activeCustomFields),
+                $storedCustomFields,
+                true,
+            );
             if (empty($payload['lines'])) throw ValidationException::withMessages(['lines' => 'Add at least one line before saving the quotation.']);
             $payload = Validator::make($payload, [
                 'client_id' => ['required', 'integer', 'exists:clients,id'],
@@ -52,6 +61,8 @@ final class QuotationWorkflowService
                 'inclusions' => ['nullable', 'string', 'max:20000'],
                 'exclusions' => ['nullable', 'string', 'max:20000'],
                 'internal_notes' => ['nullable', 'string', 'max:10000'],
+                'custom_fields' => ['sometimes', 'array', 'max:30'],
+                'custom_fields.*' => ['nullable'],
                 'revision_reason' => ['nullable', 'string', 'max:500'],
                 'lines' => ['required', 'array', 'min:1', 'max:500'],
                 'lines.*.mboq_item_id' => ['nullable', 'integer', 'exists:mboq_items,id'],
@@ -131,6 +142,7 @@ final class QuotationWorkflowService
                 'inclusions' => $payload['inclusions'] ?? null,
                 'exclusions' => $payload['exclusions'] ?? null,
                 'internal_notes' => $payload['internal_notes'] ?? null,
+                'custom_fields' => $payload['custom_fields'] ?? [],
                 'prepared_by' => $user->id,
                 'revision_reason' => $payload['revision_reason'] ?? null,
                 'subtotal' => $calc['subtotal'],

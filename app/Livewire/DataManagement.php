@@ -543,7 +543,7 @@ final class DataManagement extends Component
     private function resetExportOptions(DataTransferWizardService $transfers, User $user): void
     {
         $fields = $transfers->definitions($user)[$this->moduleKey]['fields'] ?? [];
-        $this->selectedFields = array_keys(array_filter($fields, static fn (array $field): bool => $field['export_default']));
+        $this->selectedFields = array_keys(array_filter($fields, static fn (array $field): bool => $field['export_default'] && ! ($field['import_only'] ?? false)));
         if ($this->exportFileName === '' || ! str_ends_with(mb_strtolower($this->exportFileName), '.csv')) {
             $this->exportFileName = Str::slug($this->moduleKey).'-'.now()->format('Ymd-His').'.csv';
         }

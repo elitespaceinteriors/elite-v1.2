@@ -10,11 +10,11 @@ class Client extends Model
 {
     use SoftDeletes;
 
-    protected $fillable = ['company_name', 'legacy_identifier', 'billing_address', 'site_address', 'gstin', 'internal_remarks', 'is_active', 'created_by', 'updated_by'];
+    protected $fillable = ['company_name', 'legacy_identifier', 'billing_address', 'site_address', 'gstin', 'internal_remarks', 'custom_fields', 'is_active', 'created_by', 'updated_by'];
 
     protected function casts(): array
     {
-        return ['is_active' => 'boolean'];
+        return ['is_active' => 'boolean', 'custom_fields' => 'array'];
     }
 
     public function contacts(): HasMany

@@ -28,15 +28,26 @@
             <section class="rounded-md border border-slate-200 bg-white p-4">
                 <h2 class="mb-3 text-base font-semibold text-slate-900">Quotation details</h2>
                 <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    <label class="text-sm text-slate-700">Client
-                        <select wire:model.live="payload.client_id" class="mt-1 block h-9 w-full rounded border-slate-300 text-sm focus:border-brand focus:ring-brand">
-                            <option value="">Select a client</option>
-                            @foreach ($clients as $client)<option value="{{ $client->id }}">{{ $client->company_name }}</option>@endforeach
-                        </select>
-                    </label>
-                    @if ($canCreateClient)
-                        <div class="flex items-end"><button type="button" wire:click="$toggle('showNewClient')" class="h-9 rounded border border-slate-300 px-3 text-sm hover:bg-slate-50">{{ $showNewClient ? 'Close client form' : 'Create client' }}</button></div>
-                    @endif
+                    <div class="relative text-sm text-slate-700" wire:key="quotation-client-picker">
+                        <label for="quotation-client-search">Client</label>
+                        <input id="quotation-client-search" type="text" wire:model.live.debounce.250ms="clientSearch" wire:keydown.enter.prevent="createClientFromSearch" autocomplete="off" placeholder="Search or enter a client name" class="mt-1 block h-9 w-full rounded border-slate-300 text-sm focus:border-brand focus:ring-brand" maxlength="180" aria-describedby="quotation-client-help">
+                        <p id="quotation-client-help" class="mt-1 text-xs text-slate-500">Type to find a client. A new client can be created from this field.</p>
+                        @error('client_id')<span class="mt-1 block text-xs text-rose-700">{{ $message }}</span>@enderror
+                        @if (filled($clientSearch))
+                            <div class="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-md border border-slate-200 bg-white py-1 shadow-lg" role="listbox" aria-label="Client suggestions">
+                                @forelse ($clientSuggestions as $client)
+                                    <button type="button" role="option" wire:key="client-suggestion-{{ $client->id }}" wire:click="selectExistingClient({{ $client->id }})" class="block w-full px-3 py-2 text-left text-sm hover:bg-slate-50">{{ $client->company_name }}</button>
+                                @empty
+                                    @if (! auth()->user()->hasPermission('clients.view') && ! auth()->user()->hasPermission('clients.manage'))
+                                        <p class="px-3 py-2 text-xs text-slate-500">You do not have permission to search client records.</p>
+                                    @endif
+                                @endforelse
+                                @if ($canCreateClient)
+                                    <button type="button" wire:click="createClientFromSearch" class="block w-full border-t border-slate-100 px-3 py-2 text-left text-sm font-medium text-brand hover:bg-[#f8eeee]">Create new client “{{ trim($clientSearch) }}”</button>
+                                @endif
+                            </div>
+                        @endif
+                    </div>
                     <label class="text-sm text-slate-700">Project name<input wire:model.live.debounce.700ms="payload.project_name" class="mt-1 block h-9 w-full rounded border-slate-300 text-sm" maxlength="180"></label>
                     <label class="text-sm text-slate-700">Location<input wire:model.live.debounce.700ms="payload.location" class="mt-1 block h-9 w-full rounded border-slate-300 text-sm" maxlength="180"></label>
                     <label class="text-sm text-slate-700">Subject<input wire:model.live.debounce.700ms="payload.subject" class="mt-1 block h-9 w-full rounded border-slate-300 text-sm" maxlength="240"></label>
@@ -45,30 +56,23 @@
                     <label class="text-sm text-slate-700">Number series<select wire:model.change="payload.series_name" class="mt-1 block h-9 w-full rounded border-slate-300 text-sm">@foreach ($numberSeries as $numberingSeries)<option value="{{ $numberingSeries->series_name }}">{{ $numberingSeries->display_prefix }} · {{ $numberingSeries->series_name }}</option>@endforeach</select></label>
                     <label class="text-sm text-slate-700">Commercial template<select wire:model.change="selectedTemplateId" class="mt-1 block h-9 w-full rounded border-slate-300 text-sm"><option value="">No template</option>@foreach ($commercialTemplates as $template)<option value="{{ $template->id }}">{{ $template->name }}{{ $template->is_default ? ' (default)' : '' }}</option>@endforeach</select></label>
                     <label class="text-sm text-slate-700 sm:col-span-2 lg:col-span-3">Terms<textarea wire:model.live.debounce.700ms="payload.terms" rows="3" class="mt-1 block w-full rounded border-slate-300 text-sm"></textarea></label>
-                    <label class="text-sm text-slate-700 sm:col-span-2 lg:col-span-3">Inclusions / exclusions<textarea wire:model.live.debounce.700ms="payload.inclusions" rows="2" class="mt-1 block w-full rounded border-slate-300 text-sm"></textarea></label>
-                    <label class="text-sm text-slate-700 sm:col-span-2 lg:col-span-3">Exclusions<textarea wire:model.live.debounce.700ms="payload.exclusions" rows="2" class="mt-1 block w-full rounded border-slate-300 text-sm"></textarea></label>
-                    <label class="text-sm text-slate-700 sm:col-span-2 lg:col-span-3">Internal notes<textarea wire:model.live.debounce.700ms="payload.internal_notes" rows="2" class="mt-1 block w-full rounded border-slate-300 text-sm"></textarea></label>
+                    <label class="text-sm text-slate-700 sm:col-span-2 lg:col-span-3">Internal remarks<textarea wire:model.live.debounce.700ms="payload.internal_notes" rows="2" class="mt-1 block w-full rounded border-slate-300 text-sm"></textarea></label>
+                    @foreach ($customFields as $fieldId => $field)
+                        <label wire:key="quotation-custom-field-{{ $fieldId }}" class="text-sm text-slate-700 {{ in_array($field['type'], ['textarea'], true) ? 'sm:col-span-2 lg:col-span-3' : '' }}">
+                            {{ $field['label'] }}{{ $field['required'] ? ' *' : '' }}
+                            @if ($field['type'] === 'textarea')
+                                <textarea wire:model.live.debounce.700ms="customValues.{{ $fieldId }}" rows="2" class="mt-1 block w-full rounded border-slate-300 text-sm"></textarea>
+                            @elseif ($field['type'] === 'select')
+                                <select wire:model.live="customValues.{{ $fieldId }}" class="mt-1 block h-9 w-full rounded border-slate-300 text-sm"><option value="">Choose…</option>@foreach ($field['options'] as $option)<option value="{{ $option }}">{{ $option }}</option>@endforeach</select>
+                            @elseif ($field['type'] === 'checkbox')
+                                <span class="mt-2 flex items-center gap-2"><input type="checkbox" wire:model.live="customValues.{{ $fieldId }}" class="rounded border-slate-300"><span class="text-xs">Yes</span></span>
+                            @else
+                                <input type="{{ in_array($field['type'], ['number', 'date'], true) ? $field['type'] : 'text' }}" wire:model.live.debounce.700ms="customValues.{{ $fieldId }}" class="mt-1 block h-9 w-full rounded border-slate-300 text-sm">
+                            @endif
+                            @error('customValues.'.$fieldId)<span class="mt-1 block text-xs text-rose-700">{{ $message }}</span>@enderror
+                        </label>
+                    @endforeach
                 </div>
-                @if ($existingDuplicateClient)
-                    <div class="mt-3 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">This client name already exists: <strong>{{ $existingDuplicateClient->company_name }}</strong>. <button type="button" wire:click="selectExistingClient({{ $existingDuplicateClient->id }})" class="font-semibold underline">Use existing client</button></div>
-                @endif
-                @if ($showNewClient)
-                    <div class="mt-4 rounded border border-slate-200 bg-slate-50 p-4">
-                        <h3 class="text-sm font-semibold text-slate-900">Create a client without leaving this draft</h3>
-                        <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                            <label class="text-sm">Company name<input wire:model="newClient.company_name" required maxlength="180" class="mt-1 h-9 w-full rounded border-slate-300 text-sm"></label>
-                            <label class="text-sm">GSTIN<input wire:model="newClient.gstin" maxlength="15" class="mt-1 h-9 w-full rounded border-slate-300 text-sm"></label>
-                            <label class="text-sm">Contact person<input wire:model="newClient.contact_name" maxlength="140" class="mt-1 h-9 w-full rounded border-slate-300 text-sm"></label>
-                            <label class="text-sm">Contact email<input type="email" wire:model="newClient.contact_email" maxlength="255" class="mt-1 h-9 w-full rounded border-slate-300 text-sm"></label>
-                            <label class="text-sm">Contact phone<input wire:model="newClient.contact_phone" maxlength="40" class="mt-1 h-9 w-full rounded border-slate-300 text-sm"></label>
-                            <label class="text-sm sm:col-span-2">Billing address<textarea wire:model="newClient.billing_address" rows="2" class="mt-1 block w-full rounded border-slate-300 text-sm"></textarea></label>
-                            <label class="text-sm sm:col-span-2">Project/site address<textarea wire:model="newClient.site_address" rows="2" class="mt-1 block w-full rounded border-slate-300 text-sm"></textarea></label>
-                        </div>
-                        @error('newClient.company_name')<p class="mt-2 text-sm text-rose-700">{{ $message }}</p>@enderror
-                        <button type="button" wire:click="createClientFromDraft" class="mt-3 h-9 rounded bg-brand px-3 text-sm font-semibold text-white">Create and select client</button>
-                        <p class="mt-2 text-xs text-slate-500">Your draft autosaves before this client record is created and selected.</p>
-                    </div>
-                @endif
             </section>
 
             <section class="rounded-md border border-slate-200 bg-white">
@@ -126,15 +130,25 @@
                     <div><h2 class="text-base font-semibold text-slate-900">Add catalog items</h2><p class="mt-1 text-xs text-slate-500">Only reviewed rates prefill. Historical rates are not treated as approved rates.</p></div>
                     <input wire:model.live.debounce.400ms="catalogSearch" aria-label="Search catalog" placeholder="Search code or description" class="h-9 w-72 rounded border-slate-300 text-sm">
                 </div>
-                <div class="mt-3 divide-y divide-slate-200">
-                    @forelse ($catalogItems as $item)
-                        <div wire:key="catalog-item-{{ $item->id }}" class="flex flex-wrap items-center justify-between gap-3 py-2 text-sm">
-                            <div><span class="font-medium text-slate-900">{{ $item->item_code }}</span> · {{ $item->title }}<span class="ml-2 text-xs {{ $item->approval_status === 'approved' ? 'text-emerald-700' : 'text-amber-700' }}">{{ ucfirst($item->approval_status) }}</span></div>
-                            <button type="button" wire:click="addCatalogItem({{ $item->id }})" class="rounded border border-slate-300 px-3 py-1.5 hover:bg-slate-50">Add</button>
-                        </div>
-                    @empty
-                        <p class="py-5 text-sm text-slate-500">No catalog items found.</p>
-                    @endforelse
+                <div class="mt-3 overflow-x-auto rounded border border-slate-200">
+                    <table class="w-full min-w-[760px] border-collapse text-sm">
+                        <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-600"><tr><th class="px-3 py-2">Code</th><th class="px-3 py-2">Item / specification</th><th class="px-3 py-2">Category</th><th class="px-3 py-2">Unit</th><th class="px-3 py-2 text-right">Reviewed</th><th class="px-3 py-2">State</th><th class="px-3 py-2 text-right">Add</th></tr></thead>
+                        <tbody class="divide-y divide-slate-200">
+                            @forelse ($catalogItems as $item)
+                                <tr wire:key="catalog-item-{{ $item->id }}" class="align-top hover:bg-slate-50/70">
+                                    <td class="whitespace-nowrap px-3 py-3 font-medium text-slate-900">{{ $item->item_code }}</td>
+                                    <td class="min-w-64 px-3 py-3"><div class="font-medium text-slate-900">{{ $item->title }}</div><div class="mt-1 line-clamp-2 text-xs text-slate-600">{{ $item->description ?: '—' }}</div></td>
+                                    <td class="px-3 py-3">{{ $item->category?->name ?? 'Uncategorized' }}</td>
+                                    <td class="whitespace-nowrap px-3 py-3">{{ $item->unit?->symbol ?? $item->unit?->code ?? '—' }}</td>
+                                    <td class="whitespace-nowrap px-3 py-3 text-right tabular-nums">{{ $item->reviewed_rate !== null ? number_format((float) $item->reviewed_rate, 2) : '—' }}</td>
+                                    <td class="px-3 py-3"><span class="inline-flex rounded-full px-2 py-1 text-xs {{ $item->approval_status === 'approved' ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800' }}">{{ ucfirst($item->approval_status) }}</span></td>
+                                    <td class="px-3 py-3 text-right"><button type="button" wire:click="addCatalogItem({{ $item->id }})" aria-label="Add {{ $item->item_code }} to quotation" class="rounded border border-slate-300 px-3 py-1.5 font-medium hover:bg-slate-50">Add</button></td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="7" class="px-4 py-8 text-center text-sm text-slate-500">No catalog items found.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
                 </div>
                 <div class="mt-3">{{ $catalogItems->links() }}</div>
             </section>

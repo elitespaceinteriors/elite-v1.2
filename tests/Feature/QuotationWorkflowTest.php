@@ -108,6 +108,58 @@ class QuotationWorkflowTest extends TestCase
         self::assertSame($revision->id, QuotationDraft::query()->findOrFail($draftId)->committed_revision_id);
     }
 
+    public function test_quotation_editor_uses_a_client_search_and_removes_redundant_scope_fields(): void
+    {
+        Livewire::actingAs($this->creator)->test(\App\Livewire\QuotationEditor::class)
+            ->assertSee('Search or enter a client name')
+            ->assertSee('Internal remarks')
+            ->assertDontSee('Inclusions / exclusions')
+            ->assertDontSee('>Exclusions<')
+            ->assertSee('Item / specification')
+            ->assertSee('Reviewed')
+            ->assertSee('Add');
+    }
+
+    public function test_quotation_editor_autocompletes_existing_client_and_creates_unknown_client_from_typed_name(): void
+    {
+        $component = Livewire::actingAs($this->creator)->test(\App\Livewire\QuotationEditor::class)
+            ->set('clientSearch', 'Synthetic Client')
+            ->assertSee('Synthetic Client Ltd');
+
+        $component->call('selectExistingClient', $this->client->id)
+            ->assertSet('payload.client_id', $this->client->id)
+            ->assertSet('clientSearch', $this->client->company_name);
+
+        $component->set('clientSearch', 'Fresh Autocreated Client Ltd')
+            ->call('createClientFromSearch')
+            ->assertSet('payload.client_id', Client::query()->where('company_name', 'Fresh Autocreated Client Ltd')->value('id'));
+
+        self::assertSame(1, Client::query()->where('company_name', 'Fresh Autocreated Client Ltd')->count());
+    }
+
+    public function test_saving_quote_automatically_creates_unmatched_typed_client(): void
+    {
+        $component = Livewire::actingAs($this->creator)->test(\App\Livewire\QuotationEditor::class)
+            ->set('clientSearch', 'Client Created During Quote Save Ltd')
+            ->set('payload.lines', [[
+                'mboq_item_id' => $this->item->id,
+                'item_code' => $this->item->item_code,
+                'title' => $this->item->title,
+                'description' => $this->item->description,
+                'category_name' => $this->item->category->name,
+                'unit_name' => $this->item->unit->name,
+                'rate_approval_status' => $this->item->approval_status,
+                'quantity' => '1.0000',
+                'selling_rate' => '100.0000',
+                'custom_values' => [],
+                'custom_images' => [],
+            ]]);
+
+        $component->call('saveQuotation')->assertRedirect();
+        $client = Client::query()->where('company_name', 'Client Created During Quote Save Ltd')->firstOrFail();
+        self::assertDatabaseHas('quotation_families', ['client_id' => $client->id]);
+    }
+
     public function test_locked_item_rate_blocks_quote_commit_without_partial_writes(): void
     {
         $this->item->update(['rate_locked' => true]);
