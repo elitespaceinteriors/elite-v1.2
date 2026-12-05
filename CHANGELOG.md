@@ -1,9 +1,10 @@
 ## v1.2.7 — 2026-12-05
 
 - Applied the Elite Burgundy design guide across the shared workspace shell and existing Blade/Livewire page components, including navigation, tables, controls, cards, alerts, toasts, dialogs, login, installer and the Data Management wizard.
+- Fixed compact sidebar width/collapse alignment and made its open/close icon and accessible label reflect the current state. Restored high-contrast white text on burgundy Tailwind primary links, including the Saved quotations action.
 - Added Manrope, DM Sans, JetBrains Mono and Material Symbols font assets and a global legacy-class compatibility layer; preserved existing routes, permissions, real-data behavior and supported CSV workflows.
 - Updated the UI specification and design-system contract to the burgundy palette. Guide-only sample metrics/actions were not introduced.
-- **Verification:** WAMP PHP 8.3.37 isolated suite passes (109 tests, 534 assertions); Vite production build succeeds; local authenticated MBOQ page visually verified with the new bundle.
+- **Verification:** WAMP PHP 8.3.37 isolated suite passes (109 tests, 534 assertions); Vite production build succeeds; local MBOQ, Saved quotations and quotation editor screens visually verified, including both compact and expanded sidebar states.
 - Prepared the v1.2.7 installable ZIP after local verification. No deployment performed.
 # Changelog
 
