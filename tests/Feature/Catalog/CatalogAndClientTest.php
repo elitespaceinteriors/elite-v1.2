@@ -160,16 +160,18 @@ class CatalogAndClientTest extends TestCase
         ]);
     }
 
-    public function test_mboq_listing_uses_a_row_link_without_an_actions_column(): void
+    public function test_mboq_listing_links_each_requested_cell_to_the_item_details_without_an_actions_column(): void
     {
         $item = MboqItem::query()->create(['item_code' => 'SYN-ROW', 'title' => 'Clickable synthetic item']);
-        $this->actingAs($this->userWith(['mboq.items.view']));
+        $this->actingAs($this->userWith(['mboq.items.view', 'mboq.rates.view']));
 
-        Livewire::test(CatalogManager::class)
+        $component = Livewire::test(CatalogManager::class)
             ->assertSee('mboq-row-clickable')
-            ->assertSee('mboq-row-link')
             ->assertSee(route('mboq.details', ['itemId' => $item->id]), false)
             ->assertDontSee('>Actions<', false);
+
+        $this->assertSame(6, substr_count($component->html(), 'class="mboq-cell-link"'));
+        $this->assertSame(6, substr_count($component->html(), 'href="'.route('mboq.details', ['itemId' => $item->id]).'"'));
     }
 
     public function test_category_codes_can_be_created_edited_and_are_present_on_seeded_categories(): void

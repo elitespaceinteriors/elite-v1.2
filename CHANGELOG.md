@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.2.6 — 2026-12-05
+
+- Fixed MBOQ item navigation by adding direct detail-page links to the Code, Item / specification, Category, Unit, Historical and Reviewed cells. Links remain usable without relying on an absolutely positioned overlay on the table row.
+- Added hover and keyboard-focus states to the linked cells.
+- Source-only update. No build has been generated or deployed.
+
 ## v1.2.5 — 2026-12-05
 
 - Fixed editing from `/mboq/items/{id}` so the details route opens a shared editor and saves item code, title, category, unit, description and internal notes.
