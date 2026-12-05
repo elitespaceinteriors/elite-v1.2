@@ -168,10 +168,11 @@ class CatalogAndClientTest extends TestCase
         $component = Livewire::test(CatalogManager::class)
             ->assertSee('mboq-row-clickable')
             ->assertSee(route('mboq.details', ['itemId' => $item->id]), false)
-            ->assertDontSee('>Actions<', false);
+            ->assertDontSee('>Actions<', false)
+            ->assertDontSee('Historical</button>', false);
 
-        $this->assertSame(6, substr_count($component->html(), 'class="mboq-cell-link"'));
-        $this->assertSame(6, substr_count($component->html(), 'href="'.route('mboq.details', ['itemId' => $item->id]).'"'));
+        $this->assertSame(5, substr_count($component->html(), 'class="mboq-cell-link"'));
+        $this->assertSame(5, substr_count($component->html(), 'href="'.route('mboq.details', ['itemId' => $item->id]).'"'));
     }
 
     public function test_category_codes_can_be_created_edited_and_are_present_on_seeded_categories(): void

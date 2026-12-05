@@ -1,10 +1,12 @@
 ## v1.2.7 — 2026-12-05
 
 - Applied the Elite Burgundy design guide across the shared workspace shell and existing Blade/Livewire page components, including navigation, tables, controls, cards, alerts, toasts, dialogs, login, installer and the Data Management wizard.
+- Follow-up UI pass removed the sidebar's `PRIVATE WORKSPACE` footer, removed the Historical column from the MBOQ listing, and removed duplicate role/user notice boxes while retaining toast feedback.
+- Added per-user effective-permission switches with an explicit confirmation and required audit reason; server-side authorization, active-account checks, and protected Super Administrator recovery permissions remain enforced.
 - Fixed compact sidebar width/collapse alignment and made its open/close icon and accessible label reflect the current state. Restored high-contrast white text on burgundy Tailwind primary links, including the Saved quotations action.
 - Added Manrope, DM Sans, JetBrains Mono and Material Symbols font assets and a global legacy-class compatibility layer; preserved existing routes, permissions, real-data behavior and supported CSV workflows.
 - Updated the UI specification and design-system contract to the burgundy palette. Guide-only sample metrics/actions were not introduced.
-- **Verification:** WAMP PHP 8.3.37 isolated suite passes (109 tests, 534 assertions); Vite production build succeeds; local MBOQ, Saved quotations and quotation editor screens visually verified, including both compact and expanded sidebar states.
+- **Verification:** WAMP PHP 8.3.37 isolated suite passes (111 tests, 549 assertions); Vite production build succeeds. Local catalog, role and user permission screens visually verified; permission writes covered for allow/deny, required audit reason and protected recovery permissions.
 - Prepared the v1.2.7 installable ZIP after local verification. No deployment performed.
 # Changelog
 
