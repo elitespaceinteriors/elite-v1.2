@@ -9,7 +9,7 @@ class ItemRateHistory extends Model
 {
     protected $table = 'item_rate_history';
 
-    protected $fillable = ['mboq_item_id', 'rate_type', 'previous_rate', 'new_rate', 'source_id', 'effective_date', 'review_status', 'reason', 'changed_by', 'reviewed_by', 'reviewed_at'];
+    protected $fillable = ['mboq_item_id', 'rate_type', 'previous_rate', 'new_rate', 'source_id', 'quotation_line_id', 'effective_date', 'review_status', 'reason', 'changed_by', 'reviewed_by', 'reviewed_at'];
 
     protected function casts(): array
     {
@@ -24,5 +24,20 @@ class ItemRateHistory extends Model
     public function source(): BelongsTo
     {
         return $this->belongsTo(ItemSource::class, 'source_id');
+    }
+
+    public function quotationLine(): BelongsTo
+    {
+        return $this->belongsTo(QuotationLine::class, 'quotation_line_id');
+    }
+
+    public function changer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'changed_by');
+    }
+
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
     }
 }

@@ -9,6 +9,7 @@ use App\Models\QuotationLine;
 use App\Models\QuotationRevision;
 use App\Models\QuotationStatusHistory;
 use App\Models\QuotationDraft;
+use App\Models\MboqItem;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
@@ -74,6 +75,24 @@ final class QuotationWorkflowService
             $client = Client::query()->findOrFail($locked->client_id);
             $calc = $this->calculator->calculate($payload['lines'], (string) ($payload['tax_percent'] ?? '0'));
 
+            $mboqItemIds = collect($calc['lines'])->pluck('mboq_item_id')->filter()->map(fn ($id): int => (int) $id)->unique()->sort()->values();
+            $mboqItems = $mboqItemIds->isEmpty()
+                ? collect()
+                : MboqItem::query()->whereIn('id', $mboqItemIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            foreach ($calc['lines'] as $index => $line) {
+                if (empty($line['mboq_item_id'])) continue;
+                $item = $mboqItems->get((int) $line['mboq_item_id']);
+                if (! $item || $item->archived_at !== null) {
+                    throw ValidationException::withMessages(["lines.$index.mboq_item_id" => 'This catalog item is no longer available. Refresh the quotation and try again.']);
+                }
+                $rateIsUnchanged = $item->reviewed_rate !== null
+                    && \Brick\Math\BigDecimal::of((string) $item->reviewed_rate)->isEqualTo((string) $line['selling_rate']);
+                if ($item->rate_locked && ! $rateIsUnchanged) {
+                    throw ValidationException::withMessages(["lines.$index.mboq_item_id" => 'This catalog item has a manually locked rate. Unlock it before saving a quotation that changes its approved rate.']);
+                }
+                $calc['lines'][$index]['rate_approval_status'] = 'approved';
+            }
+
             $source = $locked->sourceRevision;
             if ($source) {
                 $this->access->assertMayView($user, $source);
@@ -135,6 +154,36 @@ final class QuotationWorkflowService
                     'selling_rate' => $line['selling_rate'],
                     'amount' => $line['amount'],
                 ]);
+
+                if (! empty($line['mboq_item_id'])) {
+                    /** @var MboqItem $item */
+                    $item = $mboqItems->get((int) $line['mboq_item_id']);
+                    $previousRate = $item->reviewed_rate;
+                    $previousStatus = $item->approval_status;
+                    $item->forceFill([
+                        'reviewed_rate' => $line['selling_rate'],
+                        'approval_status' => 'approved',
+                        'updated_by' => $user->id,
+                    ])->save();
+                    $rateHistory = $item->rates()->create([
+                        'rate_type' => 'reviewed',
+                        'previous_rate' => $previousRate,
+                        'new_rate' => $line['selling_rate'],
+                        'quotation_line_id' => $savedLine->id,
+                        'effective_date' => now()->toDateString(),
+                        'review_status' => 'approved',
+                        'reason' => 'Approved from saved quotation '.$this->numbering->display($family, $revisionNumber).'.',
+                        'changed_by' => $user->id,
+                        'reviewed_by' => $user->id,
+                        'reviewed_at' => now(),
+                    ]);
+                    app(AuditLogger::class)->record(
+                        'mboq.reviewed_rate.approved_from_quotation',
+                        $item,
+                        ['reviewed_rate' => $previousRate, 'approval_status' => $previousStatus],
+                        ['reviewed_rate' => $item->reviewed_rate, 'approval_status' => 'approved', 'quotation_line_id' => $savedLine->id, 'rate_history_id' => $rateHistory->id],
+                    );
+                }
             }
 
             foreach (($payload['custom_columns'] ?? []) as $order => $column) {

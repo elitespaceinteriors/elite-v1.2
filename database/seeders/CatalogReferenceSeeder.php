@@ -16,8 +16,9 @@ class CatalogReferenceSeeder extends Seeder
             'Metal & Facade', 'Other / Review', 'Painting', 'Partitions & Ceilings', 'Plumbing & Sanitary',
         ];
         foreach ($categories as $position => $name) {
+            $slug = Str::slug($name);
             MboqCategory::query()->firstOrCreate(['name' => $name], [
-                'slug' => Str::slug($name), 'is_active' => true, 'sort_order' => $position + 1,
+                'code' => Str::upper($slug), 'slug' => $slug, 'is_active' => true, 'sort_order' => $position + 1,
             ]);
         }
         $units = [

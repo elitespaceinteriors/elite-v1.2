@@ -107,11 +107,10 @@ class CatalogManager extends Component
         $validated = $this->validate($rules);
         $attributes = collect($validated)->map(fn ($value) => $value === '' ? null : $value)->all();
         $item = $this->editingId ? MboqItem::active()->findOrFail($this->editingId) : null;
-        $saved = $catalog->saveItem($attributes, $item);
+        $catalog->saveItem($attributes, $item);
         $this->notice = $item ? 'Catalog item updated.' : 'Catalog item created. Rates remain unreviewed until separately approved.';
         $this->editing = false;
         $this->editingId = null;
-        if ($this->itemId) $this->redirectRoute('mboq.details', ['itemId' => $saved->id], navigate: true);
     }
 
     public function archive(int $id, MboqCatalogService $catalog): void
@@ -188,7 +187,7 @@ class CatalogManager extends Component
         $title = $this->itemId ? 'Item details' : 'MBOQ item catalog';
         $canViewRates = auth()->user()?->hasPermission('mboq.rates.view') ?? false;
         $details = $this->itemId
-            ? MboqItem::query()->select($canViewRates ? ['*'] : ['id', 'item_code', 'title', 'description', 'category_id', 'unit_id', 'internal_notes', 'created_at'])->active()->with(['category', 'unit'])->when($canViewRates, fn ($query) => $query->with(['source', 'rates' => fn ($rates) => $rates->with('source')->latest()->limit(10)]))->whereKey($this->itemId)->firstOrFail()
+            ? MboqItem::query()->select($canViewRates ? ['*'] : ['id', 'item_code', 'title', 'description', 'category_id', 'unit_id', 'internal_notes', 'created_at'])->active()->with(['category', 'unit'])->when($canViewRates, fn ($query) => $query->with(['source', 'rates' => fn ($rates) => $rates->with(['source', 'quotationLine.revision.family', 'changer', 'reviewer'])->latest()->limit(50)]))->whereKey($this->itemId)->firstOrFail()
             : null;
         return view('livewire.catalog-manager', [
             'items' => $this->itemId ? $details : $this->items,
