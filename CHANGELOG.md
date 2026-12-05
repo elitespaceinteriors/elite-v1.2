@@ -12,6 +12,7 @@
 - **Verification:** WAMP PHP 8.3.37 isolated suite passes (111 tests, 549 assertions); Vite production build succeeds. Local catalog, role and user permission screens visually verified; permission writes covered for allow/deny, required audit reason and protected recovery permissions.
 - Prepared the v1.2.7 installable ZIP after local verification. No deployment performed.
 - Follow-up local annotation verification covered Modules, MBOQ add/import, and quotation editor screens. A card display omission for the permission-scoped `proposed_rate` import field was fixed. No new build was generated for this follow-up.
+- Consolidated the Items, quotation, purchase-order and Resources links under **MBOQ and Quotations** in both sidebar layouts. Removed the old MBOQ and Quotations groups and the Categories & units sidebar link; its existing catalog action and route remain available. Existing route and permission checks are retained.
 # Changelog
 
 ## v1.2.6 — 2026-12-05

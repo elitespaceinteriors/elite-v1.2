@@ -23,17 +23,13 @@
             @can('dashboard.view')
                 <a class="nav-link {{ request()->routeIs('dashboard') ? 'is-active' : '' }}" href="{{ route('dashboard') }}"><span class="nav-icon material-symbols-outlined" aria-hidden="true">dashboard</span><span>Dashboard</span></a>
             @endcan
-            @if(auth()->user()->can('mboq.items.view') || auth()->user()->can('mboq.rates.view'))
-                <details class="nav-group" open><summary><span class="nav-icon material-symbols-outlined" aria-hidden="true">grid_view</span><span>MBOQ</span><span class="nav-chevron material-symbols-outlined" aria-hidden="true">expand_more</span></summary>
-                    @can('mboq.items.view') <a class="nav-sub {{ request()->routeIs('mboq.items') ? 'is-active' : '' }}" href="{{ route('mboq.items') }}">Items</a>@endcan
-                    @can('mboq.items.view') <a class="nav-sub" href="{{ route('mboq.details') }}">Item details</a>@endcan
-                </details>
-            @endif
-            @if(auth()->user()->can('quotations.view_all') || auth()->user()->can('quotations.view_own') || auth()->user()->can('quotations.create') || auth()->user()->can('purchase_orders.view'))
-                <details class="nav-group" open><summary><span class="nav-icon material-symbols-outlined" aria-hidden="true">request_quote</span><span>Quotations</span><span class="nav-chevron material-symbols-outlined" aria-hidden="true">expand_more</span></summary>
-                    @can('quotations.create') <a class="nav-sub {{ request()->routeIs('quotations.prepare') ? 'is-active' : '' }}" href="{{ route('quotations.prepare') }}">Prepare quotation</a>@endcan
-                    @if(auth()->user()->can('quotations.view_all') || auth()->user()->can('quotations.view_own')) <a class="nav-sub" href="{{ route('quotations.drafts') }}">Working drafts</a><a class="nav-sub" href="{{ route('quotations.saved') }}">Saved quotations</a>@endif
-                    @can('purchase_orders.view') <a class="nav-sub" href="{{ route('purchase-orders') }}">Purchase orders</a>@endcan
+            @if(auth()->user()->can('mboq.items.view') || auth()->user()->can('quotations.view_all') || auth()->user()->can('quotations.view_own') || auth()->user()->can('quotations.create') || auth()->user()->can('quotations.edit_own') || auth()->user()->can('quotations.edit_all') || auth()->user()->can('purchase_orders.view') || auth()->user()->can('resources.view'))
+                <details class="nav-group" open><summary><span class="nav-icon material-symbols-outlined" aria-hidden="true">request_quote</span><span>MBOQ and Quotations</span><span class="nav-chevron material-symbols-outlined" aria-hidden="true">expand_more</span></summary>
+                    @can('mboq.items.view') <a class="nav-sub {{ request()->routeIs('mboq.items', 'mboq.details') ? 'is-active' : '' }}" href="{{ route('mboq.items') }}">Items</a>@endcan
+                    @can('quotations.create') <a class="nav-sub {{ request()->routeIs('quotations.prepare') ? 'is-active' : '' }}" href="{{ route('quotations.prepare') }}">Prepare Quotation</a>@endcan
+                    @if(auth()->user()->can('quotations.view_all') || auth()->user()->can('quotations.view_own')) <a class="nav-sub" href="{{ route('quotations.drafts') }}">Working Drafts</a><a class="nav-sub" href="{{ route('quotations.saved') }}">Saved Quotations</a>@endif
+                    @can('purchase_orders.view') <a class="nav-sub" href="{{ route('purchase-orders') }}">Purchase Orders</a>@endcan
+                    @can('resources.view') <a class="nav-sub {{ request()->routeIs('resources.library') ? 'is-active' : '' }}" href="{{ route('resources.library') }}">Resources</a>@endcan
                 </details>
             @endif
             @can('clients.view') <a class="nav-link" href="{{ route('clients') }}"><span class="nav-icon material-symbols-outlined" aria-hidden="true">groups</span><span>Clients</span></a>@endcan
