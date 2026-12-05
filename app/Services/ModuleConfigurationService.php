@@ -177,8 +177,8 @@ final class ModuleConfigurationService
                 throw ValidationException::withMessages(['field_settings' => 'One or more selected form fields are unavailable.']);
             }
             $isCore = in_array($id, match ($module) {
-                'mboq_items' => ['item_code', 'title'], 'clients' => ['company_name'], 'quotations' => ['client'],
-                'catalog_reference' => ['category_code', 'category_name', 'unit_code', 'unit_label'], default => [],
+                'mboq_items' => ['title'], 'clients' => ['company_name'], 'quotations' => ['client'],
+                'catalog_reference' => ['category_name', 'unit_code', 'unit_label'], default => [],
             }, true);
             if ($isCore && (! $settings['visible'] || ! $settings['required'])) {
                 throw ValidationException::withMessages(['field_settings' => 'Core fields required by the application cannot be hidden or made optional.']);

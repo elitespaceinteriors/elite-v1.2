@@ -144,7 +144,7 @@ class CatalogAndClientTest extends TestCase
         Livewire::test(CatalogManager::class, ['itemId' => $item->id])
             ->call('startEdit', $item->id)
             ->assertSee('Edit catalog item')
-            ->set('item_code', 'SYN-EDITED')
+            ->assertDontSee('wire:model="item_code"', false)
             ->set('legacy_identifier', 'LEGACY-EDITED')
             ->set('title', 'After edit')
             ->set('category_id', (string) $category->id)
@@ -156,7 +156,7 @@ class CatalogAndClientTest extends TestCase
             ->assertSee('After edit');
 
         $this->assertDatabaseHas('mboq_items', [
-            'id' => $item->id, 'item_code' => 'SYN-EDITED', 'legacy_identifier' => 'LEGACY-EDITED', 'title' => 'After edit',
+            'id' => $item->id, 'item_code' => 'CW-001', 'legacy_identifier' => 'LEGACY-EDITED', 'title' => 'After edit',
             'category_id' => $category->id, 'unit_id' => $unit->id,
             'description' => 'Updated synthetic specification', 'internal_notes' => 'Updated synthetic note',
         ]);
@@ -167,13 +167,14 @@ class CatalogAndClientTest extends TestCase
         $this->actingAs($this->userWith(['mboq.items.view', 'mboq.items.create', 'mboq.rates.edit']));
         Livewire::test(CatalogManager::class)
             ->call('startCreate')
-            ->set('item_code', 'SYN-RATE-NEW')
+            ->set('category_id', (string) MboqCategory::query()->where('name', 'Civil Works')->value('id'))
             ->set('title', 'Synthetic item with initial rate')
             ->set('initial_rate', '125.5000')
             ->call('save')
             ->assertSee('sent for review');
 
-        $item = MboqItem::query()->where('item_code', 'SYN-RATE-NEW')->firstOrFail();
+        $item = MboqItem::query()->where('title', 'Synthetic item with initial rate')->firstOrFail();
+        $this->assertSame('CW-001', $item->item_code);
         $this->assertSame('pending', $item->approval_status);
         $this->assertNull($item->reviewed_rate);
         $this->assertDatabaseHas('item_rate_history', [
@@ -186,13 +187,12 @@ class CatalogAndClientTest extends TestCase
         $this->actingAs($this->userWith(['mboq.items.view', 'mboq.items.create']));
         Livewire::test(CatalogManager::class)
             ->call('startCreate')
-            ->set('item_code', 'SYN-RATE-FORBIDDEN')
             ->set('title', 'Synthetic restricted rate')
             ->set('initial_rate', '12.0000')
             ->call('save')
             ->assertStatus(403);
 
-        $this->assertDatabaseMissing('mboq_items', ['item_code' => 'SYN-RATE-FORBIDDEN']);
+        $this->assertDatabaseMissing('mboq_items', ['title' => 'Synthetic restricted rate']);
     }
 
     public function test_configured_custom_item_fields_render_validate_and_persist_on_create_and_edit(): void
@@ -206,12 +206,11 @@ class CatalogAndClientTest extends TestCase
         $component = Livewire::test(CatalogManager::class)
             ->call('startCreate')
             ->assertSee('Finish code')
-            ->set('item_code', 'SYN-CUSTOM-FIELD')
             ->set('title', 'Synthetic custom field item')
             ->set('customValues.'.$fieldId, 'MATTE-WHITE')
             ->call('save');
 
-        $item = MboqItem::query()->where('item_code', 'SYN-CUSTOM-FIELD')->firstOrFail();
+        $item = MboqItem::query()->where('title', 'Synthetic custom field item')->firstOrFail();
         $this->assertSame('MATTE-WHITE', $item->custom_fields[$fieldId]);
         $component->call('startEdit', $item->id)->assertSet('customValues.'.$fieldId, 'MATTE-WHITE')
             ->set('customValues.'.$fieldId, 'SATIN-BLACK')->call('save');
@@ -223,7 +222,6 @@ class CatalogAndClientTest extends TestCase
         ApplicationModule::query()->create([
             'module_key' => 'mboq_items', 'label' => 'MBOQ Items', 'description' => 'Synthetic form field settings',
             'is_enabled' => true, 'custom_fields' => [], 'field_settings' => [
-                'item_code' => ['label' => 'Catalog code', 'visible' => true, 'required' => true, 'order' => 20],
                 'title' => ['label' => 'Specification heading', 'visible' => true, 'required' => true, 'order' => 10],
                 'description' => ['label' => 'Hidden specification', 'visible' => false, 'required' => false, 'order' => 30],
                 'category_id' => ['label' => 'Classification', 'visible' => true, 'required' => true, 'order' => 5],
@@ -236,14 +234,13 @@ class CatalogAndClientTest extends TestCase
             ->call('startCreate')
             ->assertSee('Classification')
             ->assertSee('Specification heading')
-            ->assertSee('Catalog code')
+            ->assertDontSee('Item code')
             ->assertDontSee('Hidden specification');
 
         $html = $component->html();
-        $this->assertLessThan(strpos($html, 'wire:model="item_code"'), strpos($html, 'wire:model="title"'));
+        $this->assertStringNotContainsString('wire:model="item_code"', $html);
 
-        $component->set('item_code', 'SYN-CONFIGURED-FORM')
-            ->set('title', 'Configured synthetic item')
+        $component->set('title', 'Configured synthetic item')
             ->set('description', 'This hidden value must not be saved.')
             ->call('save')
             ->assertHasErrors('category_id')
@@ -251,7 +248,7 @@ class CatalogAndClientTest extends TestCase
             ->call('save');
 
         $this->assertDatabaseHas('mboq_items', [
-            'item_code' => 'SYN-CONFIGURED-FORM', 'title' => 'Configured synthetic item',
+            'item_code' => 'CW-001', 'title' => 'Configured synthetic item',
             'category_id' => $category->id, 'description' => null,
         ]);
     }
@@ -271,26 +268,56 @@ class CatalogAndClientTest extends TestCase
         $this->assertSame(5, substr_count($component->html(), 'href="'.route('mboq.details', ['itemId' => $item->id]).'"'));
     }
 
-    public function test_category_codes_can_be_created_edited_and_are_present_on_seeded_categories(): void
+    public function test_category_codes_are_generated_from_names_when_created_and_edited(): void
     {
         $this->actingAs($this->userWith(['administration.system.manage']));
         $existing = MboqCategory::query()->firstOrFail();
         $this->assertNotEmpty($existing->code);
 
         $component = Livewire::test(CatalogConfiguration::class)
-            ->set('categoryCode', 'SYN-NEW')
+            ->assertDontSee('Category code *')
             ->set('categoryName', 'Synthetic new category')
             ->call('saveCategory')
             ->assertSee('Synthetic new category');
-        $category = MboqCategory::query()->where('code', 'SYN-NEW')->firstOrFail();
+        $category = MboqCategory::query()->where('name', 'Synthetic new category')->firstOrFail();
+        $this->assertSame('SNC', $category->code);
 
         $component->call('startEditCategory', $category->id)
-            ->set('categoryCode', 'SYN-UPDATED')
             ->set('categoryName', 'Synthetic updated category')
             ->call('saveCategory')
             ->assertSee('Synthetic updated category');
 
-        $this->assertDatabaseHas('mboq_categories', ['id' => $category->id, 'code' => 'SYN-UPDATED', 'name' => 'Synthetic updated category']);
+        $this->assertDatabaseHas('mboq_categories', ['id' => $category->id, 'code' => 'SUC', 'name' => 'Synthetic updated category']);
+    }
+
+    public function test_category_code_generation_uses_the_name_rules_and_rejects_collisions(): void
+    {
+        $codes = app(\App\Services\CatalogCodeGenerator::class);
+        $this->assertSame('CW', $codes->categoryCode('Civil Works'));
+        $this->assertSame('ELE', $codes->categoryCode('Electrical'));
+        $this->assertSame('FS', $codes->categoryCode('Flooring & Stone'));
+        $this->assertSame('ABC', $codes->categoryCode('Alpha Beta Construction'));
+
+        $this->actingAs($this->userWith(['administration.system.manage']));
+        Livewire::test(CatalogConfiguration::class)->set('categoryName', 'Civil Works')->call('saveCategory');
+        Livewire::test(CatalogConfiguration::class)->set('categoryName', 'Community Works')->call('saveCategory')->assertHasErrors('categoryName');
+    }
+
+    public function test_item_codes_are_generated_from_category_and_advance_per_prefix(): void
+    {
+        $this->actingAs($this->userWith(['mboq.items.view', 'mboq.items.create', 'mboq.items.update']));
+        $civilWorks = MboqCategory::query()->where('name', 'Civil Works')->firstOrFail();
+        $electrical = MboqCategory::query()->where('name', 'Electrical')->firstOrFail();
+
+        $first = Livewire::test(CatalogManager::class)->call('startCreate')->set('category_id', (string) $civilWorks->id)->set('title', 'Generated civil item one')->call('save');
+        $second = Livewire::test(CatalogManager::class)->call('startCreate')->set('category_id', (string) $civilWorks->id)->set('title', 'Generated civil item two')->call('save');
+        $firstItem = MboqItem::query()->where('title', 'Generated civil item one')->firstOrFail();
+        $secondItem = MboqItem::query()->where('title', 'Generated civil item two')->firstOrFail();
+        $this->assertSame('CW-001', $firstItem->item_code);
+        $this->assertSame('CW-002', $secondItem->item_code);
+
+        $first->call('startEdit', $firstItem->id)->set('category_id', (string) $electrical->id)->call('save');
+        $this->assertSame('ELE-001', $firstItem->fresh()->item_code);
     }
 
     public function test_catalog_reference_form_uses_module_field_labels_and_keeps_core_validation(): void
@@ -300,7 +327,7 @@ class CatalogAndClientTest extends TestCase
         $settings = [];
         foreach ($configuration->formFields('catalog_reference') as $field) {
             $settings[$field['id']] = [
-                'label' => $field['id'] === 'category_code' ? 'Classification identifier' : $field['label'],
+                'label' => $field['id'] === 'category_name' ? 'Classification name' : $field['label'],
                 'visible' => true,
                 'required' => true,
                 'order' => $field['order'],
@@ -312,11 +339,10 @@ class CatalogAndClientTest extends TestCase
         ]);
 
         Livewire::test(CatalogConfiguration::class)
-            ->assertSee('Classification identifier')
-            ->set('categoryCode', '')
+            ->assertSee('Classification name')
             ->set('categoryName', 'Synthetic category validation')
             ->call('saveCategory')
-            ->assertHasErrors(['categoryCode' => 'required']);
+            ->assertHasNoErrors();
     }
 
     /** @param list<string> $permissionKeys */

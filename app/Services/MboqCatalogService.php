@@ -22,6 +22,13 @@ class MboqCatalogService
                 $record->created_by = auth()->id();
                 $record->approval_status = 'pending';
             }
+            $categoryId = array_key_exists('category_id', $attributes)
+                ? (filled($attributes['category_id']) ? (int) $attributes['category_id'] : null)
+                : $record->category_id;
+            $categoryChanged = $record->exists && (int) ($record->category_id ?? 0) !== (int) ($categoryId ?? 0);
+            if ((! $record->exists || $categoryChanged) && ! filled($attributes['item_code'] ?? null)) {
+                $attributes['item_code'] = app(CatalogCodeGenerator::class)->nextItemCode($categoryId);
+            }
             $record->fill($attributes);
             $record->updated_by = auth()->id();
             $record->save();

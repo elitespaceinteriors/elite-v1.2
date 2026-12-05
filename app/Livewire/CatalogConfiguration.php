@@ -28,7 +28,7 @@ class CatalogConfiguration extends Component
             'categoryName' => [in_array('category_name', $required, true) ? 'required' : 'nullable', 'string', 'max:120', Rule::unique('mboq_categories', 'name')->ignore($this->editingCategoryId)],
         ]);
         $generatedCode = $codes->categoryCode($data['categoryName']);
-        if (MboqCategory::query()->where('code', $generatedCode)->when($this->editingCategoryId, fn ($query) => $query->whereKeyNot($this->editingCategoryId))->exists()) {
+        if (MboqCategory::query()->where('code', $generatedCode)->when($this->editingCategoryId, fn ($query) => $query->where('id', '!=', $this->editingCategoryId))->exists()) {
             throw \Illuminate\Validation\ValidationException::withMessages(['categoryName' => "The name generates category code {$generatedCode}, which is already assigned. Choose a different name."]);
         }
         $category = $this->editingCategoryId ? MboqCategory::query()->findOrFail($this->editingCategoryId) : new MboqCategory();
