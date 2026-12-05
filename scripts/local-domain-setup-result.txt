@@ -1,1 +1,0 @@
-{"domain":"local.elitespaceinteriors.com","hostEntry":true,"trustedRootThumbprint":"61BFD5B46C5C9FA02FC274665E80F8705761873B","currentWindowsUser":"DESKTOP-SLQKG7R\\ADMIN"}
