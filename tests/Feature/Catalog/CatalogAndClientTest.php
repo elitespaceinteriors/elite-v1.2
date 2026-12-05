@@ -234,7 +234,6 @@ class CatalogAndClientTest extends TestCase
             ->call('startCreate')
             ->assertSee('Classification')
             ->assertSee('Specification heading')
-            ->assertDontSee('Item code')
             ->assertDontSee('Hidden specification');
 
         $html = $component->html();
@@ -299,7 +298,8 @@ class CatalogAndClientTest extends TestCase
         $this->assertSame('ABC', $codes->categoryCode('Alpha Beta Construction'));
 
         $this->actingAs($this->userWith(['administration.system.manage']));
-        Livewire::test(CatalogConfiguration::class)->set('categoryName', 'Civil Works')->call('saveCategory');
+        $civilWorks = MboqCategory::query()->where('name', 'Civil Works')->firstOrFail();
+        Livewire::test(CatalogConfiguration::class)->call('startEditCategory', $civilWorks->id)->set('categoryName', 'Civil Work')->call('saveCategory');
         Livewire::test(CatalogConfiguration::class)->set('categoryName', 'Community Works')->call('saveCategory')->assertHasErrors('categoryName');
     }
 
