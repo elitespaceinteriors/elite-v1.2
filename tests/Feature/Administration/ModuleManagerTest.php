@@ -67,6 +67,10 @@ final class ModuleManagerTest extends TestCase
     public function test_module_form_metadata_is_loaded_once_per_request(): void
     {
         $this->seed();
+        $user = User::factory()->create(['status' => 'active', 'entra_tenant_id' => fake()->uuid(), 'entra_object_id' => fake()->uuid()]);
+        $user->roles()->attach(Role::query()->where('is_super_admin', true)->firstOrFail());
+        $this->actingAs($user);
+
         app(ModuleConfigurationService::class)->update('mboq_items', [
             'label' => 'MBOQ Items', 'description' => 'Catalog items', 'is_enabled' => true,
             'field_settings' => [], 'custom_fields' => [],

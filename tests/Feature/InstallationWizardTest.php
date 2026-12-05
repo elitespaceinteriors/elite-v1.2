@@ -34,4 +34,17 @@ class InstallationWizardTest extends TestCase
         $this->post('/install/unlock', ['token' => 'wrong'])->assertForbidden();
         $this->withSession(['installation.authorization' => 'wrong'])->post('/install', ['step' => 1])->assertForbidden();
     }
+
+    public function test_hostinger_database_step_recommends_the_local_same_account_host(): void
+    {
+        $this->get('/install')->assertOk();
+        $setup = app(\App\Services\InstallationService::class);
+        $state = $setup->state();
+        $state['step'] = 2;
+        $setup->save($state);
+
+        $this->get('/install')->assertOk()
+            ->assertSee('127.0.0.1')
+            ->assertSee('srvNNNN.hstgr.io');
+    }
 }
