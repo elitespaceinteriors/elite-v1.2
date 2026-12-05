@@ -24,6 +24,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->scoped(\App\Auth\PermissionResolver::class);
         $this->app->scoped(\App\Services\ModuleConfigurationService::class);
+        $this->app->scoped(\App\Services\SettingsService::class);
     }
 
     /**

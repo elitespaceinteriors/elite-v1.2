@@ -8,16 +8,27 @@ use Brick\Math\RoundingMode;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 final class SettingsService
 {
+    private ?bool $settingsTableExists = null;
+
+    /** @var array<string, SystemSetting|null> */
+    private array $settingRows = [];
+
+    public function settingsTableExists(): bool
+    {
+        return $this->settingsTableExists ??= Schema::hasTable('system_settings');
+    }
+
     public function get(string $key): mixed
     {
         $definition = SettingsCatalog::definitions()[$key] ?? null;
         abort_if($definition === null, 404, 'Unknown setting.');
 
-        $row = SystemSetting::query()->where('key', $key)->first();
+        $row = $this->settingRow($key);
         if ($row === null) {
             return $definition['default'];
         }
@@ -45,8 +56,8 @@ final class SettingsService
         $definition = SettingsCatalog::definitions()[$key] ?? null;
         abort_if($definition === null || ! ($definition['secret'] ?? false), 404);
 
-        $row = SystemSetting::query()->where('key', $key)->whereNotNull('value')->first();
-        if (! $row) {
+        $row = $this->settingRow($key);
+        if (! $row || $row->value === null) {
             return false;
         }
         try {
@@ -61,7 +72,9 @@ final class SettingsService
     {
         $definition = SettingsCatalog::definitions()[$key] ?? null;
         abort_if($definition === null || ! ($definition['secret'] ?? false), 404);
-        return SystemSetting::query()->where('key', $key)->whereNotNull('value')->exists();
+        $row = $this->settingRow($key);
+
+        return $row !== null && $row->value !== null;
     }
 
     public function configurationFingerprint(string $service): string
@@ -114,6 +127,7 @@ final class SettingsService
                 app(AuditLogger::class)->record('system_setting.updated', $setting, ['value' => $previous], ['value' => $normalized], ['setting_key' => $key]);
             }
         });
+        $this->forget($key);
     }
 
     public function clearSecret(string $key): void
@@ -121,7 +135,7 @@ final class SettingsService
         $definition = SettingsCatalog::definitions()[$key] ?? null;
         abort_if($definition === null || ! ($definition['secret'] ?? false), 404);
         $this->authorizeWrite($key);
-        $setting = SystemSetting::query()->where('key', $key)->first();
+        $setting = $this->settingRow($key);
         if (! $setting) {
             return;
         }
@@ -129,6 +143,7 @@ final class SettingsService
             $setting->update(['value' => null, 'updated_by' => auth()->id()]);
             app(AuditLogger::class)->record('system_setting.secret_cleared', $setting, ['configured' => true], ['configured' => false], ['setting_key' => $key]);
         });
+        $this->forget($key);
     }
 
     public function reset(string $key): void
@@ -136,7 +151,7 @@ final class SettingsService
         $definition = SettingsCatalog::definitions()[$key] ?? null;
         abort_if($definition === null, 404, 'Unknown setting.');
         $this->authorizeWrite($key);
-        $row = SystemSetting::query()->where('key', $key)->first();
+        $row = $this->settingRow($key);
         if (! $row) {
             return;
         }
@@ -148,6 +163,23 @@ final class SettingsService
             $after = $secret ? ['configured' => false] : ['value' => $definition['default']];
             app(AuditLogger::class)->record('system_setting.reset', $row, $before, $after, ['setting_key' => $key]);
         });
+        $this->forget($key);
+    }
+
+    private function settingRow(string $key): ?SystemSetting
+    {
+        if (array_key_exists($key, $this->settingRows)) {
+            return $this->settingRows[$key];
+        }
+
+        return $this->settingRows[$key] = $this->settingsTableExists()
+            ? SystemSetting::query()->where('key', $key)->first()
+            : null;
+    }
+
+    private function forget(string $key): void
+    {
+        unset($this->settingRows[$key]);
     }
 
     /** @param array<string,mixed> $definition */

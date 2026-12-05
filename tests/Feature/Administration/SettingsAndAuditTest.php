@@ -12,6 +12,7 @@ use App\Services\RuntimeCacheConfiguration;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class SettingsAndAuditTest extends TestCase
@@ -29,6 +30,63 @@ class SettingsAndAuditTest extends TestCase
         $settings = app(SettingsService::class);
         $this->assertFalse($settings->get('commercial.allow_self_approval'));
         $this->assertFalse($settings->get('commercial.require_approved_rates_for_issue'));
+    }
+
+    public function test_runtime_mail_and_cache_share_one_settings_table_probe_per_request(): void
+    {
+        app()->forgetScopedInstances();
+        $schemaProbes = 0;
+        DB::listen(function ($query) use (&$schemaProbes): void {
+            $sql = strtolower($query->sql);
+            if (str_contains($sql, 'sqlite_master') && str_contains($sql, 'system_settings')) {
+                $schemaProbes++;
+            }
+        });
+
+        app(RuntimeMailConfiguration::class)->apply();
+        app(RuntimeCacheConfiguration::class)->apply();
+
+        $this->assertSame(1, $schemaProbes);
+    }
+
+    public function test_repeated_setting_reads_and_secret_checks_share_one_row_lookup(): void
+    {
+        app()->forgetScopedInstances();
+        $settingReads = 0;
+        DB::listen(function ($query) use (&$settingReads): void {
+            $sql = strtolower($query->sql);
+            if (str_contains($sql, 'system_settings')
+                && ! str_contains($sql, 'sqlite_master')
+                && in_array('email.password', $query->bindings, true)) {
+                $settingReads++;
+            }
+        });
+
+        $settings = app(SettingsService::class);
+        $this->assertNull($settings->get('email.password'));
+        $this->assertNull($settings->get('email.password'));
+        $this->assertFalse($settings->hasStoredSecret('email.password'));
+        $this->assertFalse($settings->hasSecret('email.password'));
+
+        $this->assertSame(1, $settingReads);
+    }
+
+    public function test_secret_clear_and_setting_reset_invalidate_request_cached_rows(): void
+    {
+        Auth::login($this->adminUser());
+        $settings = app(SettingsService::class);
+
+        $settings->set('email.password', 'synthetic-test-secret');
+        $this->assertSame('synthetic-test-secret', $settings->get('email.password'));
+        $settings->clearSecret('email.password');
+        $this->assertNull($settings->get('email.password'));
+        $this->assertFalse($settings->hasStoredSecret('email.password'));
+        $this->assertFalse($settings->hasSecret('email.password'));
+
+        $settings->set('commercial.allow_self_approval', true);
+        $this->assertTrue($settings->get('commercial.allow_self_approval'));
+        $settings->reset('commercial.allow_self_approval');
+        $this->assertFalse($settings->get('commercial.allow_self_approval'));
     }
 
     public function test_typed_setting_changes_are_recorded_with_actor(): void
@@ -178,6 +236,14 @@ class SettingsAndAuditTest extends TestCase
         $settings->set('redis.host', 'different.example.test');
         $this->assertSame('pending-test-database-fallback', $runtime->apply());
         $this->assertSame('database', config('cache.default'));
+    }
+
+    public function test_skipped_redis_keeps_the_configured_cache_store(): void
+    {
+        config(['cache.default' => 'file']);
+
+        $this->assertSame('configured-cache', app(RuntimeCacheConfiguration::class)->apply());
+        $this->assertSame('file', config('cache.default'));
     }
 
     public function test_disabled_application_mail_uses_the_no_delivery_driver(): void

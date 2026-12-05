@@ -3,27 +3,32 @@
 namespace App\Services;
 
 use App\Models\OperationalCheck;
-use Illuminate\Support\Facades\Schema;
 
 /** Apply only cache settings; session and queue drivers are never changed here. */
 final class RuntimeCacheConfiguration
 {
-    public function __construct(private readonly HostAddressResolver $resolver) {}
+    private readonly string $configuredFallbackStore;
+
+    public function __construct(private readonly HostAddressResolver $resolver)
+    {
+        $configured = (string) config('cache.default', 'file');
+        $this->configuredFallbackStore = in_array($configured, ['file', 'database', 'array'], true)
+            ? $configured
+            : 'file';
+    }
 
     public function apply(): string
     {
         try {
-            if (! Schema::hasTable('system_settings')) {
+            $settings = app(SettingsService::class);
+            if (! $settings->settingsTableExists()) {
                 return $this->state('deployment');
             }
-            $settings = app(SettingsService::class);
             if (! $settings->get('redis.cache_enabled')) {
-                config(['cache.default' => 'database']);
-                return $this->state('database-fallback');
+                return $this->configuredFallback();
             }
             if (! $settings->get('redis.enabled')) {
-                config(['cache.default' => 'database']);
-                return $this->state('database-fallback');
+                return $this->configuredFallback();
             }
 
             $host = strtolower(trim((string) $settings->get('redis.host')));
@@ -68,9 +73,14 @@ final class RuntimeCacheConfiguration
 
             return $this->state('redis-failover-active');
         } catch (\Throwable) {
-            config(['cache.default' => 'database']);
-            return $this->state('degraded-database-fallback');
+            return $this->configuredFallback('degraded-configured-fallback');
         }
+    }
+
+    private function configuredFallback(string $state = 'configured-cache'): string
+    {
+        config(['cache.default' => $this->configuredFallbackStore]);
+        return $this->state($state);
     }
 
     private function state(string $state): string

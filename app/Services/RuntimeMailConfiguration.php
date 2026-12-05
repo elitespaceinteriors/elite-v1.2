@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use Illuminate\Support\Facades\Schema;
 
 /** Applies persisted mail settings at application/worker boot, never edits .env. */
 final class RuntimeMailConfiguration
@@ -12,7 +11,8 @@ final class RuntimeMailConfiguration
     public function apply(): string
     {
         try {
-            $hasSettings = Schema::hasTable('system_settings');
+            $settings = app(SettingsService::class);
+            $hasSettings = $settings->settingsTableExists();
         } catch (\Throwable) {
             return 'deployment';
         }
@@ -22,7 +22,6 @@ final class RuntimeMailConfiguration
         }
 
         try {
-            $settings = app(SettingsService::class);
             if (! $settings->get('email.enabled')) {
                 return $this->suppress('disabled');
             }
