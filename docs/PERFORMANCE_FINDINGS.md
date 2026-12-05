@@ -35,6 +35,14 @@ The four statements are the pagination count, current-page query, and category/u
 
 ## Query design and remaining measurements
 
+## Edit form metadata request cache (5 December 2026)
+
+Local MariaDB/Livewire profiling of the MBOQ item details flow showed the view and save were quick on localhost, but the edit save issued 53 SQL statements (~131.7 ms total; ~49.4 ms SQL time). Repeated application-module schema and row lookups accounted for 12 schema probes and 12 lookups for the same `mboq_items` metadata during the profiled lifecycle. This was a round-trip amplification risk on hosted deployments where the application and database are separated.
+
+`ModuleConfigurationService` is now request-scoped and memoizes the `application_modules` table check and per-module row. Form display, custom-field validation, and required-field checks share the same loaded configuration for the duration of one request. Admin updates replace the cached row immediately; a later HTTP/Livewire request resolves fresh state. This cache is request-local and is not an authorization cache or a cross-request shared cache.
+
+The change does not alter SQL work for the item/rate-history graph, database network distance, hosting CPU, or concurrent-user load. Re-run a realistic MariaDB production-class benchmark and inspect query plans before making a production capacity claim. Browser automation was unable to obtain a local tab response during this diagnosis, so browser responsiveness after this optimization remains to be confirmed.
+
 Catalog results are server-paginated (10–100 rows per page) and eager-load category and unit. Search checks code/title/description with a substring pattern. The database has category/unit/approval and code/title indexes; a leading-wildcard description search may still scan rows. Before launch, benchmark a realistic MySQL/MariaDB dataset, inspect query plans, and decide whether full-text search is appropriate for description searches.
 
 Quotation lines are capped at 500 per draft, with calculations performed on exact decimal strings. No multi-user load, long-quotation PDF, 10,000-quotation register, or hosting-resource benchmark has been run yet. Record those results from the target-class environment before setting capacity claims.

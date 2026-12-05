@@ -8,6 +8,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\ModuleConfigurationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -61,5 +62,30 @@ final class ModuleManagerTest extends TestCase
         );
         $this->expectException(\Illuminate\Validation\ValidationException::class);
         app(ModuleConfigurationService::class)->validatedValues('clients', ['a1b2c3d4e5f6' => 'not-a-date']);
+    }
+
+    public function test_module_form_metadata_is_loaded_once_per_request(): void
+    {
+        $this->seed();
+        app(ModuleConfigurationService::class)->update('mboq_items', [
+            'label' => 'MBOQ Items', 'description' => 'Catalog items', 'is_enabled' => true,
+            'field_settings' => [], 'custom_fields' => [],
+        ]);
+        app()->forgetScopedInstances();
+
+        $moduleQueries = 0;
+        DB::listen(function ($query) use (&$moduleQueries): void {
+            if (str_contains(strtolower($query->sql), 'module_key')) {
+                $moduleQueries++;
+            }
+        });
+
+        $service = app(ModuleConfigurationService::class);
+        $service->formFields('mboq_items');
+        $service->fields('mboq_items');
+        $service->requiredBuiltinFields('mboq_items');
+        $service->validatedValues('mboq_items', []);
+
+        $this->assertSame(1, $moduleQueries, 'Repeated form metadata reads should share one request-local module row lookup.');
     }
 }

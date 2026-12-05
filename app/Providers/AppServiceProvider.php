@@ -23,6 +23,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(\App\Auth\PermissionResolver::class);
+        $this->app->scoped(\App\Services\ModuleConfigurationService::class);
     }
 
     /**

@@ -14,6 +14,10 @@ use Illuminate\Support\Str;
 final class ModuleConfigurationService
 {
     private const CUSTOM_FIELD_MODULES = ['mboq_items', 'clients', 'quotations'];
+    /** Request-local metadata cache; module configuration is shared by multiple Livewire render hooks. */
+    private ?bool $moduleTableExists = null;
+    /** @var array<string, ApplicationModule|null> */
+    private array $moduleRows = [];
     /** @var array<string, array{label:string,description:string,path:string,fields:array<string,array{label:string,type:string,required?:bool,options?:array}>}> */
     private const MODULES = [
         'mboq_items' => ['label' => 'MBOQ Items', 'description' => 'Master item catalog, rates, and item forms.', 'path' => '/mboq', 'fields' => [
@@ -37,7 +41,10 @@ final class ModuleConfigurationService
     /** @return array<string, array<string, mixed>> */
     public function catalog(): array
     {
-        $stored = Schema::hasTable('application_modules') ? ApplicationModule::query()->get()->keyBy('module_key') : collect();
+        $stored = $this->hasModuleTable() ? ApplicationModule::query()->get()->keyBy('module_key') : collect();
+        foreach ($stored as $row) {
+            $this->moduleRows[$row->module_key] = $row;
+        }
         $modules = [];
         foreach (self::MODULES as $key => $defaults) {
             $row = $stored->get($key);
@@ -215,6 +222,7 @@ final class ModuleConfigurationService
                 'is_enabled' => (bool) $changes['is_enabled'], 'field_settings' => $fieldSettings, 'custom_fields' => $fields, 'updated_by' => auth()->id(),
             ])->save();
             app(AuditLogger::class)->record('application_module.updated', $row, $before, $row->only(['label', 'description', 'is_enabled', 'field_settings', 'custom_fields']), ['module_key' => $module]);
+            $this->moduleRows[$module] = $row;
         });
     }
 
@@ -253,6 +261,17 @@ final class ModuleConfigurationService
 
     private function storedModule(string $module): ?ApplicationModule
     {
-        return Schema::hasTable('application_modules') ? ApplicationModule::query()->find($module) : null;
+        if (array_key_exists($module, $this->moduleRows)) {
+            return $this->moduleRows[$module];
+        }
+
+        return $this->moduleRows[$module] = $this->hasModuleTable()
+            ? ApplicationModule::query()->find($module)
+            : null;
+    }
+
+    private function hasModuleTable(): bool
+    {
+        return $this->moduleTableExists ??= Schema::hasTable('application_modules');
     }
 }
