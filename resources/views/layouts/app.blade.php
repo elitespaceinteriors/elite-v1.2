@@ -18,7 +18,7 @@
         <a class="brand" href="{{ route('dashboard') }}" aria-label="Elite MBOQ dashboard">
             <span class="brand-mark">E</span><span class="brand-name">ELITE <small>MBOQ WORKSPACE</small></span>
         </a>
-        <button class="sidebar-toggle" type="button" @click="compact = !compact; localStorage.setItem('elite.sidebar.compact', compact)" aria-label="Toggle compact sidebar"><span class="material-symbols-outlined" aria-hidden="true">left_panel_close</span></button>
+        <button class="sidebar-toggle" type="button" @click="compact = !compact; localStorage.setItem('elite.sidebar.compact', compact)" :aria-label="compact ? 'Expand navigation' : 'Collapse navigation'" :title="compact ? 'Expand navigation' : 'Collapse navigation'"><span class="material-symbols-outlined" aria-hidden="true" x-text="compact ? 'left_panel_open' : 'left_panel_close'">left_panel_close</span></button>
         <nav class="nav-list">
             @can('dashboard.view')
                 <a class="nav-link {{ request()->routeIs('dashboard') ? 'is-active' : '' }}" href="{{ route('dashboard') }}"><span class="nav-icon material-symbols-outlined" aria-hidden="true">dashboard</span><span>Dashboard</span></a>

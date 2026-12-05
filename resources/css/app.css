@@ -391,3 +391,19 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--elite-burgundy
 /* Theme layer: legacy app components inherit the burgundy design system. */
 .table-column-resize-handle:hover::after, .table-column-resize-handle:focus-visible::after, .table-column-resize-handle.is-dragging::after { background: var(--elite-burgundy); }
 .table-column-resize-handle:focus-visible, .mboq-cell-link:focus-visible { outline-color: var(--elite-burgundy); }
+
+/* The burgundy compatibility layer follows the original responsive rules. Keep
+   compact navigation narrower than the legacy full-width sidebar override. */
+.sidebar.sidebar-compact { width: 64px; }
+.app-shell:has(.sidebar.sidebar-compact) > .app-main { margin-left: 64px; }
+
+/* Tailwind utilities are layered; these legacy primary links need the same
+   high-contrast foreground as the shared application button component. */
+.app-body .bg-brand { border-color: var(--elite-burgundy); background-color: var(--elite-burgundy); }
+.app-body .text-white { color: var(--elite-on-burgundy); }
+.app-body .bg-brand-dark:hover { border-color: var(--elite-on-burgundy-tint); background-color: var(--elite-on-burgundy-tint); }
+
+@media (max-width: 767px) {
+  .sidebar.sidebar-compact { width: 248px; }
+  .app-shell:has(.sidebar.sidebar-compact) > .app-main { margin-left: 0; }
+}
