@@ -37,7 +37,6 @@ class CatalogManager extends Component
     /** @var list<int> */
     public array $selectedItemIds = [];
     public ?int $editingId = null;
-    public string $item_code = '';
     public string $legacy_identifier = '';
     public string $title = '';
     public string $description = '';
@@ -78,7 +77,6 @@ class CatalogManager extends Component
         Gate::authorize('mboq.items.update');
         $item = MboqItem::active()->findOrFail($id);
         $this->editingId = $item->id;
-        $this->item_code = $item->item_code;
         $this->legacy_identifier = $item->legacy_identifier ?? '';
         $this->title = $item->title;
         $this->description = $item->description ?? '';
@@ -95,7 +93,6 @@ class CatalogManager extends Component
         Gate::authorize('mboq.items.create');
         $item = MboqItem::active()->findOrFail($id);
         $this->resetForm();
-        $this->item_code = '';
         $this->title = $item->title.' (copy)';
         $this->description = $item->description ?? '';
         $this->internal_notes = $item->internal_notes ?? '';
@@ -109,7 +106,6 @@ class CatalogManager extends Component
     {
         $formFields = $modules->formFields('mboq_items');
         $rules = [
-            'item_code' => ['required', 'string', 'max:80', Rule::unique('mboq_items', 'item_code')->ignore($this->editingId)],
             'legacy_identifier' => ['nullable', 'string', 'max:180'],
             'title' => ['required', 'string', 'max:240'],
             'description' => ['nullable', 'string', 'max:10000'],
@@ -122,7 +118,7 @@ class CatalogManager extends Component
                 unset($rules[$field]);
                 continue;
             }
-            $required = in_array($field, ['item_code', 'title'], true) || $formFields[$field]['required'];
+            $required = $field === 'title' || $formFields[$field]['required'];
             $fieldRules[0] = $required ? 'required' : 'nullable';
             $rules[$field] = $fieldRules;
         }
@@ -139,7 +135,7 @@ class CatalogManager extends Component
         }
         $attributes = collect($validated)->map(fn ($value) => $value === '' ? null : $value)->all();
         $item = $this->editingId ? MboqItem::active()->findOrFail($this->editingId) : null;
-        foreach (['item_code', 'legacy_identifier', 'title', 'description', 'internal_notes', 'category_id', 'unit_id'] as $field) {
+        foreach (['legacy_identifier', 'title', 'description', 'internal_notes', 'category_id', 'unit_id'] as $field) {
             if (! isset($formFields[$field])) {
                 $attributes[$field] = $item?->getAttribute($field);
             }
@@ -247,6 +243,6 @@ class CatalogManager extends Component
 
     private function resetForm(): void
     {
-        $this->reset(['editingId', 'item_code', 'legacy_identifier', 'title', 'description', 'internal_notes', 'category_id', 'unit_id', 'initial_rate', 'customValues']);
+        $this->reset(['editingId', 'legacy_identifier', 'title', 'description', 'internal_notes', 'category_id', 'unit_id', 'initial_rate', 'customValues']);
     }
 }

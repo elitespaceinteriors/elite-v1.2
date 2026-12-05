@@ -17,7 +17,7 @@ final class ModuleConfigurationService
     /** @var array<string, array{label:string,description:string,path:string,fields:array<string,array{label:string,type:string,required?:bool,options?:array}>}> */
     private const MODULES = [
         'mboq_items' => ['label' => 'MBOQ Items', 'description' => 'Master item catalog, rates, and item forms.', 'path' => '/mboq', 'fields' => [
-            'item_code' => ['label' => 'Item code', 'type' => 'text', 'required' => true], 'legacy_identifier' => ['label' => 'Legacy identifier', 'type' => 'text'], 'title' => ['label' => 'Item title', 'type' => 'text', 'required' => true], 'description' => ['label' => 'Detailed specification', 'type' => 'textarea'], 'category_id' => ['label' => 'Category', 'type' => 'select'], 'unit_id' => ['label' => 'Billing unit', 'type' => 'select'], 'internal_notes' => ['label' => 'Internal notes', 'type' => 'textarea'],
+            'legacy_identifier' => ['label' => 'Legacy identifier', 'type' => 'text'], 'title' => ['label' => 'Item title', 'type' => 'text', 'required' => true], 'description' => ['label' => 'Detailed specification', 'type' => 'textarea'], 'category_id' => ['label' => 'Category', 'type' => 'select'], 'unit_id' => ['label' => 'Billing unit', 'type' => 'select'], 'internal_notes' => ['label' => 'Internal notes', 'type' => 'textarea'],
         ]],
         'clients' => ['label' => 'Clients', 'description' => 'Client directory and client forms.', 'path' => '/clients', 'fields' => [
             'company_name' => ['label' => 'Company name', 'type' => 'text', 'required' => true], 'billing_address' => ['label' => 'Billing address', 'type' => 'textarea'], 'site_address' => ['label' => 'Site address', 'type' => 'textarea'], 'gstin' => ['label' => 'GSTIN', 'type' => 'text'], 'internal_remarks' => ['label' => 'Internal remarks', 'type' => 'textarea'],
@@ -29,7 +29,7 @@ final class ModuleConfigurationService
         'resources' => ['label' => 'Resources', 'description' => 'Internal reference documents.', 'path' => '/resources', 'fields' => []],
         'sources' => ['label' => 'Source Management', 'description' => 'Rate evidence and source review.', 'path' => '/sources', 'fields' => []],
         'catalog_reference' => ['label' => 'Catalog Categories & Units', 'description' => 'Catalog category and billing unit reference forms.', 'path' => '/admin/catalog-reference', 'fields' => [
-            'category_code' => ['label' => 'Category code', 'type' => 'text', 'required' => true], 'category_name' => ['label' => 'Category name', 'type' => 'text', 'required' => true], 'unit_code' => ['label' => 'Unit code', 'type' => 'text', 'required' => true], 'unit_label' => ['label' => 'Unit label', 'type' => 'text', 'required' => true],
+            'category_name' => ['label' => 'Category name', 'type' => 'text', 'required' => true], 'unit_code' => ['label' => 'Unit code', 'type' => 'text', 'required' => true], 'unit_label' => ['label' => 'Unit label', 'type' => 'text', 'required' => true],
         ]],
         'data_management' => ['label' => 'Data Management', 'description' => 'Controlled data imports, exports, and transfer history.', 'path' => '/admin/data-management', 'fields' => []],
     ];
@@ -226,7 +226,7 @@ final class ModuleConfigurationService
             $override = $settings[$key] ?? [];
             $required = (bool) ($field['required'] ?? false) || (bool) ($override['required'] ?? false);
             $visible = (bool) ($override['visible'] ?? true);
-            if (($field['required'] ?? false) === true || in_array($key, match ($module) { 'mboq_items' => ['item_code', 'title'], 'clients' => ['company_name'], 'quotations' => ['client'], 'catalog_reference' => ['category_code', 'category_name', 'unit_code', 'unit_label'], default => [] }, true)) {
+            if (($field['required'] ?? false) === true || in_array($key, match ($module) { 'mboq_items' => ['title'], 'clients' => ['company_name'], 'quotations' => ['client'], 'catalog_reference' => ['category_name', 'unit_code', 'unit_label'], default => [] }, true)) {
                 $required = true;
                 $visible = true;
             }

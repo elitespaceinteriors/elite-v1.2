@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Models\BillingUnit;
 use App\Models\MboqCategory;
+use App\Services\CatalogCodeGenerator;
 use App\Services\ModuleConfigurationService;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Gate;
@@ -12,26 +13,27 @@ use Livewire\Component;
 
 class CatalogConfiguration extends Component
 {
-    public string $categoryCode = '';
     public string $categoryName = '';
     public ?int $editingCategoryId = null;
     public string $unitCode = '';
     public string $unitLabel = '';
     public string $notice = '';
 
-    public function saveCategory(ModuleConfigurationService $configuration): void
+    public function saveCategory(ModuleConfigurationService $configuration, CatalogCodeGenerator $codes): void
     {
         Gate::authorize('administration.system.manage');
-        $this->categoryCode = mb_strtoupper(trim($this->categoryCode));
         $this->categoryName = trim($this->categoryName);
         $required = $configuration->requiredBuiltinFields('catalog_reference');
         $data = $this->validate([
-            'categoryCode' => [in_array('category_code', $required, true) ? 'required' : 'nullable', 'string', 'max:40', 'regex:/^[A-Z0-9][A-Z0-9_-]*$/', Rule::unique('mboq_categories', 'code')->ignore($this->editingCategoryId)],
             'categoryName' => [in_array('category_name', $required, true) ? 'required' : 'nullable', 'string', 'max:120', Rule::unique('mboq_categories', 'name')->ignore($this->editingCategoryId)],
         ]);
+        $generatedCode = $codes->categoryCode($data['categoryName']);
+        if (MboqCategory::query()->where('code', $generatedCode)->when($this->editingCategoryId, fn ($query) => $query->whereKeyNot($this->editingCategoryId))->exists()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['categoryName' => "The name generates category code {$generatedCode}, which is already assigned. Choose a different name."]);
+        }
         $category = $this->editingCategoryId ? MboqCategory::query()->findOrFail($this->editingCategoryId) : new MboqCategory();
         $before = $category->exists ? $category->only(['code', 'name', 'slug']) : [];
-        $category->code = $data['categoryCode'];
+        $category->code = $generatedCode;
         $category->name = $data['categoryName'];
         if (! $category->exists) {
             $slug = Str::slug($data['categoryName']);
@@ -51,14 +53,13 @@ class CatalogConfiguration extends Component
         Gate::authorize('administration.system.manage');
         $category = MboqCategory::query()->findOrFail($id);
         $this->editingCategoryId = $category->id;
-        $this->categoryCode = $category->code;
         $this->categoryName = $category->name;
         $this->resetValidation();
     }
 
     public function cancelCategoryEdit(): void
     {
-        $this->reset(['categoryCode', 'categoryName', 'editingCategoryId']);
+        $this->reset(['categoryName', 'editingCategoryId']);
         $this->resetValidation();
     }
 
@@ -104,6 +105,7 @@ class CatalogConfiguration extends Component
             'categories' => MboqCategory::query()->orderBy('sort_order')->orderBy('name')->get(),
             'units' => BillingUnit::query()->orderBy('code')->get(),
             'formFields' => $formFields,
+            'categoryCodePreview' => filled($this->categoryName) ? app(CatalogCodeGenerator::class)->categoryCode($this->categoryName) : null,
         ])->layout('components.layouts.app', ['title' => 'Categories & units']);
     }
 }

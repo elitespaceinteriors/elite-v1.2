@@ -6,9 +6,7 @@
     <form wire:submit="save" class="panel-content">
         <div class="grid-2">
             @foreach($formFields as $fieldId => $field)
-                @if($fieldId === 'item_code')
-                    <label class="field"><span class="field-label">{{ $field['label'] }}@if($field['required']) *@endif</span><input class="input" wire:model="item_code" maxlength="80" autocomplete="off" @required($field['required'])>@error('item_code')<span class="field-error">{{ $message }}</span>@enderror</label>
-                @elseif($fieldId === 'legacy_identifier')
+                @if($fieldId === 'legacy_identifier')
                     <label class="field"><span class="field-label">{{ $field['label'] }}@if($field['required']) *@endif</span><input class="input" wire:model="legacy_identifier" maxlength="180" @required($field['required'])>@error('legacy_identifier')<span class="field-error">{{ $message }}</span>@enderror</label>
                 @elseif($fieldId === 'title')
                     <label class="field"><span class="field-label">{{ $field['label'] }}@if($field['required']) *@endif</span><input class="input" wire:model="title" maxlength="240" @required($field['required'])>@error('title')<span class="field-error">{{ $message }}</span>@enderror</label>
@@ -36,6 +34,7 @@
                     </label>
                 @endif
             @endforeach
+            <p class="help-text" style="grid-column:1/-1">Item code is assigned automatically from the selected category and sequence when you save.</p>
             @if(! $editingId && auth()->user()->hasPermission('mboq.rates.edit'))
                 <label class="field"><span class="field-label">Initial selling rate</span><input class="input" type="number" min="0" max="99999999999999.9999" step="0.0001" wire:model="initial_rate" inputmode="decimal" placeholder="Optional">@error('initial_rate')<span class="field-error">{{ $message }}</span>@enderror<span class="help-text">Submitted for rate review; it will not be approved automatically.</span></label>
             @endif
