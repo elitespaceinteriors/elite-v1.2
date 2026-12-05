@@ -9,6 +9,7 @@ use App\Models\Role;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Livewire\Component;
 
 class UserManager extends Component
@@ -19,7 +20,10 @@ class UserManager extends Component
     public string $permissionKey = '';
     public string $decision = 'inherit';
     public string $reason = '';
-    public string $notice = '';
+    public ?string $pendingTogglePermissionKey = null;
+    public string $pendingToggleDecision = 'deny';
+    public string $pendingToggleLabel = '';
+    public string $toggleReason = '';
 
     public function mount(): void
     {
@@ -32,6 +36,7 @@ class UserManager extends Component
     public function selectUser(int $id): void
     {
         Gate::authorize('administration.users-or-permissions.manage');
+        $this->cancelPermissionToggle();
         $this->selectedUserId = User::query()->findOrFail($id)->id;
         $this->loadSelected();
     }
@@ -43,7 +48,7 @@ class UserManager extends Component
         $user = User::query()->findOrFail($this->selectedUserId);
 
         if ($this->status === 'active' && (! $user->entra_tenant_id || ! $user->entra_object_id)) {
-            $this->notice = 'An account needs a verified Entra tenant and object identity before approval.';
+            $this->toast('An account needs a verified Entra tenant and object identity before approval.', 'warning');
             return;
         }
 
@@ -58,7 +63,7 @@ class UserManager extends Component
 
         if (! $updated) {
             $this->status = 'active';
-            $this->notice = 'The final active Super Administrator cannot be disabled or made pending.';
+            $this->toast('The final active Super Administrator cannot be disabled or made pending.', 'warning');
             return;
         }
 
@@ -66,7 +71,7 @@ class UserManager extends Component
             auth()->user()->setAttribute('status', $user->status);
         }
         app(PermissionResolver::class)->forget();
-        $this->notice = 'Account state updated. The user may need to sign in again.';
+        $this->toast('Account state updated. The user may need to sign in again.', 'success');
     }
 
     public function assignRole(): void
@@ -77,7 +82,7 @@ class UserManager extends Component
         $user->roles()->syncWithoutDetaching([$this->roleToAssign => ['assigned_by' => auth()->id()]]);
         app(PermissionResolver::class)->forget();
         $this->roleToAssign = null;
-        $this->notice = 'Role assigned.';
+        $this->toast('Role assigned.', 'success');
     }
 
     public function removeRole(int $roleId): void
@@ -94,9 +99,9 @@ class UserManager extends Component
         });
 
         app(PermissionResolver::class)->forget();
-        $this->notice = $removed
+        $this->toast($removed
             ? 'Role assignment removed.'
-            : 'The final active Super Administrator role cannot be removed.';
+            : 'The final active Super Administrator role cannot be removed.', $removed ? 'success' : 'warning');
     }
 
     public function choosePermission(string $key): void
@@ -123,7 +128,7 @@ class UserManager extends Component
 
         if ($user->isSuperAdministrator() && $this->decision === 'deny'
             && in_array($this->permissionKey, PermissionCatalog::protectedSuperAdminPermissions(), true)) {
-            $this->notice = 'This protected Super Administrator recovery permission cannot be denied.';
+            $this->toast('This protected Super Administrator recovery permission cannot be denied.', 'warning');
             return;
         }
 
@@ -142,7 +147,73 @@ class UserManager extends Component
             );
         }
         app(PermissionResolver::class)->forget();
-        $this->notice = 'Direct permission override updated.';
+        $this->toast('Direct permission override updated.', 'success');
+    }
+
+    public function openPermissionToggle(string $permissionKey): void
+    {
+        Gate::authorize('administration.permissions.manage');
+        abort_unless(array_key_exists($permissionKey, PermissionCatalog::all()), 404);
+
+        $user = User::query()->with('roles')->findOrFail($this->selectedUserId);
+        abort_unless($user->isApproved(), 422, 'Only active accounts can have effective permission toggles.');
+
+        $effective = app(PermissionResolver::class)->allows($user, $permissionKey);
+        $decision = $effective ? 'deny' : 'allow';
+        if ($decision === 'deny' && $user->isSuperAdministrator()
+            && in_array($permissionKey, PermissionCatalog::protectedSuperAdminPermissions(), true)) {
+            $this->toast('This protected Super Administrator recovery permission cannot be denied.', 'warning');
+            return;
+        }
+
+        $this->pendingTogglePermissionKey = $permissionKey;
+        $this->pendingToggleDecision = $decision;
+        $this->pendingToggleLabel = Permission::query()->where('key', $permissionKey)->value('label') ?? $permissionKey;
+        $this->toggleReason = '';
+        $this->resetValidation('toggleReason');
+    }
+
+    public function applyPermissionToggle(): void
+    {
+        Gate::authorize('administration.permissions.manage');
+        $this->validate([
+            'pendingTogglePermissionKey' => ['required', 'string', Rule::in(array_keys(PermissionCatalog::all()))],
+            'pendingToggleDecision' => ['required', 'in:allow,deny'],
+            'toggleReason' => ['required', 'string', 'min:4', 'max:500'],
+        ]);
+
+        if (mb_strlen(trim($this->toggleReason)) < 4) {
+            $this->addError('toggleReason', 'Enter a reason of at least four characters.');
+            return;
+        }
+
+        $user = User::query()->with('roles')->findOrFail($this->selectedUserId);
+        abort_unless($user->isApproved(), 422, 'Only active accounts can have effective permission toggles.');
+        if ($this->pendingToggleDecision === 'deny' && $user->isSuperAdministrator()
+            && in_array($this->pendingTogglePermissionKey, PermissionCatalog::protectedSuperAdminPermissions(), true)) {
+            $this->cancelPermissionToggle();
+            $this->toast('This protected Super Administrator recovery permission cannot be denied.', 'warning');
+            return;
+        }
+
+        $permission = Permission::query()->where('key', $this->pendingTogglePermissionKey)->firstOrFail();
+        DB::transaction(fn () => $user->permissionOverrides()->updateOrCreate(
+            ['permission_id' => $permission->id],
+            ['decision' => $this->pendingToggleDecision, 'reason' => trim($this->toggleReason), 'changed_by' => auth()->id()],
+        ));
+
+        app(PermissionResolver::class)->forget();
+        $this->cancelPermissionToggle();
+        $this->toast('Direct permission override updated.', 'success');
+    }
+
+    public function cancelPermissionToggle(): void
+    {
+        $this->pendingTogglePermissionKey = null;
+        $this->pendingToggleDecision = 'deny';
+        $this->pendingToggleLabel = '';
+        $this->toggleReason = '';
+        $this->resetValidation('toggleReason');
     }
 
     public function render(): mixed
@@ -170,6 +241,11 @@ class UserManager extends Component
     {
         $user = User::query()->find($this->selectedUserId);
         $this->status = $user?->status ?? 'pending';
+    }
+
+    private function toast(string $message, string $tone): void
+    {
+        $this->dispatch('application-toast', message: $message, tone: $tone);
     }
 
     private function lockActiveSuperAdmins(): \Illuminate\Support\Collection

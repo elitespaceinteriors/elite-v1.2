@@ -93,6 +93,13 @@ function observeMessages() {
 
 document.addEventListener('DOMContentLoaded', observeMessages, { once: true });
 
+window.addEventListener('application-toast', (event) => {
+    const detail = event.detail ?? {};
+    const message = normalizeText(String(detail.message ?? ''));
+    const tone = ['error', 'warning', 'success', 'info'].includes(detail.tone) ? detail.tone : 'info';
+    showToast(message, tone);
+});
+
 window.addEventListener('error', (event) => {
     const message = normalizeText(event.message || 'An unexpected browser error occurred.');
     showToast(message, 'error');

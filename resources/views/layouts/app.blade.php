@@ -50,7 +50,6 @@
                 <a class="nav-link" href="{{ route('dev.components') }}"><span class="nav-icon material-symbols-outlined" aria-hidden="true">palette</span><span>UI showcase</span></a>
             @endif
         </nav>
-        <div class="sidebar-foot"><span class="private-dot"></span><span>PRIVATE WORKSPACE</span></div>
     </aside>
     <div class="app-main">
         <header class="topbar">

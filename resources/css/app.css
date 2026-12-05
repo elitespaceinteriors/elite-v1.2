@@ -403,6 +403,19 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--elite-burgundy
 .app-body .text-white { color: var(--elite-on-burgundy); }
 .app-body .bg-brand-dark:hover { border-color: var(--elite-on-burgundy-tint); background-color: var(--elite-on-burgundy-tint); }
 
+.permission-access-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 3px 0; border: 0; background: transparent; color: var(--elite-ink-muted); font: inherit; cursor: pointer; }
+.permission-access-track { position: relative; display: inline-flex; width: 34px; height: 20px; align-items: center; padding: 2px; border: 1px solid var(--elite-outline); border-radius: 999px; background: var(--elite-surface-container); transition: background-color var(--transition-state), border-color var(--transition-state); }
+.permission-access-track > span { width: 14px; height: 14px; border-radius: 50%; background: white; box-shadow: 0 1px 2px rgb(37 35 41 / .22); transition: transform var(--transition-state); }
+.permission-access-toggle.is-enabled .permission-access-track { border-color: var(--elite-burgundy); background: var(--elite-burgundy); }
+.permission-access-toggle.is-enabled .permission-access-track > span { transform: translateX(14px); }
+.permission-access-label { min-width: 31px; font-size: 10px; }
+.permission-access-toggle:focus-visible { border-radius: 4px; outline: 2px solid var(--elite-burgundy); outline-offset: 3px; }
+.permission-access-toggle:disabled { opacity: .5; cursor: not-allowed; }
+.permission-confirm-backdrop { position: fixed; z-index: 110; inset: 0; display: grid; place-items: center; padding: 20px; background: rgb(37 35 41 / .36); }
+.permission-confirm-dialog { width: min(480px, 100%); overflow: hidden; border: 1px solid var(--elite-border); border-radius: var(--radius-lg); background: var(--elite-surface-lowest); box-shadow: 0 18px 48px rgb(37 35 41 / .22); }
+.permission-confirm-dialog .panel-content { display: grid; gap: 14px; }
+.permission-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+
 @media (max-width: 767px) {
   .sidebar.sidebar-compact { width: 248px; }
   .app-shell:has(.sidebar.sidebar-compact) > .app-main { margin-left: 0; }

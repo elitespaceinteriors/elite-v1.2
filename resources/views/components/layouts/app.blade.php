@@ -46,7 +46,6 @@
             @endif
             @if(config('app.ui_showcase_enabled') && auth()->user()->can('administration.system.manage')) <a class="nav-link" href="{{ route('dev.components') }}"><span class="nav-icon material-symbols-outlined" aria-hidden="true">palette</span><span>UI showcase</span></a>@endif
         </nav>
-        <div class="sidebar-foot"><span class="private-dot"></span><span>PRIVATE WORKSPACE</span></div>
     </aside>
     <div class="app-main">
         <header class="topbar"><button class="mobile-menu" type="button" @click="mobileNav = !mobileNav" aria-label="Open navigation"><span class="material-symbols-outlined" aria-hidden="true">menu</span></button><div class="topbar-context">Elite Space Interiors <span>/</span> <strong>Workspace</strong></div>

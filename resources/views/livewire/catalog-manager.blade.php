@@ -19,7 +19,7 @@
         @if($editing)@include('livewire.partials.mboq-item-form')@endif
         <section class="panel" style="margin-top:12px"><div class="toolbar"><input class="search-input" type="search" wire:model.live.debounce.300ms="search" placeholder="Search item code, title or description" aria-label="Search MBOQ items"><select class="filter-select" wire:model.live="keywordMode" aria-label="Keyword matching"><option value="all">All keywords</option><option value="any">Any keyword</option></select><select class="filter-select" wire:model.live="categoryFilter" aria-label="Filter category"><option value="">All categories</option>@foreach($categories as $category)<option value="{{ $category->id }}">{{ $category->name }}</option>@endforeach</select><select class="filter-select" wire:model.live="unitFilter" aria-label="Filter unit"><option value="">All units</option>@foreach($units as $unit)<option value="{{ $unit->id }}">{{ $unit->code }}</option>@endforeach</select>@if($canViewRates)<select class="filter-select" wire:model.live="approvalFilter" aria-label="Filter approval status"><option value="">All rate states</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select>@endif<span class="toolbar-spacer"></span><label class="help-text">Rows <select class="filter-select" wire:model.live="perPage"><option>25</option><option>50</option><option>100</option></select></label></div>
             @can('mboq.items.archive')<div class="toolbar"><button type="button" class="button button-quiet button-sm" wire:click="selectVisiblePage">Select current page</button><span class="help-text">{{ count($selectedItemIds) }} selected</span><button type="button" class="button button-quiet button-sm" wire:click="clearSelection">Clear</button><button type="button" class="button button-danger button-sm" wire:click="bulkArchive" wire:confirm="Archive {{ count($selectedItemIds) }} selected item(s)? Saved quotation snapshots remain intact." @disabled(count($selectedItemIds) === 0)>Archive selected</button></div>@endcan
-            @php($tableColumnCount = 4 + ($canViewRates ? 4 : 0) + (auth()->user()->hasPermission('mboq.items.archive') ? 1 : 0))
+            @php($tableColumnCount = 4 + ($canViewRates ? 3 : 0) + (auth()->user()->hasPermission('mboq.items.archive') ? 1 : 0))
             <div class="table-wrap">
                 <table class="data-table">
                     <thead>
@@ -30,7 +30,6 @@
                             <th>Category</th>
                             <th>Unit</th>
                             @if($canViewRates)
-                                <th class="text-right"><button type="button" class="sort-button" wire:click="sortBy('historical_rate')">Historical</button></th>
                                 <th class="text-right"><button type="button" class="sort-button" wire:click="sortBy('reviewed_rate')">Reviewed</button></th>
                                 <th>State</th>
                                 <th>Source</th>
@@ -49,7 +48,6 @@
                                 <td><a class="mboq-cell-link" href="{{ $detailsUrl }}" aria-label="Open item {{ $item->item_code }} details from Category">{{ $item->category?->name ?? '—' }}@if($item->category?->code)<span class="muted"> · {{ $item->category->code }}</span>@endif</a></td>
                                 <td><a class="mboq-cell-link" href="{{ $detailsUrl }}" aria-label="Open item {{ $item->item_code }} details from Unit">{{ $item->unit?->code ?? '—' }}</a></td>
                                 @if($canViewRates)
-                                    <td class="text-right"><a class="mboq-cell-link" href="{{ $detailsUrl }}" aria-label="Open item {{ $item->item_code }} details from Historical rate">{{ $item->historical_rate ?? '—' }}</a></td>
                                     <td class="text-right"><a class="mboq-cell-link" href="{{ $detailsUrl }}" aria-label="Open item {{ $item->item_code }} details from Reviewed rate">{{ $item->reviewed_rate ?? '—' }}</a></td>
                                     <td><x-ui-badge tone="{{ $item->approval_status === 'approved' ? 'success' : 'warning' }}">{{ ucfirst($item->approval_status) }}</x-ui-badge> @if($item->rate_locked)<span class="badge badge-warning">Locked</span>@endif</td>
                                     <td>{{ $item->source?->name ?? '—' }}</td>

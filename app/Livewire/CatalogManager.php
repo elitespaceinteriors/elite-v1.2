@@ -145,8 +145,8 @@ class CatalogManager extends Component
 
     public function sortBy(string $column): void
     {
-        abort_unless(in_array($column, ['item_code', 'title', 'approval_status', 'historical_rate', 'reviewed_rate'], true), 400);
-        if (in_array($column, ['approval_status', 'historical_rate', 'reviewed_rate'], true)) Gate::authorize('mboq.rates.view');
+        abort_unless(in_array($column, ['item_code', 'title', 'approval_status', 'reviewed_rate'], true), 400);
+        if (in_array($column, ['approval_status', 'reviewed_rate'], true)) Gate::authorize('mboq.rates.view');
         $this->direction = $this->sort === $column && $this->direction === 'asc' ? 'desc' : 'asc';
         $this->sort = $column;
         $this->resetPage();
@@ -177,9 +177,9 @@ class CatalogManager extends Component
         if ($this->categoryFilter !== '') $query->where('category_id', $this->categoryFilter);
         if ($this->unitFilter !== '') $query->where('unit_id', $this->unitFilter);
         if ($canViewRates && $this->approvalFilter !== '') $query->where('approval_status', $this->approvalFilter);
-        $allowed = ['item_code', 'title', 'approval_status', 'historical_rate', 'reviewed_rate'];
+        $allowed = ['item_code', 'title', 'approval_status', 'reviewed_rate'];
         $sort = in_array($this->sort, $allowed, true) ? $this->sort : 'item_code';
-        if (! $canViewRates && in_array($sort, ['approval_status', 'historical_rate', 'reviewed_rate'], true)) $sort = 'item_code';
+        if (! $canViewRates && in_array($sort, ['approval_status', 'reviewed_rate'], true)) $sort = 'item_code';
         $direction = in_array(strtolower($this->direction), ['asc', 'desc'], true) ? strtolower($this->direction) : 'asc';
         return $query->orderBy($sort, $direction)->paginate(min(max($this->perPage, 10), 100));
     }

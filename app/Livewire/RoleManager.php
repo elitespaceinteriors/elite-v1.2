@@ -16,7 +16,6 @@ class RoleManager extends Component
     public string $newName = '';
     public string $name = '';
     public string $description = '';
-    public string $notice = '';
 
     public function mount(): void
     {
@@ -42,7 +41,7 @@ class RoleManager extends Component
         $this->selectedRoleId = $role->id;
         $this->newName = '';
         $this->loadSelected();
-        $this->notice = 'Role created. Assign only the permissions this role needs.';
+        $this->toast('Role created. Assign only the permissions this role needs.', 'success');
     }
 
     public function saveRole(): void
@@ -50,7 +49,7 @@ class RoleManager extends Component
         Gate::authorize('administration.roles.manage');
         $this->validate(['name' => ['required', 'string', 'min:2', 'max:100'], 'description' => ['nullable', 'string', 'max:500']]);
         Role::query()->findOrFail($this->selectedRoleId)->update(['name' => $this->name, 'description' => $this->description]);
-        $this->notice = 'Role details updated.';
+        $this->toast('Role details updated.', 'success');
     }
 
     public function duplicateRole(): void
@@ -66,7 +65,7 @@ class RoleManager extends Component
         $role->permissions()->sync($source->permissions->modelKeys());
         $this->selectedRoleId = $role->id;
         $this->loadSelected();
-        $this->notice = 'Role configuration copied. The copy has no Super Administrator protection.';
+        $this->toast('Role configuration copied. The copy has no Super Administrator protection.', 'success');
     }
 
     public function togglePermission(int $permissionId, bool $enabled): void
@@ -76,7 +75,7 @@ class RoleManager extends Component
         $permission = Permission::query()->findOrFail($permissionId);
 
         if (! $enabled && $role->is_super_admin && in_array($permission->key, PermissionCatalog::protectedSuperAdminPermissions(), true)) {
-            $this->notice = 'Protected recovery permissions remain assigned to the Super Administrator role.';
+            $this->toast('Protected recovery permissions remain assigned to the Super Administrator role.', 'warning');
             return;
         }
 
@@ -85,7 +84,7 @@ class RoleManager extends Component
             else $role->permissions()->detach($permission->id);
         });
         app(\App\Auth\PermissionResolver::class)->forget();
-        $this->notice = 'Role permissions updated.';
+        $this->toast('Role permissions updated.', 'success');
     }
 
     public function render(): mixed
@@ -102,5 +101,10 @@ class RoleManager extends Component
         $role = Role::query()->find($this->selectedRoleId);
         $this->name = $role?->name ?? '';
         $this->description = $role?->description ?? '';
+    }
+
+    private function toast(string $message, string $tone): void
+    {
+        $this->dispatch('application-toast', message: $message, tone: $tone);
     }
 }

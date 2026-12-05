@@ -1,6 +1,5 @@
 <div>
     <div class="page-header"><div><div class="eyebrow">Administration</div><h1 class="page-title">Roles & permissions</h1><p class="page-description">Configure role grants. Effective access is always checked by the server.</p></div><div class="page-actions"><x-ui-button variant="secondary" wire:click="duplicateRole">Duplicate selected role</x-ui-button></div></div>
-    @if($notice)<div class="notice" role="status">{{ $notice }}</div>@endif
     <div class="split-layout" style="margin-top:14px">
         <div class="panel">
             <div class="panel-heading"><h2>Role list</h2><span class="badge">{{ $roles->count() }} roles</span></div>
@@ -29,7 +28,6 @@
                         <div>@error('name')<span class="field-error">{{ $message }}</span>@enderror</div>
                         <div style="text-align:right"><x-ui-button variant="primary" type="submit">Save role details</x-ui-button></div>
                     </form>
-                    <div class="notice notice-warning" style="margin-top:14px">Role grants combine across assigned roles. A direct user Deny overrides ordinary role grants. Protected Super Administrator recovery permissions cannot be removed.</div>
                     <div style="margin-top:15px">
                         @foreach($permissions as $module => $modulePermissions)
                             <div style="display:flex;align-items:center;justify-content:space-between;margin:16px 0 5px"><strong style="font-size:12px">{{ $module }}</strong><span class="help-text">{{ $modulePermissions->count() }} permissions</span></div>

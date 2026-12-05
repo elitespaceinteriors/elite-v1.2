@@ -1,6 +1,5 @@
 <div>
     <div class="page-header"><div><div class="eyebrow">Administration</div><h1 class="page-title">Users & permissions</h1><p class="page-description">Approve Entra-linked accounts, assign configurable roles, and inspect effective access.</p></div></div>
-    @if($notice)<div class="notice" role="status">{{ $notice }}</div>@endif
     <div class="split-layout" style="margin-top:14px">
         <section class="panel">
             <div class="panel-heading"><h2>Workspace accounts</h2><span class="badge">{{ $users->count() }}</span></div>
@@ -34,7 +33,6 @@
                                 @error('status')<span class="field-error">{{ $message }}</span>@enderror
                             </div>
                         </div>
-                        @if($selectedUser->isSuperAdministrator())<div class="notice notice-warning" style="margin-top:12px">This account holds the protected Super Administrator role. Keep a second approved administrator available before changing access.</div>@endif
                     </div>
                 </section>
 
@@ -81,7 +79,17 @@
                                         <span><strong>{{ $permission->label }}</strong><br><code class="muted">{{ $permission->key }}</code></span>
                                         <span>{{ $state['inherited'] ? 'Granted' : '—' }}</span>
                                         <span><x-ui-badge :tone="$state['override'] === 'deny' ? 'danger' : ($state['override'] === 'allow' ? 'info' : 'neutral')">{{ ucfirst($state['override']) }}</x-ui-badge></span>
-                                        <span><x-ui-badge :tone="$state['effective'] ? 'success' : 'danger'">{{ $state['effective'] ? 'Allow' : 'Deny' }}</x-ui-badge></span>
+                                        <span>
+                                            @can('administration.permissions.manage')
+                                                @php($protectedPermission = $selectedUser->isSuperAdministrator() && in_array($permission->key, \App\Auth\PermissionCatalog::protectedSuperAdminPermissions(), true))
+                                                <button type="button" class="permission-access-toggle {{ $state['effective'] ? 'is-enabled' : '' }}" role="switch" aria-checked="{{ $state['effective'] ? 'true' : 'false' }}" aria-label="{{ $state['effective'] ? 'Disable' : 'Allow' }} {{ $permission->label }} for {{ $selectedUser->name }}" title="{{ $state['effective'] ? 'Disable permission' : 'Allow permission' }}" wire:click="openPermissionToggle('{{ $permission->key }}')" @disabled(! $selectedUser->isApproved() || ($protectedPermission && $state['effective']))>
+                                                    <span class="permission-access-track" aria-hidden="true"><span></span></span>
+                                                    <span class="permission-access-label">{{ $state['effective'] ? 'Allow' : 'Deny' }}</span>
+                                                </button>
+                                            @else
+                                                <x-ui-badge :tone="$state['effective'] ? 'success' : 'danger'">{{ $state['effective'] ? 'Allow' : 'Deny' }}</x-ui-badge>
+                                            @endcan
+                                        </span>
                                         <span class="permission-source help-text">{{ $state['source'] }}@if($override?->reason) · {{ $override->reason }}@endif</span>
                                     </div>
                                 @endforeach
@@ -92,4 +100,17 @@
             </div>
         @endif
     </div>
+    @if($pendingTogglePermissionKey)
+        <div class="permission-confirm-backdrop" role="presentation">
+            <section class="permission-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="permission-confirm-title">
+                <div class="panel-heading"><div><h2 id="permission-confirm-title">{{ $pendingToggleDecision === 'allow' ? 'Allow permission' : 'Disable permission' }}</h2><p class="help-text">{{ $pendingToggleLabel }} · {{ $selectedUser?->name }}</p></div></div>
+                <form wire:submit="applyPermissionToggle" class="panel-content">
+                    <p class="help-text">This change writes a direct user override and changes access immediately after confirmation. A reason is recorded in the audit trail.</p>
+                    <label class="field"><span class="field-label">Reason for this change *</span><textarea class="textarea" wire:model="toggleReason" rows="3" maxlength="500" required placeholder="Explain why this permission should change"></textarea></label>
+                    @error('toggleReason')<span class="field-error">{{ $message }}</span>@enderror
+                    <div class="permission-confirm-actions"><button type="button" class="button" wire:click="cancelPermissionToggle">Cancel</button><button type="submit" class="button {{ $pendingToggleDecision === 'allow' ? 'button-primary' : 'button-danger' }}">Confirm {{ $pendingToggleDecision === 'allow' ? 'allow' : 'disable' }}</button></div>
+                </form>
+            </section>
+        </div>
+    @endif
 </div>
