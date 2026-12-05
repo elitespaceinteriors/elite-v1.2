@@ -14,6 +14,8 @@
 - Follow-up local annotation verification covered Modules, MBOQ add/import, and quotation editor screens. A card display omission for the permission-scoped `proposed_rate` import field was fixed. No new build was generated for this follow-up.
 - Consolidated the Items, quotation, purchase-order and Resources links under **MBOQ and Quotations** in both sidebar layouts. Removed the old MBOQ and Quotations groups and the Categories & units sidebar link; its existing catalog action and route remain available. Existing route and permission checks are retained.
 - Added an expandable sidebar search that filters permission-visible menu links across groups, opens matching groups, reports empty results, and restores the full menu when cleared or dismissed with Escape.
+- Made menu search directly visible in the expanded sidebar. New catalog categories derive a 2–3 letter code from their name, and MBOQ items receive a category-prefix plus three-digit sequence when created or moved to another category; manual code fields are removed from those forms.
+- **Local verification:** Vite build succeeded; browser check confirmed live search filtering, no editable item-code input, and the `Civil Works` → `CW` preview. PHPUnit could not bootstrap because `vendor/autoload.php` is absent; default PHP also lacks `mbstring`. Applying the additive item-code sequence migration remains unverified. No build archive or deployment was created.
 # Changelog
 
 ## v1.2.6 — 2026-12-05

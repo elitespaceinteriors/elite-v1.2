@@ -93,3 +93,8 @@
 - **Decision:** New MySQL and MariaDB tables default to InnoDB through Laravel's database connection configuration, rather than inheriting a server-level MyISAM default.
 - **Reason:** MyISAM's 1000-byte key limit prevents valid `utf8mb4` indexes used by Laravel migrations.
 - **State:** Verified by applying all 13 migrations to the approved synthetic WAMP MariaDB database at `127.0.0.1:3307/elitelocal`.
+
+## D-019 — Generated catalog identifiers
+
+- **Decision:** Generate category codes from category names: first three characters for a single word, or up to three word initials for multiword names. Generate new MBOQ item codes from the category prefix and a three-digit sequence. The catalog UI does not allow users to edit these generated identifiers; existing import paths may continue to provide explicit legacy item codes.
+- **State:** Implemented in the local source and verified in the browser preview. The new sequence-table migration still needs to run when Composer dependencies are available; automated feature tests could not bootstrap in the current checkout.
