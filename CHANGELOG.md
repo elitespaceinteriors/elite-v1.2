@@ -18,6 +18,14 @@
 - **Local verification:** Vite build succeeded; browser check confirmed live search filtering, no editable item-code input, and the `Civil Works` → `CW` preview. Full PHPUnit suite passes (126 tests, 622 assertions) with WAMP PHP 8.3.37 using a temporary config that excludes the broken Xdebug DLL entry. The additive sequence migration was applied to the approved synthetic local MariaDB database at `127.0.0.1:3307/elitelocal`. No build archive or deployment was created.
 # Changelog
 
+## v1.2.8 — 2026-12-05
+
+- Reduced repeated `system_settings` schema and row queries during request-time SMTP and cache configuration by sharing request-scoped settings reads.
+- Preserve the configured local cache store when Redis is skipped or unavailable, instead of silently sending cache traffic to MySQL.
+- Clarified Hostinger database routing in the installer and deployment guide: applications and databases on the same Hostinger account should use `127.0.0.1:3306`; `srvNNNN.hstgr.io` is for connections from outside the hosting account.
+- Added regression coverage for settings-query reuse, cache fallback, and the Hostinger installation guidance.
+- **Verification:** 70 focused tests passed (299 assertions) on WAMP PHP 8.3.37 with isolated in-memory SQLite. Additional synthetic Livewire stress checks measured MBOQ detail render at 48 ms and edit/save at 23 ms on localhost; mutations were rolled back. No staging/production database was queried or changed, and no deployment was performed.
+
 ## v1.2.6 — 2026-12-05
 
 - Fixed MBOQ item navigation by adding direct detail-page links to the Code, Item / specification, Category, Unit, Historical and Reviewed cells. Links remain usable without relying on an absolutely positioned overlay on the table row.
