@@ -262,7 +262,7 @@
                 <div class="transfer-section-title"><h3>Review export settings</h3><p>Review the data scope, fields and output name before previewing records.</p></div>
                 <div class="transfer-review-grid">
                     <article><span>Module</span><strong>{{ $module['name'] }}</strong></article><article><span>Format</span><strong>CSV (UTF-8)</strong></article>
-                    <article><span>Estimated records</span><strong>{{ number_format(app(\App\Services\DataTransferWizardService::class)->count($moduleKey, auth()->user(), $exportFilters())) }}</strong></article>
+                    <article><span>Estimated records</span><strong>{{ number_format($exportCount) }}</strong></article>
                     <article><span>Scope</span><strong>@if($moduleKey === 'users'){{ ucfirst($recordStatus) }} accounts @elseif(in_array($moduleKey, ['saved_quotations'], true)){{ ucfirst($recordStatus) }} review status @elseif($moduleKey === 'purchase_orders'){{ $dateFrom ?: 'Any date' }} → {{ $dateTo ?: 'Any date' }} @else{{ ucfirst($recordScope) }} records @endif</strong></article>
                 </div>
                 <div class="transfer-selected-fields"><strong>Selected fields ({{ count($selectedFields) }})</strong><div>@foreach($selectedFields as $field)<span class="transfer-field-chip">{{ $moduleFields[$field]['label'] ?? $field }}</span>@endforeach</div></div>

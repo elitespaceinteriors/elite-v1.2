@@ -135,6 +135,23 @@ final class DataTransferWizardTest extends TestCase
         app(\App\Livewire\DataManagement::class)->downloadExport($run->id);
     }
 
+    public function test_export_wizard_can_continue_from_field_selection_for_every_supported_module(): void
+    {
+        $this->actingAs($this->admin());
+        $wizard = Livewire::test(\App\Livewire\DataManagement::class)
+            ->call('changeMode', 'export')
+            ->call('continueStep')
+            ->assertSet('step', 2);
+
+        foreach (array_keys(app(DataTransferWizardService::class)->definitions(auth()->user())) as $module) {
+            $wizard->call('selectModule', $module)
+                ->call('continueStep')
+                ->assertSet('step', 2)
+                ->call('continueStep')
+                ->assertSet('step', 3);
+        }
+    }
+
     private function admin(): User
     {
         $user = User::factory()->create(['status' => 'active', 'local_admin' => true]);

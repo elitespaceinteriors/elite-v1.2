@@ -450,6 +450,9 @@ final class DataManagement extends Component
         $history = $this->historyPaginator($modules);
         $selectedRun = $this->selectedHistoryId ? DataTransferRun::query()->with('performer')->find($this->selectedHistoryId) : null;
         if ($selectedRun) $this->authorizeRun($selectedRun);
+        $exportCount = $this->mode === 'export' && $this->step === 3
+            ? $transfers->count($module['key'], auth()->user(), $this->exportFilters())
+            : 0;
 
         return view('livewire.admin.data-management', [
             'modules' => $modules,
@@ -458,6 +461,7 @@ final class DataManagement extends Component
             'importFields' => $this->mode === 'import' && $module['can_import'] ? $transfers->importFields($module['key']) : [],
             'exportFields' => $transfers->exportFieldKeys($module['key'], auth()->user()),
             'requiredExportFields' => $transfers->requiredExportFieldKeys($module['key'], auth()->user()),
+            'exportCount' => $exportCount,
             'migrationReady' => Schema::hasTable('data_transfer_runs'),
             'history' => $history,
             'selectedRun' => $selectedRun,

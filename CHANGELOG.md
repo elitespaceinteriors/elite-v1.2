@@ -9,6 +9,7 @@
 - Added permission-filtered export-only cards for saved quotation revisions and purchase orders, preserving commercial snapshots and line items in JSON columns without offering unsafe imports.
 - Restricted user exports to names, emails, account status and timestamps; Entra identifiers, roles and permission overrides are not exported.
 - XLSX and JSON remain unavailable because no safe reader/writer is installed; the UI accepts and generates CSV only.
+- Fixed the export field-selection Continue transition returning HTTP 500 by computing the estimated record count in the Livewire component before rendering the review step.
 
 ## v1.2.3 — 2026-12-04
 
