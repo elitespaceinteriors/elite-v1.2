@@ -9,6 +9,7 @@ use App\Services\MboqCatalogService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 use Livewire\Attributes\Url;
 use Livewire\WithPagination;
@@ -41,6 +42,7 @@ class CatalogManager extends Component
     public string $internal_notes = '';
     public string $category_id = '';
     public string $unit_id = '';
+    public string $initial_rate = '';
     public ?int $itemId = null;
     public string $notice = '';
 
@@ -79,6 +81,7 @@ class CatalogManager extends Component
         $this->internal_notes = $item->internal_notes ?? '';
         $this->category_id = (string) ($item->category_id ?? '');
         $this->unit_id = (string) ($item->unit_id ?? '');
+        $this->initial_rate = '';
         $this->editing = true;
     }
 
@@ -107,11 +110,26 @@ class CatalogManager extends Component
             'category_id' => ['nullable', 'integer', Rule::exists('mboq_categories', 'id')->where('is_active', true)],
             'unit_id' => ['nullable', 'integer', Rule::exists('billing_units', 'id')->where('is_active', true)],
         ];
+        if (auth()->user()?->hasPermission('mboq.rates.edit')) {
+            $rules['initial_rate'] = ['nullable', 'numeric', 'min:0', 'decimal:0,4', 'max:99999999999999.9999'];
+        } elseif (filled($this->initial_rate)) {
+            abort(403);
+        }
         $validated = $this->validate($rules);
+        $initialRate = $validated['initial_rate'] ?? null;
+        unset($validated['initial_rate']);
+        if ($this->editingId && filled($initialRate)) {
+            throw ValidationException::withMessages(['initial_rate' => 'A rate can only be proposed when creating an item. Use Rate review for later changes.']);
+        }
         $attributes = collect($validated)->map(fn ($value) => $value === '' ? null : $value)->all();
         $item = $this->editingId ? MboqItem::active()->findOrFail($this->editingId) : null;
-        $catalog->saveItem($attributes, $item);
-        $this->notice = $item ? 'Catalog item updated.' : 'Catalog item created. Rates remain unreviewed until separately approved.';
+        DB::transaction(function () use ($catalog, $attributes, $item, $initialRate): void {
+            $saved = $catalog->saveItem($attributes, $item);
+            if (! $item && filled($initialRate)) {
+                $catalog->proposeReviewedRate($saved, (string) $initialRate, null, null, 'Initial rate proposed during item creation. Pending rate review.');
+            }
+        });
+        $this->notice = $item ? 'Catalog item updated.' : (filled($initialRate) ? 'Catalog item created. Initial rate was sent for review.' : 'Catalog item created. Rates remain unreviewed until separately approved.');
         $this->editing = false;
         $this->editingId = null;
     }
@@ -203,6 +221,6 @@ class CatalogManager extends Component
 
     private function resetForm(): void
     {
-        $this->reset(['editingId', 'item_code', 'legacy_identifier', 'title', 'description', 'internal_notes', 'category_id', 'unit_id']);
+        $this->reset(['editingId', 'item_code', 'legacy_identifier', 'title', 'description', 'internal_notes', 'category_id', 'unit_id', 'initial_rate']);
     }
 }
