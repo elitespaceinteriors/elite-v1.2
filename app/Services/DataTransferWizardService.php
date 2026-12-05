@@ -37,10 +37,10 @@ final class DataTransferWizardService
                 'reviewed_rate' => $this->field('Reviewed rate', false, true), 'approval_status' => $this->field('Rate approval status', false, true),
                 'rate_locked' => $this->field('Rate locked', false, true), 'created_at' => $this->field('Created at', false, true), 'updated_at' => $this->field('Updated at', false, true),
             ], ['item_code', 'legacy_identifier', 'title', 'description', 'category_slug', 'unit_code', 'internal_notes'], 'mboq.items.csv-sample'),
-            'catalog_categories' => $this->module('Catalog Categories', 'category', 'Category names and slugs. Existing category names or slugs are skipped.', 'administration.system.manage', 'administration.system.manage', [
-                'name' => $this->field('Name', true), 'slug' => $this->field('Slug'), 'is_active' => $this->field('Active'), 'sort_order' => $this->field('Sort order'),
+            'catalog_categories' => $this->module('Catalog Categories', 'category', 'Category codes, names and slugs. Existing codes, names or slugs are skipped.', 'administration.system.manage', 'administration.system.manage', [
+                'code' => $this->field('Category code', true), 'name' => $this->field('Name', true), 'slug' => $this->field('Slug'), 'is_active' => $this->field('Active'), 'sort_order' => $this->field('Sort order'),
                 'id' => $this->field('Record ID', false, true), 'created_at' => $this->field('Created at', false, true), 'updated_at' => $this->field('Updated at', false, true),
-            ], ['name', 'slug', 'is_active', 'sort_order'], 'catalog.categories.csv-sample'),
+            ], ['code', 'name', 'slug', 'is_active', 'sort_order'], 'catalog.categories.csv-sample'),
             'catalog_units' => $this->module('Billing Units', 'straighten', 'Billing unit codes and labels used by catalog items. Existing codes are skipped.', 'administration.system.manage', 'administration.system.manage', [
                 'code' => $this->field('Code', true), 'label' => $this->field('Label', true), 'is_active' => $this->field('Active'),
                 'id' => $this->field('Record ID', false, true), 'created_at' => $this->field('Created at', false, true), 'updated_at' => $this->field('Updated at', false, true),
@@ -115,7 +115,7 @@ final class DataTransferWizardService
     {
         return match ($module) {
             'mboq_items' => ['item_code', 'legacy_identifier', 'title', 'description', 'category_slug', 'unit_code', 'internal_notes'],
-            'catalog_categories' => ['name', 'slug', 'is_active', 'sort_order'],
+            'catalog_categories' => ['code', 'name', 'slug', 'is_active', 'sort_order'],
             'catalog_units' => ['code', 'label', 'is_active'],
             'clients' => ['company_name', 'legacy_identifier', 'billing_address', 'site_address', 'gstin', 'internal_remarks', 'contacts_json'],
             'users' => ['name', 'email'],
@@ -311,7 +311,7 @@ final class DataTransferWizardService
     public function requiredExportFieldKeys(string $module, User $user): array
     {
         $required = match ($module) {
-            'mboq_items' => ['item_code'], 'catalog_categories' => ['id', 'name'], 'catalog_units' => ['id', 'code'],
+            'mboq_items' => ['item_code'], 'catalog_categories' => ['id', 'code', 'name'], 'catalog_units' => ['id', 'code'],
             'clients' => ['id', 'company_name'], 'users' => ['id', 'email'],
             'saved_quotations' => ['quotation_number', 'revision_number'], 'purchase_orders' => ['po_number'], default => [],
         };
@@ -323,7 +323,7 @@ final class DataTransferWizardService
     {
         $values = match ($module) {
             'mboq_items' => collect($rows)->pluck('item_code')->filter()->unique()->values()->all(),
-            'catalog_categories' => collect($rows)->flatMap(fn (array $row) => [trim((string) ($row['name'] ?? '')), Str::slug((string) (($row['slug'] ?? '') ?: ($row['name'] ?? '')))])
+            'catalog_categories' => collect($rows)->flatMap(fn (array $row) => [mb_strtoupper(trim((string) ($row['code'] ?? ''))), trim((string) ($row['name'] ?? '')), Str::slug((string) (($row['slug'] ?? '') ?: ($row['name'] ?? '')))])
                 ->filter()->unique()->values()->all(),
             'catalog_units' => collect($rows)->pluck('code')->filter()->map(fn ($value) => mb_strtoupper(trim((string) $value)))->unique()->values()->all(),
             'clients' => collect($rows)->pluck('gstin')->filter()->map(fn ($value) => mb_strtoupper(trim((string) $value)))->unique()->values()->all(),
@@ -334,7 +334,7 @@ final class DataTransferWizardService
 
         $found = match ($module) {
             'mboq_items' => MboqItem::query()->whereIn('item_code', $values)->pluck('item_code')->all(),
-            'catalog_categories' => MboqCategory::query()->whereIn('name', $values)->orWhereIn('slug', $values)->get(['name', 'slug'])->flatMap(fn (MboqCategory $row) => [$row->name, $row->slug])->all(),
+            'catalog_categories' => MboqCategory::query()->whereIn('code', $values)->orWhereIn('name', $values)->orWhereIn('slug', $values)->get(['code', 'name', 'slug'])->flatMap(fn (MboqCategory $row) => [mb_strtoupper($row->code), $row->name, $row->slug])->all(),
             'catalog_units' => BillingUnit::query()->whereIn('code', $values)->pluck('code')->all(),
             'clients' => Client::withTrashed()->whereIn('gstin', $values)->pluck('gstin')->all(),
             'users' => User::query()->whereIn(DB::raw('LOWER(email)'), $values)->pluck('email')->map(fn ($value) => mb_strtolower($value))->all(),
@@ -349,7 +349,7 @@ final class DataTransferWizardService
     {
         $values = match ($module) {
             'mboq_items' => [$data['item_code'] ?? null],
-            'catalog_categories' => [trim((string) ($data['name'] ?? '')), Str::slug((string) (($data['slug'] ?? '') ?: ($data['name'] ?? '')))],
+            'catalog_categories' => [mb_strtoupper(trim((string) ($data['code'] ?? ''))), trim((string) ($data['name'] ?? '')), Str::slug((string) (($data['slug'] ?? '') ?: ($data['name'] ?? '')))],
             'catalog_units' => [$data['code'] ?? null], 'clients' => [$data['gstin'] ?? null], 'users' => [$data['email'] ?? null], default => [],
         };
         return array_values(array_unique(array_filter(array_map(function ($value) use ($module): ?string {
@@ -365,7 +365,7 @@ final class DataTransferWizardService
     {
         $rules = match ($module) {
             'mboq_items' => ['item_code' => ['required', 'string', 'max:80'], 'legacy_identifier' => ['nullable', 'string', 'max:180'], 'title' => ['required', 'string', 'max:240'], 'description' => ['nullable', 'string', 'max:10000'], 'category_slug' => ['nullable', 'string', 'max:140', 'exists:mboq_categories,slug,is_active,1'], 'unit_code' => ['nullable', 'string', 'max:24', 'exists:billing_units,code,is_active,1'], 'internal_notes' => ['nullable', 'string', 'max:5000']],
-            'catalog_categories' => ['name' => ['required', 'string', 'max:120'], 'slug' => ['nullable', 'string', 'max:140'], 'is_active' => ['nullable', 'boolean'], 'sort_order' => ['nullable', 'integer', 'min:0', 'max:4294967295']],
+            'catalog_categories' => ['code' => ['required', 'string', 'max:40', 'regex:/^[A-Za-z0-9][A-Za-z0-9_-]*$/'], 'name' => ['required', 'string', 'max:120'], 'slug' => ['nullable', 'string', 'max:140'], 'is_active' => ['nullable', 'boolean'], 'sort_order' => ['nullable', 'integer', 'min:0', 'max:4294967295']],
             'catalog_units' => ['code' => ['required', 'string', 'max:24'], 'label' => ['required', 'string', 'max:80'], 'is_active' => ['nullable', 'boolean']],
             'clients' => ['company_name' => ['required', 'string', 'max:180'], 'legacy_identifier' => ['nullable', 'string', 'max:180'], 'billing_address' => ['nullable', 'string', 'max:4000'], 'site_address' => ['nullable', 'string', 'max:4000'], 'gstin' => ['nullable', 'string', 'regex:/^[0-9A-Z]{15}$/'], 'internal_remarks' => ['nullable', 'string', 'max:5000'], 'contacts_json' => ['nullable', 'string', 'max:30000']],
             'users' => ['name' => ['required', 'string', 'max:255'], 'email' => ['required', 'email', 'max:254']],
@@ -391,6 +391,7 @@ final class DataTransferWizardService
         if ($module === 'catalog_units' && filled($row['code'] ?? null)) $row['code'] = mb_strtoupper(trim($row['code']));
         if ($module === 'clients' && filled($row['gstin'] ?? null)) $row['gstin'] = mb_strtoupper(trim($row['gstin']));
         if ($module === 'users' && filled($row['email'] ?? null)) $row['email'] = mb_strtolower(trim($row['email']));
+        if ($module === 'catalog_categories' && filled($row['code'] ?? null)) $row['code'] = mb_strtoupper(trim($row['code']));
         if ($module === 'catalog_categories' && array_key_exists('is_active', $row)) $row['is_active'] = $this->normalizeBoolean($row['is_active']);
         if ($module === 'catalog_units' && array_key_exists('is_active', $row)) $row['is_active'] = $this->normalizeBoolean($row['is_active']);
         return $row;
@@ -408,7 +409,7 @@ final class DataTransferWizardService
     {
         return match ($module) {
             'mboq_items' => ['id' => $record->id, 'item_code' => $record->item_code, 'legacy_identifier' => $record->legacy_identifier, 'title' => $record->title, 'description' => $record->description, 'category_slug' => $record->category?->slug, 'unit_code' => $record->unit?->code, 'historical_rate' => $record->historical_rate, 'reviewed_rate' => $record->reviewed_rate, 'approval_status' => $record->approval_status, 'rate_locked' => $record->rate_locked ? 'true' : 'false', 'internal_notes' => $record->internal_notes, 'created_at' => $record->created_at?->toIso8601String(), 'updated_at' => $record->updated_at?->toIso8601String()],
-            'catalog_categories' => ['id' => $record->id, 'name' => $record->name, 'slug' => $record->slug, 'is_active' => $record->is_active ? 'true' : 'false', 'sort_order' => $record->sort_order, 'created_at' => $record->created_at?->toIso8601String(), 'updated_at' => $record->updated_at?->toIso8601String()],
+            'catalog_categories' => ['id' => $record->id, 'code' => $record->code, 'name' => $record->name, 'slug' => $record->slug, 'is_active' => $record->is_active ? 'true' : 'false', 'sort_order' => $record->sort_order, 'created_at' => $record->created_at?->toIso8601String(), 'updated_at' => $record->updated_at?->toIso8601String()],
             'catalog_units' => ['id' => $record->id, 'code' => $record->code, 'label' => $record->label, 'is_active' => $record->is_active ? 'true' : 'false', 'created_at' => $record->created_at?->toIso8601String(), 'updated_at' => $record->updated_at?->toIso8601String()],
             'clients' => ['id' => $record->id, 'company_name' => $record->company_name, 'legacy_identifier' => $record->legacy_identifier, 'billing_address' => $record->billing_address, 'site_address' => $record->site_address, 'gstin' => $record->gstin, 'internal_remarks' => $record->internal_remarks, 'is_active' => $record->is_active ? 'true' : 'false', 'contacts_json' => json_encode($record->contacts->map(fn ($contact): array => ['name' => $contact->name, 'email' => $contact->email, 'phone' => $contact->phone, 'is_primary' => (bool) $contact->is_primary, 'notes' => $contact->notes])->all(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE), 'created_at' => $record->created_at?->toIso8601String(), 'updated_at' => $record->updated_at?->toIso8601String()],
             'users' => ['id' => $record->id, 'name' => $record->name, 'email' => $record->email, 'status' => $record->status, 'last_successful_login_at' => $record->last_successful_login_at?->toIso8601String(), 'created_at' => $record->created_at?->toIso8601String()],

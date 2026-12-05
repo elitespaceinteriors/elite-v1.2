@@ -23,7 +23,7 @@ use Symfony\Component\HttpFoundation\Response;
 final class CsvTransferController extends Controller
 {
     private const ITEM_IMPORT_HEADERS = ['item_code', 'legacy_identifier', 'title', 'description', 'category_slug', 'unit_code', 'internal_notes'];
-    private const CATEGORY_HEADERS = ['name', 'slug', 'is_active', 'sort_order'];
+    private const CATEGORY_HEADERS = ['code', 'name', 'slug', 'is_active', 'sort_order'];
     private const UNIT_HEADERS = ['code', 'label', 'is_active'];
     private const CLIENT_HEADERS = ['company_name', 'legacy_identifier', 'billing_address', 'site_address', 'gstin', 'internal_remarks', 'contacts_json'];
     private const USER_HEADERS = ['name', 'email'];
@@ -85,7 +85,7 @@ final class CsvTransferController extends Controller
     public function categoriesExport(CsvTransferService $csv): Response
     {
         Gate::authorize('administration.system.manage');
-        $rows = MboqCategory::query()->orderBy('id')->get()->map(fn (MboqCategory $item): array => [$item->id, $item->name, $item->slug, $item->is_active ? 'true' : 'false', $item->sort_order, $item->created_at?->toIso8601String(), $item->updated_at?->toIso8601String()]);
+        $rows = MboqCategory::query()->orderBy('id')->get()->map(fn (MboqCategory $item): array => [$item->id, $item->code, $item->name, $item->slug, $item->is_active ? 'true' : 'false', $item->sort_order, $item->created_at?->toIso8601String(), $item->updated_at?->toIso8601String()]);
         return $csv->download('catalog-categories.csv', ['id', ...self::CATEGORY_HEADERS, 'created_at', 'updated_at'], $rows);
     }
 
@@ -95,14 +95,15 @@ final class CsvTransferController extends Controller
     {
         Gate::authorize('administration.system.manage');
         $summary = $this->runImport($request, $csv, self::CATEGORY_HEADERS, function (array $row) use ($csv): bool {
+            $row['code'] = mb_strtoupper(trim((string) ($row['code'] ?? '')));
             $row['is_active'] = $this->normalizeCsvBoolean($row['is_active'] ?? null);
-            $data = $csv->validateRow($row, ['name' => ['required', 'string', 'max:120'], 'slug' => ['nullable', 'string', 'max:140'], 'is_active' => ['nullable', 'boolean'], 'sort_order' => ['nullable', 'integer', 'min:0', 'max:4294967295']]);
+            $data = $csv->validateRow($row, ['code' => ['required', 'string', 'max:40', 'regex:/^[A-Z0-9][A-Z0-9_-]*$/'], 'name' => ['required', 'string', 'max:120'], 'slug' => ['nullable', 'string', 'max:140'], 'is_active' => ['nullable', 'boolean'], 'sort_order' => ['nullable', 'integer', 'min:0', 'max:4294967295']]);
             $slug = Str::slug($data['slug'] ?: $data['name']);
             if ($slug === '') throw ValidationException::withMessages(['slug' => 'The category name or slug must contain letters or numbers.']);
-            if (MboqCategory::query()->where('name', $data['name'])->orWhere('slug', $slug)->exists()) return false;
+            if (MboqCategory::query()->where('code', $data['code'])->orWhere('name', $data['name'])->orWhere('slug', $slug)->exists()) return false;
             DB::transaction(function () use ($data, $slug): void {
-                $category = MboqCategory::query()->create(['name' => trim($data['name']), 'slug' => $slug, 'is_active' => $this->csvBoolean($data['is_active'] ?? null, true), 'sort_order' => (int) ($data['sort_order'] ?? 0)]);
-                if (class_exists(\App\Services\AuditLogger::class)) app(\App\Services\AuditLogger::class)->record('mboq.category.created', $category, [], ['name' => $category->name, 'slug' => $category->slug, 'imported' => true]);
+                $category = MboqCategory::query()->create(['code' => $data['code'], 'name' => trim($data['name']), 'slug' => $slug, 'is_active' => $this->csvBoolean($data['is_active'] ?? null, true), 'sort_order' => (int) ($data['sort_order'] ?? 0)]);
+                if (class_exists(\App\Services\AuditLogger::class)) app(\App\Services\AuditLogger::class)->record('mboq.category.created', $category, [], ['code' => $category->code, 'name' => $category->name, 'slug' => $category->slug, 'imported' => true]);
             });
             return true;
         });

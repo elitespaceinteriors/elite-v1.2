@@ -11,7 +11,9 @@ use Livewire\Component;
 
 class CatalogConfiguration extends Component
 {
+    public string $categoryCode = '';
     public string $categoryName = '';
+    public ?int $editingCategoryId = null;
     public string $unitCode = '';
     public string $unitLabel = '';
     public string $notice = '';
@@ -19,14 +21,43 @@ class CatalogConfiguration extends Component
     public function saveCategory(): void
     {
         Gate::authorize('administration.system.manage');
+        $this->categoryCode = mb_strtoupper(trim($this->categoryCode));
         $this->categoryName = trim($this->categoryName);
-        $data = $this->validate(['categoryName' => ['required', 'string', 'max:120', Rule::unique('mboq_categories', 'name')]]);
-        $slug = Str::slug($data['categoryName']);
-        if ($slug === '' || MboqCategory::query()->where('slug', $slug)->exists()) $slug .= '-'.Str::lower(Str::random(5));
-        $category = MboqCategory::query()->create(['name' => $data['categoryName'], 'slug' => $slug, 'is_active' => true]);
-        if (class_exists(\App\Services\AuditLogger::class)) app(\App\Services\AuditLogger::class)->record('mboq.category.created', $category, [], ['name' => $category->name]);
-        $this->reset('categoryName');
-        $this->notice = 'Category added.';
+        $data = $this->validate([
+            'categoryCode' => ['required', 'string', 'max:40', 'regex:/^[A-Z0-9][A-Z0-9_-]*$/', Rule::unique('mboq_categories', 'code')->ignore($this->editingCategoryId)],
+            'categoryName' => ['required', 'string', 'max:120', Rule::unique('mboq_categories', 'name')->ignore($this->editingCategoryId)],
+        ]);
+        $category = $this->editingCategoryId ? MboqCategory::query()->findOrFail($this->editingCategoryId) : new MboqCategory();
+        $before = $category->exists ? $category->only(['code', 'name', 'slug']) : [];
+        $category->code = $data['categoryCode'];
+        $category->name = $data['categoryName'];
+        if (! $category->exists) {
+            $slug = Str::slug($data['categoryName']);
+            if ($slug === '' || MboqCategory::query()->where('slug', $slug)->exists()) $slug .= '-'.Str::lower(Str::random(5));
+            $category->slug = $slug;
+            $category->is_active = true;
+        }
+        $category->save();
+        $action = $before === [] ? 'mboq.category.created' : 'mboq.category.updated';
+        if (class_exists(\App\Services\AuditLogger::class)) app(\App\Services\AuditLogger::class)->record($action, $category, $before, $category->only(['code', 'name', 'slug']));
+        $this->cancelCategoryEdit();
+        $this->notice = $before === [] ? 'Category added.' : 'Category updated.';
+    }
+
+    public function startEditCategory(int $id): void
+    {
+        Gate::authorize('administration.system.manage');
+        $category = MboqCategory::query()->findOrFail($id);
+        $this->editingCategoryId = $category->id;
+        $this->categoryCode = $category->code;
+        $this->categoryName = $category->name;
+        $this->resetValidation();
+    }
+
+    public function cancelCategoryEdit(): void
+    {
+        $this->reset(['categoryCode', 'categoryName', 'editingCategoryId']);
+        $this->resetValidation();
     }
 
     public function saveUnit(): void

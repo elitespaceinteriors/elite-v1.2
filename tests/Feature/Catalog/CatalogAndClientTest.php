@@ -10,6 +10,7 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use App\Livewire\CatalogManager;
+use App\Livewire\CatalogConfiguration;
 use App\Services\ClientDirectoryService;
 use App\Services\MboqCatalogService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -129,6 +130,67 @@ class CatalogAndClientTest extends TestCase
             ->set('keywordMode', 'any')
             ->assertSee('SYN-A')
             ->assertSee('SYN-B');
+    }
+
+    public function test_item_details_route_opens_the_editor_and_saves_all_editable_fields(): void
+    {
+        $category = MboqCategory::query()->firstOrFail();
+        $unit = BillingUnit::query()->firstOrFail();
+        $item = MboqItem::query()->create(['item_code' => 'SYN-EDIT', 'title' => 'Before edit']);
+        $this->actingAs($this->userWith(['mboq.items.view', 'mboq.items.update']));
+
+        Livewire::test(CatalogManager::class, ['itemId' => $item->id])
+            ->call('startEdit', $item->id)
+            ->assertSee('Edit catalog item')
+            ->set('item_code', 'SYN-EDITED')
+            ->set('title', 'After edit')
+            ->set('category_id', (string) $category->id)
+            ->set('unit_id', (string) $unit->id)
+            ->set('description', 'Updated synthetic specification')
+            ->set('internal_notes', 'Updated synthetic note')
+            ->call('save')
+            ->assertSet('editing', false)
+            ->assertSee('After edit');
+
+        $this->assertDatabaseHas('mboq_items', [
+            'id' => $item->id, 'item_code' => 'SYN-EDITED', 'title' => 'After edit',
+            'category_id' => $category->id, 'unit_id' => $unit->id,
+            'description' => 'Updated synthetic specification', 'internal_notes' => 'Updated synthetic note',
+        ]);
+    }
+
+    public function test_mboq_listing_uses_a_row_link_without_an_actions_column(): void
+    {
+        $item = MboqItem::query()->create(['item_code' => 'SYN-ROW', 'title' => 'Clickable synthetic item']);
+        $this->actingAs($this->userWith(['mboq.items.view']));
+
+        Livewire::test(CatalogManager::class)
+            ->assertSee('mboq-row-clickable')
+            ->assertSee('mboq-row-link')
+            ->assertSee(route('mboq.details', ['itemId' => $item->id]), false)
+            ->assertDontSee('>Actions<', false);
+    }
+
+    public function test_category_codes_can_be_created_edited_and_are_present_on_seeded_categories(): void
+    {
+        $this->actingAs($this->userWith(['administration.system.manage']));
+        $existing = MboqCategory::query()->firstOrFail();
+        $this->assertNotEmpty($existing->code);
+
+        $component = Livewire::test(CatalogConfiguration::class)
+            ->set('categoryCode', 'SYN-NEW')
+            ->set('categoryName', 'Synthetic new category')
+            ->call('saveCategory')
+            ->assertSee('Synthetic new category');
+        $category = MboqCategory::query()->where('code', 'SYN-NEW')->firstOrFail();
+
+        $component->call('startEditCategory', $category->id)
+            ->set('categoryCode', 'SYN-UPDATED')
+            ->set('categoryName', 'Synthetic updated category')
+            ->call('saveCategory')
+            ->assertSee('Synthetic updated category');
+
+        $this->assertDatabaseHas('mboq_categories', ['id' => $category->id, 'code' => 'SYN-UPDATED', 'name' => 'Synthetic updated category']);
     }
 
     /** @param list<string> $permissionKeys */

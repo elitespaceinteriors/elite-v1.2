@@ -60,7 +60,13 @@ class QuotationWorkflowTest extends TestCase
         self::assertNotNull($revision->family->quotation_number);
         self::assertStringEndsWith('-R0', app(\App\Services\QuotationNumberingService::class)->display($revision->family, $revision->revision_number));
         self::assertTrue(BigDecimal::of((string) $revision->lines()->firstOrFail()->selling_rate)->isEqualTo('100'));
-        self::assertTrue($revision->has_unapproved_rates);
+        self::assertFalse($revision->has_unapproved_rates);
+        self::assertSame('approved', $revision->lines()->firstOrFail()->rate_approval_status);
+        self::assertTrue(BigDecimal::of((string) $this->item->fresh()->reviewed_rate)->isEqualTo('100'));
+        self::assertSame('approved', $this->item->fresh()->approval_status);
+        $rateHistory = $this->item->rates()->where('review_status', 'approved')->firstOrFail();
+        self::assertSame($revision->lines()->firstOrFail()->id, $rateHistory->quotation_line_id);
+        self::assertSame($revision->id, $rateHistory->quotationLine->revision->id);
         self::assertSame('100.00', (string) $revision->subtotal);
         self::assertSame('18.00', (string) $revision->tax_amount);
         self::assertSame('118.00', (string) $revision->grand_total);
@@ -130,17 +136,13 @@ class QuotationWorkflowTest extends TestCase
         $this->actingAs($reviewer);
         $approved = $this->workflow->approve($reviewer, $revision, 'Rates warned and accepted under the default policy.');
         self::assertSame('approved', $approved->review_status);
-        self::assertTrue($approved->has_unapproved_rates);
-        self::assertStringContainsString('Warning', (string) $approved->history()->latest('id')->value('remark'));
+        self::assertFalse($approved->has_unapproved_rates);
+        self::assertStringNotContainsString('Warning', (string) $approved->history()->latest('id')->value('remark'));
 
-        // A configured hard stop is checked at commercial issue, not silently inferred.
+        // The approved catalog rate clears the issue-time rate restriction.
         app(SettingsService::class)->set('commercial.require_approved_rates_for_issue', true);
-        try {
-            $this->workflow->changeCommercialStatus($reviewer, $approved, 'Submitted', null);
-            self::fail('The enabled issue policy must block submission while unapproved rates remain.');
-        } catch (ValidationException) {
-            self::assertTrue(true);
-        }
+        $issued = $this->workflow->changeCommercialStatus($reviewer, $approved, 'Submitted', null);
+        self::assertSame('Submitted', $issued->commercial_status);
         app(SettingsService::class)->set('commercial.require_approved_rates_for_issue', false);
         $submitted = $this->workflow->changeCommercialStatus($reviewer, $approved, 'Submitted', null);
         self::assertSame('Submitted', $submitted->commercial_status);
