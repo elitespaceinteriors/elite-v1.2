@@ -27,7 +27,7 @@ People may have multiple roles. Every displayed record and action must also pass
 
 The Administration > Data Management content area uses a four-step Import/Export wizard inside the existing authenticated workspace shell. Import presents module cards followed by one shared upload area, field mapping, fixed add-only rules and a server-side dry-run review before confirmation. Export presents module/scope selection, field selection and ordering, a summary and record preview before generating a private CSV. A compact recent-transfer table below the wizard shows real backend audit rows and permission-scoped detail/report/download actions. Only controls supported by the installed backend are displayed; the current supported format is CSV.
 
-Use Elite's restrained blue palette, white surfaces, light neutral workspace canvas, 8/12/16px radii, practical whitespace, accessible focus states and responsive stacking. Avoid repeating module upload forms or changing the persistent navigation/authentication shell.
+Use the global Elite Burgundy design system from `docs/DESIGN_SYSTEM.md`: burgundy actions and selected states, warm white/stone surfaces, Manrope and DM Sans typography, 7/10/12/16px radii, practical whitespace, accessible focus states and responsive stacking. The shared shell remains persistent. The supplied visual guide does not change supported modules, permissions, workflows, or real data; its sample counts and unsupported controls are not copied.
 
 ### Sidebar
 

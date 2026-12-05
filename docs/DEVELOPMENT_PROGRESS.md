@@ -68,3 +68,5 @@
 ## Remaining before deployment
 
 Complete responsive, keyboard and accessibility browser acceptance; validate target hosting PHP/runtime behavior, concurrency and query plans; configure and test the approved Entra tenant; validate SMTP/Redis only after authorized endpoint allowlisting; exercise backup restore; and obtain owner review of unresolved commercial details and manual data mappings. Deployment and historical data work remain separate actions.
+
+**v1.2.7 status:** Applied the supplied Elite Burgundy stylesheet and design tokens globally across the authenticated workspace, shared app layout, sign-in and installation views. Updated UI/design contracts, version and changelog. The reference's illustrative metrics and extra actions were excluded; app data, routes, permission checks and supported functionality remain sourced from the existing implementation. Source-only; no build or deployment. Runtime visual/browser review and asset pipeline compilation remain unverified.

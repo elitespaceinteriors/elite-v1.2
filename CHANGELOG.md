@@ -1,3 +1,9 @@
+## v1.2.7 — 2026-12-05
+
+- Applied the Elite Burgundy design guide across the shared workspace shell and existing Blade/Livewire page components, including navigation, tables, controls, cards, alerts, toasts, dialogs, login, installer and the Data Management wizard.
+- Added Manrope, DM Sans, JetBrains Mono and Material Symbols font assets and a global legacy-class compatibility layer; preserved existing routes, permissions, real-data behavior and supported CSV workflows.
+- Updated the UI specification and design-system contract to the burgundy palette. Guide-only sample metrics/actions were not introduced.
+- Source-only update. No build generated, packaged, or deployed.
 # Changelog
 
 ## v1.2.6 — 2026-12-05
@@ -53,4 +59,3 @@
 - Fixed the root Apache rewrite rule so `/resources` reaches its authenticated Laravel route while source files beneath `resources/` remain denied.
 - Added the application version at the lower right of workspace and installation pages.
 - Added `APP_TIMEZONE` support for consistent application-local dates; fresh installations default to `Asia/Kolkata`.
-

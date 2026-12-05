@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import './elite-burgundy.css';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
@@ -9,6 +10,7 @@
 @theme {
     --spacing: 4px;
     --font-sans: 'DM Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
     --color-canvas: #f7f6f4;
     --color-surface: #ffffff;
     --color-ink: #252329;

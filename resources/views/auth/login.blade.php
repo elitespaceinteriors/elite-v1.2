@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign in · Elite MBOQ</title>@vite(['resources/css/app.css','resources/js/app.js'])</head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign in · Elite MBOQ</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Manrope:wght@600;700&display=swap" rel="stylesheet">@vite(['resources/css/app.css','resources/js/app.js'])</head>
 <body class="login-body"><main class="login-card">
     <div class="login-brand"><span class="brand-mark brand-mark-large">E</span><p>ELITE SPACE INTERIORS</p><h1>BOQ & Quotations</h1><span>Private workspace</span></div>
     @if(session('auth_error'))<div class="alert alert-danger" role="alert">{{ session('auth_error') }}</div>@endif

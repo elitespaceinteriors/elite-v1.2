@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Installation · Elite MBOQ</title>@vite(['resources/css/app.css','resources/js/app.js'])</head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Installation · Elite MBOQ</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Manrope:wght@600;700&display=swap" rel="stylesheet">@vite(['resources/css/app.css','resources/js/app.js'])</head>
 <body class="bg-canvas text-ink"><main class="mx-auto max-w-3xl p-6 space-y-6">
 <header><p class="text-muted">ELITE SPACE INTERIORS</p><h1 class="text-2xl font-semibold mt-2">Set up your workspace</h1><p class="mt-2">Complete these steps on your production server.</p></header>
 @if(session('setup_error'))<div class="alert alert-danger" role="alert">{{ session('setup_error') }}</div>@endif
@@ -8,7 +8,7 @@
 @if($step === 0)
 <section class="panel p-6"><h2 class="text-lg font-semibold">Unlock installation</h2><p class="my-4">Run <code>php artisan install:prepare</code> on the server, then enter the temporary token below.</p><form method="POST" action="{{ route('installation.unlock') }}" class="space-y-4">@csrf<label class="block">Installation token<input name="token" type="password" autocomplete="off" required class="input block w-full mt-2"></label><button class="button button-primary">Unlock setup</button></form></section>
 @else
-<ol class="grid gap-2 sm:grid-cols-3 text-sm" aria-label="Installation progress">@foreach(['Requirements','Database','Redis (optional)','SMTP (optional)','Super administrator','Microsoft Entra'] as $title)<li class="rounded border p-3 {{ $loop->iteration === $step ? 'font-semibold bg-blue-50' : '' }}" @if($loop->iteration === $step) aria-current="step" @endif>{{ $loop->iteration }}. {{ $title }}</li>@endforeach</ol>
+<ol class="grid gap-2 sm:grid-cols-3 text-sm" aria-label="Installation progress">@foreach(['Requirements','Database','Redis (optional)','SMTP (optional)','Super administrator','Microsoft Entra'] as $title)<li class="rounded-lg border p-3 {{ $loop->iteration === $step ? 'font-semibold bg-[#f8eeee] text-[#6d2326]' : 'bg-white' }}" @if($loop->iteration === $step) aria-current="step" @endif>{{ $loop->iteration }}. {{ $title }}</li>@endforeach</ol>
 <form method="POST" action="{{ route('installation.advance') }}" class="panel p-6 space-y-5">@csrf<input type="hidden" name="step" value="{{ $step }}">
 @if($step === 1)
 <h2 class="text-lg font-semibold">1. Server requirements</h2><ul class="space-y-3">@foreach($requirements as $label => $passed)<li class="flex justify-between gap-4 border-b pb-2"><span>{{ $label }}</span><strong>{{ $passed ? 'Ready' : 'Action needed' }}</strong></li>@endforeach</ul><button class="button button-primary" @disabled(in_array(false, $requirements, true))>Continue to database</button>

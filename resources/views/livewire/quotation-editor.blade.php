@@ -29,7 +29,7 @@
                 <h2 class="mb-3 text-base font-semibold text-slate-900">Quotation details</h2>
                 <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     <label class="text-sm text-slate-700">Client
-                        <select wire:model.live="payload.client_id" class="mt-1 block h-9 w-full rounded border-slate-300 text-sm focus:border-blue-600 focus:ring-blue-600">
+                        <select wire:model.live="payload.client_id" class="mt-1 block h-9 w-full rounded border-slate-300 text-sm focus:border-brand focus:ring-brand">
                             <option value="">Select a client</option>
                             @foreach ($clients as $client)<option value="{{ $client->id }}">{{ $client->company_name }}</option>@endforeach
                         </select>
@@ -65,7 +65,7 @@
                             <label class="text-sm sm:col-span-2">Project/site address<textarea wire:model="newClient.site_address" rows="2" class="mt-1 block w-full rounded border-slate-300 text-sm"></textarea></label>
                         </div>
                         @error('newClient.company_name')<p class="mt-2 text-sm text-rose-700">{{ $message }}</p>@enderror
-                        <button type="button" wire:click="createClientFromDraft" class="mt-3 h-9 rounded bg-blue-700 px-3 text-sm font-semibold text-white">Create and select client</button>
+                        <button type="button" wire:click="createClientFromDraft" class="mt-3 h-9 rounded bg-brand px-3 text-sm font-semibold text-white">Create and select client</button>
                         <p class="mt-2 text-xs text-slate-500">Your draft autosaves before this client record is created and selected.</p>
                     </div>
                 @endif
@@ -96,13 +96,13 @@
                                                 <input aria-label="{{ $column['label'] }}" wire:model.live.debounce.700ms="payload.lines.{{ $index }}.custom_values.{{ $colIndex }}" class="block w-full rounded border-slate-300 text-sm">
                                             @else
                                                 <input aria-label="Upload {{ $column['label'] }} image" type="file" wire:model="customImage" accept="image/jpeg,image/png,image/webp" class="block w-full text-xs">
-                                                <button type="button" wire:click="uploadCustomImage({{ $index }}, {{ $colIndex }})" class="mt-1 text-xs text-blue-700 underline">Attach image</button>
+                                                <button type="button" wire:click="uploadCustomImage({{ $index }}, {{ $colIndex }})" class="mt-1 text-xs text-brand underline">Attach image</button>
                                                 @if (! empty($line['custom_images'][$colIndex]))<span class="block text-xs text-emerald-700">Private image attached</span>@endif
                                             @endif
                                         </td>
                                     @endforeach
                                     <td class="whitespace-nowrap px-3 py-2">
-                                        <div class="flex gap-1"><button type="button" wire:click="moveLine({{ $index }}, -1)" aria-label="Move line up" class="rounded px-2 py-1 text-slate-700 hover:bg-slate-100">↑</button><button type="button" wire:click="moveLine({{ $index }}, 1)" aria-label="Move line down" class="rounded px-2 py-1 text-slate-700 hover:bg-slate-100">↓</button><button type="button" wire:click="duplicateLine({{ $index }})" aria-label="Duplicate line" class="rounded px-2 py-1 text-blue-700 hover:bg-blue-50">Copy</button><button type="button" wire:click="removeLine({{ $index }})" aria-label="Remove line" class="rounded px-2 py-1 text-rose-700 hover:bg-rose-50">Remove</button></div>
+                                        <div class="flex gap-1"><button type="button" wire:click="moveLine({{ $index }}, -1)" aria-label="Move line up" class="rounded px-2 py-1 text-slate-700 hover:bg-slate-100">↑</button><button type="button" wire:click="moveLine({{ $index }}, 1)" aria-label="Move line down" class="rounded px-2 py-1 text-slate-700 hover:bg-slate-100">↓</button><button type="button" wire:click="duplicateLine({{ $index }})" aria-label="Duplicate line" class="rounded px-2 py-1 text-brand hover:bg-[#f8eeee]">Copy</button><button type="button" wire:click="removeLine({{ $index }})" aria-label="Remove line" class="rounded px-2 py-1 text-rose-700 hover:bg-rose-50">Remove</button></div>
                                     </td>
                                 </tr>
                             @empty
@@ -144,7 +144,7 @@
             <h2 class="text-base font-semibold text-slate-900">Live summary</h2>
             <dl class="mt-4 space-y-3 text-sm"><div class="flex justify-between gap-2"><dt class="text-slate-600">Subtotal</dt><dd class="font-medium tabular-nums">{{ $totals['subtotal'] ?? '—' }}</dd></div><div class="flex justify-between gap-2"><dt class="text-slate-600">Tax amount</dt><dd class="font-medium tabular-nums">{{ $totals['tax_amount'] ?? '—' }}</dd></div><div class="flex justify-between gap-2 border-t border-slate-200 pt-3"><dt class="font-semibold text-slate-900">Grand total</dt><dd class="font-semibold tabular-nums text-slate-900">{{ $totals['grand_total'] ?? '—' }}</dd></div></dl>
             <p class="mt-4 text-xs text-slate-500">This preview is recalculated on the server. Committing the quotation stores a separate immutable revision.</p>
-            <button type="button" wire:click="saveQuotation" wire:loading.attr="disabled" class="mt-5 h-10 w-full rounded bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-60">Save quotation</button>
+            <button type="button" wire:click="saveQuotation" wire:loading.attr="disabled" class="mt-5 h-10 w-full rounded bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-60">Save quotation</button>
         </aside>
     </div>
 </div>
