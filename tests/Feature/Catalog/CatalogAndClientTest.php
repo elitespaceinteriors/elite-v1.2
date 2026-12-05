@@ -14,6 +14,7 @@ use App\Livewire\CatalogManager;
 use App\Livewire\CatalogConfiguration;
 use App\Services\ClientDirectoryService;
 use App\Services\MboqCatalogService;
+use App\Services\ModuleConfigurationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
@@ -290,6 +291,32 @@ class CatalogAndClientTest extends TestCase
             ->assertSee('Synthetic updated category');
 
         $this->assertDatabaseHas('mboq_categories', ['id' => $category->id, 'code' => 'SYN-UPDATED', 'name' => 'Synthetic updated category']);
+    }
+
+    public function test_catalog_reference_form_uses_module_field_labels_and_keeps_core_validation(): void
+    {
+        $this->actingAs($this->userWith(['administration.system.manage']));
+        $configuration = app(ModuleConfigurationService::class);
+        $settings = [];
+        foreach ($configuration->formFields('catalog_reference') as $order => $field) {
+            $settings[$field['id']] = [
+                'label' => $field['id'] === 'category_code' ? 'Classification identifier' : $field['label'],
+                'visible' => true,
+                'required' => true,
+                'order' => $order,
+            ];
+        }
+        $configuration->update('catalog_reference', [
+            'label' => 'Catalog Categories & Units', 'description' => 'Reference forms', 'is_enabled' => true,
+            'field_settings' => $settings, 'custom_fields' => [],
+        ]);
+
+        Livewire::test(CatalogConfiguration::class)
+            ->assertSee('Classification identifier')
+            ->set('categoryCode', '')
+            ->set('categoryName', 'Synthetic category validation')
+            ->call('saveCategory')
+            ->assertHasErrors(['categoryCode' => 'required']);
     }
 
     /** @param list<string> $permissionKeys */

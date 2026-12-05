@@ -28,7 +28,7 @@ final class ModuleConfigurationService
         'resources' => ['label' => 'Resources', 'description' => 'Internal reference documents.', 'path' => '/resources', 'fields' => []],
         'sources' => ['label' => 'Source Management', 'description' => 'Rate evidence and source review.', 'path' => '/sources', 'fields' => []],
         'catalog_reference' => ['label' => 'Catalog Categories & Units', 'description' => 'Catalog category and billing unit reference forms.', 'path' => '/admin/catalog-reference', 'fields' => [
-            'category_name' => ['label' => 'Category name', 'type' => 'text', 'required' => true], 'category_code' => ['label' => 'Category code', 'type' => 'text'], 'unit_code' => ['label' => 'Unit code', 'type' => 'text', 'required' => true], 'unit_label' => ['label' => 'Unit label', 'type' => 'text', 'required' => true],
+            'category_code' => ['label' => 'Category code', 'type' => 'text', 'required' => true], 'category_name' => ['label' => 'Category name', 'type' => 'text', 'required' => true], 'unit_code' => ['label' => 'Unit code', 'type' => 'text', 'required' => true], 'unit_label' => ['label' => 'Unit label', 'type' => 'text', 'required' => true],
         ]],
         'data_management' => ['label' => 'Data Management', 'description' => 'Controlled data imports, exports, and transfer history.', 'path' => '/admin/data-management', 'fields' => []],
     ];
@@ -174,7 +174,7 @@ final class ModuleConfigurationService
             }
             $isCore = in_array($id, match ($module) {
                 'mboq_items' => ['item_code', 'title'], 'clients' => ['company_name'], 'quotations' => ['client'],
-                'catalog_reference' => ['category_name', 'unit_code', 'unit_label'], default => [],
+                'catalog_reference' => ['category_code', 'category_name', 'unit_code', 'unit_label'], default => [],
             }, true);
             if ($isCore && (! $settings['visible'] || ! $settings['required'])) {
                 throw ValidationException::withMessages(['field_settings' => 'Core fields required by the application cannot be hidden or made optional.']);
@@ -222,7 +222,7 @@ final class ModuleConfigurationService
             $override = $settings[$key] ?? [];
             $required = (bool) ($field['required'] ?? false) || (bool) ($override['required'] ?? false);
             $visible = (bool) ($override['visible'] ?? true);
-            if (($field['required'] ?? false) === true || in_array($key, match ($module) { 'mboq_items' => ['item_code', 'title'], 'clients' => ['company_name'], 'quotations' => ['client'], 'catalog_reference' => ['category_name', 'unit_code', 'unit_label'], default => [] }, true)) {
+            if (($field['required'] ?? false) === true || in_array($key, match ($module) { 'mboq_items' => ['item_code', 'title'], 'clients' => ['company_name'], 'quotations' => ['client'], 'catalog_reference' => ['category_code', 'category_name', 'unit_code', 'unit_label'], default => [] }, true)) {
                 $required = true;
                 $visible = true;
             }

@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Models\BillingUnit;
 use App\Models\MboqCategory;
+use App\Services\ModuleConfigurationService;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -18,14 +19,15 @@ class CatalogConfiguration extends Component
     public string $unitLabel = '';
     public string $notice = '';
 
-    public function saveCategory(): void
+    public function saveCategory(ModuleConfigurationService $configuration): void
     {
         Gate::authorize('administration.system.manage');
         $this->categoryCode = mb_strtoupper(trim($this->categoryCode));
         $this->categoryName = trim($this->categoryName);
+        $required = $configuration->requiredBuiltinFields('catalog_reference');
         $data = $this->validate([
-            'categoryCode' => ['required', 'string', 'max:40', 'regex:/^[A-Z0-9][A-Z0-9_-]*$/', Rule::unique('mboq_categories', 'code')->ignore($this->editingCategoryId)],
-            'categoryName' => ['required', 'string', 'max:120', Rule::unique('mboq_categories', 'name')->ignore($this->editingCategoryId)],
+            'categoryCode' => [in_array('category_code', $required, true) ? 'required' : 'nullable', 'string', 'max:40', 'regex:/^[A-Z0-9][A-Z0-9_-]*$/', Rule::unique('mboq_categories', 'code')->ignore($this->editingCategoryId)],
+            'categoryName' => [in_array('category_name', $required, true) ? 'required' : 'nullable', 'string', 'max:120', Rule::unique('mboq_categories', 'name')->ignore($this->editingCategoryId)],
         ]);
         $category = $this->editingCategoryId ? MboqCategory::query()->findOrFail($this->editingCategoryId) : new MboqCategory();
         $before = $category->exists ? $category->only(['code', 'name', 'slug']) : [];
@@ -60,14 +62,15 @@ class CatalogConfiguration extends Component
         $this->resetValidation();
     }
 
-    public function saveUnit(): void
+    public function saveUnit(ModuleConfigurationService $configuration): void
     {
         Gate::authorize('administration.system.manage');
         $this->unitCode = mb_strtoupper(trim($this->unitCode));
         $this->unitLabel = trim($this->unitLabel);
+        $required = $configuration->requiredBuiltinFields('catalog_reference');
         $data = $this->validate([
-            'unitCode' => ['required', 'string', 'max:24', Rule::unique('billing_units', 'code')],
-            'unitLabel' => ['required', 'string', 'max:80'],
+            'unitCode' => [in_array('unit_code', $required, true) ? 'required' : 'nullable', 'string', 'max:24', Rule::unique('billing_units', 'code')],
+            'unitLabel' => [in_array('unit_label', $required, true) ? 'required' : 'nullable', 'string', 'max:80'],
         ]);
         $unit = BillingUnit::query()->create(['code' => mb_strtoupper(trim($data['unitCode'])), 'label' => trim($data['unitLabel']), 'is_active' => true]);
         if (class_exists(\App\Services\AuditLogger::class)) app(\App\Services\AuditLogger::class)->record('mboq.billing_unit.created', $unit, [], ['code' => $unit->code, 'label' => $unit->label]);
@@ -96,9 +99,11 @@ class CatalogConfiguration extends Component
     public function render(): mixed
     {
         Gate::authorize('administration.system.manage');
+        $formFields = app(ModuleConfigurationService::class)->formFields('catalog_reference');
         return view('livewire.catalog-configuration', [
             'categories' => MboqCategory::query()->orderBy('sort_order')->orderBy('name')->get(),
             'units' => BillingUnit::query()->orderBy('code')->get(),
+            'formFields' => $formFields,
         ])->layout('components.layouts.app', ['title' => 'Categories & units']);
     }
 }

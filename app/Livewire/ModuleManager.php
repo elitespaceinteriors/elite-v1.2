@@ -136,7 +136,7 @@ final class ModuleManager extends Component
         $builtins = array_filter($module['fields'], static fn (array $field): bool => ! preg_match('/^[a-f0-9]{12}$/', $field['id']));
         $coreIds = match ($this->selectedModuleKey) {
             'mboq_items' => ['item_code', 'title'], 'clients' => ['company_name'], 'quotations' => ['client'],
-            'catalog_reference' => ['category_name', 'unit_code', 'unit_label'], default => [],
+            'catalog_reference' => ['category_code', 'category_name', 'unit_code', 'unit_label'], default => [],
         };
         $this->form = [
             'label' => $module['label'], 'description' => $module['description'],
