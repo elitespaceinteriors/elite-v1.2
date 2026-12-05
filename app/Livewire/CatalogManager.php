@@ -35,6 +35,7 @@ class CatalogManager extends Component
     public array $selectedItemIds = [];
     public ?int $editingId = null;
     public string $item_code = '';
+    public string $legacy_identifier = '';
     public string $title = '';
     public string $description = '';
     public string $internal_notes = '';
@@ -72,6 +73,7 @@ class CatalogManager extends Component
         $item = MboqItem::active()->findOrFail($id);
         $this->editingId = $item->id;
         $this->item_code = $item->item_code;
+        $this->legacy_identifier = $item->legacy_identifier ?? '';
         $this->title = $item->title;
         $this->description = $item->description ?? '';
         $this->internal_notes = $item->internal_notes ?? '';
@@ -98,6 +100,7 @@ class CatalogManager extends Component
     {
         $rules = [
             'item_code' => ['required', 'string', 'max:80', Rule::unique('mboq_items', 'item_code')->ignore($this->editingId)],
+            'legacy_identifier' => ['nullable', 'string', 'max:180'],
             'title' => ['required', 'string', 'max:240'],
             'description' => ['nullable', 'string', 'max:10000'],
             'internal_notes' => ['nullable', 'string', 'max:5000'],
@@ -200,6 +203,6 @@ class CatalogManager extends Component
 
     private function resetForm(): void
     {
-        $this->reset(['editingId', 'item_code', 'title', 'description', 'internal_notes', 'category_id', 'unit_id']);
+        $this->reset(['editingId', 'item_code', 'legacy_identifier', 'title', 'description', 'internal_notes', 'category_id', 'unit_id']);
     }
 }

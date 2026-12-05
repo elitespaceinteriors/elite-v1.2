@@ -143,6 +143,7 @@ class CatalogAndClientTest extends TestCase
             ->call('startEdit', $item->id)
             ->assertSee('Edit catalog item')
             ->set('item_code', 'SYN-EDITED')
+            ->set('legacy_identifier', 'LEGACY-EDITED')
             ->set('title', 'After edit')
             ->set('category_id', (string) $category->id)
             ->set('unit_id', (string) $unit->id)
@@ -153,7 +154,7 @@ class CatalogAndClientTest extends TestCase
             ->assertSee('After edit');
 
         $this->assertDatabaseHas('mboq_items', [
-            'id' => $item->id, 'item_code' => 'SYN-EDITED', 'title' => 'After edit',
+            'id' => $item->id, 'item_code' => 'SYN-EDITED', 'legacy_identifier' => 'LEGACY-EDITED', 'title' => 'After edit',
             'category_id' => $category->id, 'unit_id' => $unit->id,
             'description' => 'Updated synthetic specification', 'internal_notes' => 'Updated synthetic note',
         ]);

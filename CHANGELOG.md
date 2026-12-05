@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.2.5 — 2026-12-05
+
+- Fixed editing from `/mboq/items/{id}` so the details route opens a shared editor and saves item code, title, category, unit, description and internal notes.
+- Committed quotation lines linked to MBOQ items now update the catalog reviewed rate and mark it approved in the same database transaction; manually locked rates still block a changed rate.
+- Added quotation-line foreign-key traceability to rate history, with quotation reference links, actor and update timestamp on the MBOQ item detail page.
+- Made MBOQ item rows link across their full width, removed the Actions column, and made the column-resize handle subtly visible by default.
+- Added unique category codes with safe backfill for existing categories, create/edit/list support, and CSV import/export fields.
+- Automated tests use in-memory SQLite. The existing local `.env` points to MariaDB on `127.0.0.1`, but its generic database name was not inspected or modified; no production connection was made.
+- This source update is not packaged or deployed. Build generation remains intentionally deferred.
+
 ## v1.2.4 — 2026-12-04
 
 - Replaced the Data Management landing page with a responsive four-step Import & Export Wizard using the supplied AtelierFlow reference structure and Elite's blue workspace palette.

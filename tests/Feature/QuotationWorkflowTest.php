@@ -67,6 +67,10 @@ class QuotationWorkflowTest extends TestCase
         $rateHistory = $this->item->rates()->where('review_status', 'approved')->firstOrFail();
         self::assertSame($revision->lines()->firstOrFail()->id, $rateHistory->quotation_line_id);
         self::assertSame($revision->id, $rateHistory->quotationLine->revision->id);
+        $this->get(route('mboq.details', ['itemId' => $this->item->id]))
+            ->assertOk()
+            ->assertSee(route('quotations.show', $revision), false)
+            ->assertSee($revision->family->quotation_number.'-R0');
         self::assertSame('100.00', (string) $revision->subtotal);
         self::assertSame('18.00', (string) $revision->tax_amount);
         self::assertSame('118.00', (string) $revision->grand_total);
@@ -102,6 +106,32 @@ class QuotationWorkflowTest extends TestCase
         $revision = QuotationRevision::query()->whereHas('family', fn ($query) => $query->where('client_id', $this->client->id))->firstOrFail();
         $component->assertRedirect(route('quotations.show', $revision));
         self::assertSame($revision->id, QuotationDraft::query()->findOrFail($draftId)->committed_revision_id);
+    }
+
+    public function test_locked_item_rate_blocks_quote_commit_without_partial_writes(): void
+    {
+        $this->item->update(['rate_locked' => true]);
+        $draft = $this->drafts->create($this->creator);
+        $payload = $draft->payload;
+        $payload['client_id'] = $this->client->id;
+        $payload['lines'] = [[
+            'mboq_item_id' => $this->item->id, 'item_code' => $this->item->item_code,
+            'title' => $this->item->title, 'quantity' => '1.0000', 'selling_rate' => '100.0000',
+        ]];
+        $draft = $this->drafts->save($this->creator, $draft, $draft->lock_version, $payload);
+
+        try {
+            $this->workflow->commitDraft($this->creator, $draft, $draft->lock_version);
+            self::fail('A manually locked rate must prevent a quote from changing the catalog rate.');
+        } catch (ValidationException $exception) {
+            self::assertArrayHasKey('lines.0.mboq_item_id', $exception->errors());
+        }
+
+        self::assertDatabaseMissing('quotation_families', ['client_id' => $this->client->id]);
+        self::assertNull($draft->fresh()->committed_revision_id);
+        self::assertNull($this->item->fresh()->reviewed_rate);
+        self::assertSame('pending', $this->item->fresh()->approval_status);
+        self::assertSame(0, $this->item->rates()->count());
     }
 
     public function test_revision_copies_a_committed_snapshot_and_keeps_previous_revision(): void
@@ -143,9 +173,6 @@ class QuotationWorkflowTest extends TestCase
         app(SettingsService::class)->set('commercial.require_approved_rates_for_issue', true);
         $issued = $this->workflow->changeCommercialStatus($reviewer, $approved, 'Submitted', null);
         self::assertSame('Submitted', $issued->commercial_status);
-        app(SettingsService::class)->set('commercial.require_approved_rates_for_issue', false);
-        $submitted = $this->workflow->changeCommercialStatus($reviewer, $approved, 'Submitted', null);
-        self::assertSame('Submitted', $submitted->commercial_status);
     }
 
     public function test_self_approval_can_be_enabled_and_number_series_locks_after_allocation(): void

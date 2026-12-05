@@ -6,6 +6,7 @@
     <form wire:submit="save" class="panel-content">
         <div class="grid-2">
             <label class="field"><span class="field-label">Item code *</span><input class="input" wire:model="item_code" maxlength="80" autocomplete="off">@error('item_code')<span class="field-error">{{ $message }}</span>@enderror</label>
+            <label class="field"><span class="field-label">Legacy identifier</span><input class="input" wire:model="legacy_identifier" maxlength="180">@error('legacy_identifier')<span class="field-error">{{ $message }}</span>@enderror</label>
             <label class="field"><span class="field-label">Item title *</span><input class="input" wire:model="title" maxlength="240">@error('title')<span class="field-error">{{ $message }}</span>@enderror</label>
             <label class="field"><span class="field-label">Category</span><select class="filter-select" wire:model="category_id"><option value="">Uncategorized</option>@foreach($categories as $category)<option value="{{ $category->id }}">{{ $category->name }} · {{ $category->code }}</option>@endforeach</select>@error('category_id')<span class="field-error">{{ $message }}</span>@enderror</label>
             <label class="field"><span class="field-label">Billing unit</span><select class="filter-select" wire:model="unit_id"><option value="">Not set</option>@foreach($units as $unit)<option value="{{ $unit->id }}">{{ $unit->code }} · {{ $unit->label }}</option>@endforeach</select>@error('unit_id')<span class="field-error">{{ $message }}</span>@enderror</label>

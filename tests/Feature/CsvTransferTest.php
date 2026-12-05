@@ -92,12 +92,12 @@ class CsvTransferTest extends TestCase
     public function test_reference_imports_validate_and_skip_existing_keys(): void
     {
         $this->actingAs($this->admin());
-        MboqCategory::query()->create(['name' => 'Existing sample', 'slug' => 'existing-sample']);
-        $categoryCsv = "name,slug,is_active,sort_order\nNew sample,new-sample,true,5\nExisting sample,existing-sample,true,6\nBad category,,nope,7\n";
+        MboqCategory::query()->create(['code' => 'EXISTING', 'name' => 'Existing sample', 'slug' => 'existing-sample']);
+        $categoryCsv = "code,name,slug,is_active,sort_order\nNEW-SAMPLE,New sample,new-sample,true,5\nEXISTING,Existing sample,existing-sample,true,6\nBAD,,bad-category,nope,7\n";
         $this->from(route('mboq.configuration'))->post(route('catalog.categories.csv-import'), ['file' => UploadedFile::fake()->createWithContent('categories.csv', $categoryCsv)])
             ->assertRedirect(route('mboq.configuration'))
             ->assertSessionHas('csv_summary', fn (array $summary): bool => $summary['imported'] === 1 && $summary['failed'] === 1 && $summary['skipped'] === 1);
-        $this->assertDatabaseHas('mboq_categories', ['slug' => 'new-sample', 'is_active' => true]);
+        $this->assertDatabaseHas('mboq_categories', ['code' => 'NEW-SAMPLE', 'slug' => 'new-sample', 'is_active' => true]);
 
         BillingUnit::query()->create(['code' => 'EA', 'label' => 'Each']);
         $unitCsv = "code,label,is_active\nBOX,Box,true\nEA,Each,true\n\n";

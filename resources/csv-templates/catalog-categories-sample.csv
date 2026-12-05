@@ -1,2 +1,2 @@
-name,slug,is_active,sort_order
-Example Category,example-category,true,50
+code,name,slug,is_active,sort_order
+EXAMPLE-CATEGORY,Example Category,example-category,true,50
