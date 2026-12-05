@@ -129,7 +129,9 @@ class CatalogManager extends Component
         }
         $attributes = collect($validated)->map(fn ($value) => $value === '' ? null : $value)->all();
         $item = $this->editingId ? MboqItem::active()->findOrFail($this->editingId) : null;
-        $attributes['custom_fields'] = $modules->validatedValues('mboq_items', $this->customValues, $item?->custom_fields ?? []);
+        $activeCustomFields = $modules->fields('mboq_items');
+        $customInput = array_intersect_key($this->customValues, $activeCustomFields);
+        $attributes['custom_fields'] = $modules->validatedValues('mboq_items', $customInput, $item?->custom_fields ?? []);
         DB::transaction(function () use ($catalog, $attributes, $item, $initialRate): void {
             $saved = $catalog->saveItem($attributes, $item);
             if (! $item && filled($initialRate)) {

@@ -160,6 +160,47 @@ class QuotationWorkflowTest extends TestCase
         self::assertDatabaseHas('quotation_families', ['client_id' => $client->id]);
     }
 
+    public function test_configured_required_quotation_fields_are_autosaved_and_snapshotted_on_commit(): void
+    {
+        $fieldId = 'a1b2c3d4e5f6';
+        app(\App\Services\ModuleConfigurationService::class)->update('quotations', [
+            'label' => 'Quotations',
+            'description' => 'Quotation form test.',
+            'is_enabled' => true,
+            'custom_fields' => [[
+                'id' => $fieldId,
+                'label' => 'Project code',
+                'type' => 'text',
+                'required' => true,
+                'options' => [],
+            ]],
+        ]);
+
+        $component = Livewire::actingAs($this->creator)->test(\App\Livewire\QuotationEditor::class)
+            ->assertSee('Project code *')
+            ->set('clientSearch', $this->client->company_name)
+            ->call('selectExistingClient', $this->client->id)
+            ->set('customValues.'.$fieldId, 'PRJ-TEST-01')
+            ->set('payload.lines', [[
+                'mboq_item_id' => $this->item->id,
+                'item_code' => $this->item->item_code,
+                'title' => $this->item->title,
+                'description' => $this->item->description,
+                'category_name' => $this->item->category->name,
+                'unit_name' => $this->item->unit->name,
+                'rate_approval_status' => $this->item->approval_status,
+                'quantity' => '1.0000',
+                'selling_rate' => '100.0000',
+                'custom_values' => [],
+                'custom_images' => [],
+            ]]);
+
+        $component->call('saveQuotation')->assertRedirect();
+        $revision = QuotationRevision::query()->whereHas('family', fn ($query) => $query->where('client_id', $this->client->id))->firstOrFail();
+        self::assertSame('PRJ-TEST-01', $revision->custom_fields[$fieldId]);
+        $this->get(route('quotations.show', $revision))->assertOk()->assertSee('Project code')->assertSee('PRJ-TEST-01');
+    }
+
     public function test_locked_item_rate_blocks_quote_commit_without_partial_writes(): void
     {
         $this->item->update(['rate_locked' => true]);

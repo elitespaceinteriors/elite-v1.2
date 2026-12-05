@@ -6,11 +6,13 @@ use App\Models\ApplicationModule;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Str;
 
 final class ModuleConfigurationService
 {
+    private const CUSTOM_FIELD_MODULES = ['mboq_items', 'clients', 'quotations'];
     /** @var array<string, array{label:string,description:string,path:string,fields:array<string,array{label:string,type:string,required?:bool,options?:array}>}> */
     private const MODULES = [
         'mboq_items' => ['label' => 'MBOQ Items', 'description' => 'Master item catalog, rates, and item forms.', 'path' => '/mboq', 'fields' => [
@@ -46,6 +48,7 @@ final class ModuleConfigurationService
                 'path' => $defaults['path'],
                 'is_enabled' => $row?->is_enabled ?? true,
                 'fields' => [...$this->builtinFields($key, $defaults['fields']), ...$this->normalizeFields($custom)],
+                'custom_fields_supported' => in_array($key, self::CUSTOM_FIELD_MODULES, true),
             ];
         }
         return $modules;
@@ -57,10 +60,22 @@ final class ModuleConfigurationService
         return ApplicationModule::query()->find($module)?->is_enabled ?? true;
     }
 
+    public function moduleForPath(string $path): ?string
+    {
+        $path = '/'.ltrim($path, '/');
+        foreach (self::MODULES as $key => $module) {
+            if ($path === $module['path'] || str_starts_with($path, rtrim($module['path'], '/').'/')) {
+                return $key;
+            }
+        }
+        return null;
+    }
+
     /** @return array<string, array{id:string,label:string,type:string,required:bool,options:array<string>}> */
     public function fields(string $module): array
     {
         abort_unless(array_key_exists($module, self::MODULES), 404);
+        if (! in_array($module, self::CUSTOM_FIELD_MODULES, true)) return [];
         return $this->normalizeFields(ApplicationModule::query()->find($module)?->custom_fields ?? []);
     }
 
@@ -74,12 +89,12 @@ final class ModuleConfigurationService
                 'textarea' => ['nullable', 'string', 'max:5000'],
                 'number' => ['nullable', 'numeric', 'between:-999999999,999999999'],
                 'date' => ['nullable', 'date_format:Y-m-d'],
-                'select' => ['nullable', 'string', 'in:'.implode(',', $field['options'])],
+                'select' => ['nullable', 'string', Rule::in($field['options'])],
                 'checkbox' => ['nullable', 'boolean'],
                 default => ['nullable', 'string', 'max:1000'],
             };
             if ($field['required'] && $enforceRequired) {
-                $rules[$key][0] = 'required';
+                $rules[$key][0] = $field['type'] === 'checkbox' ? 'accepted' : 'required';
             }
         }
         return $rules;
@@ -122,6 +137,10 @@ final class ModuleConfigurationService
             'custom_fields.*.options' => ['nullable', 'array', 'max:30'],
             'custom_fields.*.options.*' => ['required', 'string', 'max:120'],
         ])->validate();
+
+        if (! in_array($module, self::CUSTOM_FIELD_MODULES, true) && $changes['custom_fields'] !== []) {
+            throw ValidationException::withMessages(['custom_fields' => 'Custom fields are not supported by this module yet.']);
+        }
 
         $fields = [];
         foreach ($changes['custom_fields'] as $field) {

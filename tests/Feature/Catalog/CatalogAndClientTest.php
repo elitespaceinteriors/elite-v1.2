@@ -3,6 +3,7 @@
 namespace Tests\Feature\Catalog;
 
 use App\Models\BillingUnit;
+use App\Models\ApplicationModule;
 use App\Models\Client;
 use App\Models\MboqCategory;
 use App\Models\MboqItem;
@@ -158,6 +159,62 @@ class CatalogAndClientTest extends TestCase
             'category_id' => $category->id, 'unit_id' => $unit->id,
             'description' => 'Updated synthetic specification', 'internal_notes' => 'Updated synthetic note',
         ]);
+    }
+
+    public function test_initial_item_rate_is_recorded_as_a_pending_review_proposal(): void
+    {
+        $this->actingAs($this->userWith(['mboq.items.create', 'mboq.rates.edit']));
+        Livewire::test(CatalogManager::class)
+            ->call('startCreate')
+            ->set('item_code', 'SYN-RATE-NEW')
+            ->set('title', 'Synthetic item with initial rate')
+            ->set('initial_rate', '125.5000')
+            ->call('save')
+            ->assertSee('sent for review');
+
+        $item = MboqItem::query()->where('item_code', 'SYN-RATE-NEW')->firstOrFail();
+        $this->assertSame('pending', $item->approval_status);
+        $this->assertNull($item->reviewed_rate);
+        $this->assertDatabaseHas('item_rate_history', [
+            'mboq_item_id' => $item->id, 'rate_type' => 'reviewed', 'new_rate' => '125.5000', 'review_status' => 'pending',
+        ]);
+    }
+
+    public function test_users_without_rate_edit_cannot_submit_an_initial_rate(): void
+    {
+        $this->actingAs($this->userWith(['mboq.items.create']));
+        Livewire::test(CatalogManager::class)
+            ->call('startCreate')
+            ->set('item_code', 'SYN-RATE-FORBIDDEN')
+            ->set('title', 'Synthetic restricted rate')
+            ->set('initial_rate', '12.0000')
+            ->call('save')
+            ->assertForbidden();
+
+        $this->assertDatabaseMissing('mboq_items', ['item_code' => 'SYN-RATE-FORBIDDEN']);
+    }
+
+    public function test_configured_custom_item_fields_render_validate_and_persist_on_create_and_edit(): void
+    {
+        $fieldId = 'a1b2c3d4e5f6';
+        ApplicationModule::query()->create([
+            'module_key' => 'mboq_items', 'label' => 'MBOQ Items', 'description' => 'Synthetic test configuration',
+            'is_enabled' => true, 'custom_fields' => [$fieldId => ['id' => $fieldId, 'label' => 'Finish code', 'type' => 'text', 'required' => true, 'options' => []]],
+        ]);
+        $this->actingAs($this->userWith(['mboq.items.view', 'mboq.items.create', 'mboq.items.update']));
+        $component = Livewire::test(CatalogManager::class)
+            ->call('startCreate')
+            ->assertSee('Finish code')
+            ->set('item_code', 'SYN-CUSTOM-FIELD')
+            ->set('title', 'Synthetic custom field item')
+            ->set('customValues.'.$fieldId, 'MATTE-WHITE')
+            ->call('save');
+
+        $item = MboqItem::query()->where('item_code', 'SYN-CUSTOM-FIELD')->firstOrFail();
+        $this->assertSame('MATTE-WHITE', $item->custom_fields[$fieldId]);
+        $component->call('startEdit', $item->id)->assertSet('customValues.'.$fieldId, 'MATTE-WHITE')
+            ->set('customValues.'.$fieldId, 'SATIN-BLACK')->call('save');
+        $this->assertSame('SATIN-BLACK', $item->fresh()->custom_fields[$fieldId]);
     }
 
     public function test_mboq_listing_links_each_requested_cell_to_the_item_details_without_an_actions_column(): void

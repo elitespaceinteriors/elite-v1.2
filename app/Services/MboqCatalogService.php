@@ -16,7 +16,7 @@ class MboqCatalogService
         abort_unless(auth()->user()?->hasPermission($permission), 403);
 
         return DB::transaction(function () use ($attributes, $item): MboqItem {
-            $before = $item?->only(['item_code', 'legacy_identifier', 'title', 'description', 'category_id', 'unit_id', 'internal_notes']);
+            $before = $item?->only(['item_code', 'legacy_identifier', 'title', 'description', 'category_id', 'unit_id', 'internal_notes', 'custom_fields']);
             $record = $item ? MboqItem::query()->lockForUpdate()->findOrFail($item->id) : new MboqItem();
             if (! $item) {
                 $record->created_by = auth()->id();
@@ -26,7 +26,7 @@ class MboqCatalogService
             $record->updated_by = auth()->id();
             $record->save();
 
-            $this->audit($item ? 'mboq.item.updated' : 'mboq.item.created', $record, $before ?? [], $record->only(['item_code', 'legacy_identifier', 'title', 'description', 'category_id', 'unit_id', 'internal_notes']));
+            $this->audit($item ? 'mboq.item.updated' : 'mboq.item.created', $record, $before ?? [], $record->only(['item_code', 'legacy_identifier', 'title', 'description', 'category_id', 'unit_id', 'internal_notes', 'custom_fields']));
 
             return $record;
         });

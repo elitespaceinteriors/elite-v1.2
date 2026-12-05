@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Models\Client;
 use App\Services\ClientDirectoryService;
+use App\Services\ModuleConfigurationService;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
@@ -22,6 +23,8 @@ class ClientManager extends Component
     public string $site_address = '';
     public string $gstin = '';
     public string $internal_remarks = '';
+    /** @var array<string, mixed> */
+    public array $customValues = [];
     /** @var list<array{id:?int,name:string,email:string,phone:string,is_primary:bool,notes:string}> */
     public array $contacts = [];
     /** @var list<array{id:int,name:string,gstin:?string}> */
@@ -61,6 +64,7 @@ class ClientManager extends Component
         $this->site_address = $client->site_address ?? '';
         $this->gstin = $client->gstin ?? '';
         $this->internal_remarks = $client->internal_remarks ?? '';
+        $this->customValues = $client->custom_fields ?? [];
         $this->contacts = $client->contacts->map(fn ($contact): array => [
             'id' => $contact->id, 'name' => $contact->name, 'email' => $contact->email ?? '',
             'phone' => $contact->phone ?? '', 'is_primary' => $contact->is_primary,
@@ -83,7 +87,7 @@ class ClientManager extends Component
         $this->contacts = array_values($this->contacts);
     }
 
-    public function save(ClientDirectoryService $directory): void
+    public function save(ClientDirectoryService $directory, ModuleConfigurationService $configuration): void
     {
         Gate::authorize('clients.manage');
         $this->gstin = mb_strtoupper(trim($this->gstin));
@@ -102,7 +106,9 @@ class ClientManager extends Component
             'contacts.*.notes' => ['nullable', 'string', 'max:2000'],
         ]);
         $record = $this->editingId ? Client::findOrFail($this->editingId) : null;
+        $customFields = $configuration->validatedValues('clients', $this->customValues, $record?->custom_fields ?? []);
         $attributes = collect($data)->only(['company_name', 'billing_address', 'site_address', 'gstin', 'internal_remarks'])->map(fn ($value) => $value === '' ? null : $value)->all();
+        $attributes['custom_fields'] = $customFields;
         $contacts = collect($data['contacts'] ?? [])->filter(fn (array $contact): bool => filled($contact['name'] ?? null))->values()->all();
         $this->duplicateCandidates = $directory->likelyDuplicates($attributes['company_name'], $attributes['gstin'] ?? null, $record?->id);
         $directory->save($attributes, $contacts, $record);
@@ -130,11 +136,11 @@ class ClientManager extends Component
                         ->orWhereHas('contacts', fn ($contacts) => $contacts->where('name', 'like', $needle)->orWhere('email', 'like', $needle));
                 });
             })->orderBy('company_name')->paginate(25);
-        return view('livewire.client-manager', ['clients' => $clients])->layout('components.layouts.app', ['title' => 'Clients']);
+        return view('livewire.client-manager', ['clients' => $clients, 'customFields' => app(ModuleConfigurationService::class)->fields('clients')])->layout('components.layouts.app', ['title' => 'Clients']);
     }
 
     private function resetForm(): void
     {
-        $this->reset(['editingId', 'company_name', 'billing_address', 'site_address', 'gstin', 'internal_remarks', 'contacts', 'duplicateCandidates']);
+        $this->reset(['editingId', 'company_name', 'billing_address', 'site_address', 'gstin', 'internal_remarks', 'contacts', 'duplicateCandidates', 'customValues']);
     }
 }

@@ -36,6 +36,7 @@ final class ModuleManager extends Component
     public function addField(): void
     {
         Gate::authorize('administration.system.manage');
+        abort_unless(in_array($this->selectedModuleKey, ['mboq_items', 'clients', 'quotations'], true), 403);
         $validated = $this->validate([
             'newFieldLabel' => ['required', 'string', 'min:2', 'max:120'],
             'newFieldType' => ['required', 'in:text,textarea,number,date,select,checkbox'],
@@ -61,6 +62,7 @@ final class ModuleManager extends Component
     public function removeField(int $index): void
     {
         Gate::authorize('administration.system.manage');
+        abort_unless(in_array($this->selectedModuleKey, ['mboq_items', 'clients', 'quotations'], true), 403);
         abort_unless(isset($this->form['custom_fields'][$index]), 404);
         array_splice($this->form['custom_fields'], $index, 1);
     }
@@ -113,6 +115,7 @@ final class ModuleManager extends Component
         $module = $catalog[$this->selectedModuleKey] ?? reset($catalog);
         $stored = ApplicationModule::query()->find($this->selectedModuleKey);
         $fields = is_array($stored?->custom_fields) ? $stored->custom_fields : [];
+        if (! in_array($this->selectedModuleKey, ['mboq_items', 'clients', 'quotations'], true)) $fields = [];
         $this->form = [
             'label' => $module['label'], 'description' => $module['description'],
             'is_enabled' => (bool) $module['is_enabled'],

@@ -62,6 +62,7 @@ class QuotationEditor extends Component
 
     public function updatedPayload(): void
     {
+        if (array_key_exists('custom_fields', $this->payload)) $this->payload['custom_fields'] = $this->activeCustomValues();
         $this->autosave();
     }
 
@@ -348,25 +349,24 @@ class QuotationEditor extends Component
         }
         $validated = validator(['name' => $name], ['name' => ['required', 'string', 'max:180']])->validate();
         $companyName = preg_replace('/\s+/', ' ', trim($validated['name']));
-        $client = Client::query()->where('is_active', true)->whereRaw('LOWER(TRIM(company_name)) = ?', [mb_strtolower($companyName)])->first();
+        $canCreate = $createIfMissing && auth()->user()->hasPermission('clients.manage');
+        $client = DB::transaction(function () use ($companyName, $canCreate): ?Client {
+            $existing = Client::withTrashed()->whereRaw('LOWER(TRIM(company_name)) = ?', [mb_strtolower($companyName)])->lockForUpdate()->first();
+            if ($existing) return $existing->is_active && ! $existing->trashed() ? $existing : null;
+            if (! $canCreate) return null;
 
+            $record = Client::query()->create([
+                'company_name' => $companyName,
+                'is_active' => true,
+                'created_by' => auth()->id(),
+                'updated_by' => auth()->id(),
+            ]);
+            app(\App\Services\AuditLogger::class)->record('client.created_from_quotation', $record, [], ['company_name' => $record->company_name]);
+            return $record;
+        });
         if (! $client) {
-            if (! $createIfMissing || ! auth()->user()->hasPermission('clients.manage')) {
-                $this->addError('client_id', 'Choose an existing client or ask an administrator to create one.');
-                return;
-            }
-            $client = DB::transaction(function () use ($companyName): Client {
-                $existing = Client::query()->whereRaw('LOWER(TRIM(company_name)) = ?', [mb_strtolower($companyName)])->lockForUpdate()->first();
-                if ($existing) return $existing;
-                $record = Client::query()->create([
-                    'company_name' => $companyName,
-                    'is_active' => true,
-                    'created_by' => auth()->id(),
-                    'updated_by' => auth()->id(),
-                ]);
-                app(\App\Services\AuditLogger::class)->record('client.created_from_quotation', $record, [], ['company_name' => $record->company_name]);
-                return $record;
-            });
+            $this->addError('client_id', 'A matching client is unavailable, or you do not have permission to create one. Ask an administrator to review the client record.');
+            return;
         }
 
         $this->payload['client_id'] = $client->id;

@@ -13,6 +13,7 @@ return new class extends Migration
             $table->string('label', 120);
             $table->text('description')->nullable();
             $table->boolean('is_enabled')->default(true)->index();
+            $table->json('field_settings')->nullable();
             $table->json('custom_fields')->nullable();
             $table->foreignId('updated_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();

@@ -12,10 +12,10 @@ final class ApplicationModule extends Model
 
     protected $keyType = 'string';
 
-    protected $fillable = ['module_key', 'label', 'description', 'is_enabled', 'custom_fields', 'updated_by'];
+    protected $fillable = ['module_key', 'label', 'description', 'is_enabled', 'field_settings', 'custom_fields', 'updated_by'];
 
     protected function casts(): array
     {
-        return ['is_enabled' => 'boolean', 'custom_fields' => 'array'];
+        return ['is_enabled' => 'boolean', 'field_settings' => 'array', 'custom_fields' => 'array'];
     }
 }

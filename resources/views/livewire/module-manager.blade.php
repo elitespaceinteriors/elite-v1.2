@@ -28,6 +28,9 @@
                     <label class="module-enabled-toggle"><input type="checkbox" wire:model="form.is_enabled"><span><strong>Module enabled</strong><small>Disabled modules are blocked server-side. Existing records are retained.</small></span></label>
 
                     <div class="module-fields-heading"><div><h3>Custom form fields</h3><p class="help-text">These values are stored with the record. Quotation values are included in each saved revision snapshot.</p></div></div>
+                    @if(! $modules[$selectedModuleKey]['custom_fields_supported'])
+                        <p class="notice notice-info">Custom fields are not enabled for this module yet. No custom fields can be added until its forms support validation and persistence.</p>
+                    @else
                     @error('form.custom_fields')<div class="field-error">{{ $message }}</div>@enderror
                     @forelse($form['custom_fields'] as $index => $field)
                         <div class="module-field-row" wire:key="custom-field-{{ $field['id'] }}">
@@ -49,6 +52,7 @@
                         <button type="button" class="button button-secondary" wire:click="addField">Add field</button>
                     </div>
                     @error('newFieldLabel')<span class="field-error">{{ $message }}</span>@enderror @error('newFieldType')<span class="field-error">{{ $message }}</span>@enderror @error('newFieldOptions')<span class="field-error">{{ $message }}</span>@enderror
+                    @endif
                     <div class="module-editor-footer"><button class="button button-primary" type="submit">Save module and form</button></div>
                 </form>
             </section>

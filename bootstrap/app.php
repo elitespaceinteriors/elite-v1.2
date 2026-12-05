@@ -4,6 +4,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use App\Http\Middleware\EnsureApprovedAccount;
+use App\Http\Middleware\EnsureApplicationModuleEnabled;
 use App\Http\Middleware\RequestCorrelationId;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Http\Request;
@@ -23,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias(['approved' => EnsureApprovedAccount::class]);
         $middleware->append(RequestCorrelationId::class);
         $middleware->append(SecurityHeaders::class);
+        $middleware->append(EnsureApplicationModuleEnabled::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->dontFlash(['token', 'client_secret']);

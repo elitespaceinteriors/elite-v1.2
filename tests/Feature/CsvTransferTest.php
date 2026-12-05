@@ -41,6 +41,7 @@ class CsvTransferTest extends TestCase
             $response->assertOk()->assertHeader('content-type', 'text/csv; charset=UTF-8');
             $this->assertStringContainsString(',', $response->streamedContent());
         }
+        $this->assertStringContainsString('proposed_rate', $this->get(route('mboq.items.csv-sample'))->streamedContent());
 
         $item = MboqItem::query()->create(['item_code' => 'SYN-EXPORT-1', 'title' => 'Synthetic export row', 'historical_rate' => '42.5000']);
         $itemCsv = $this->get(route('mboq.items.csv-export'))->assertOk()->streamedContent();
@@ -77,14 +78,19 @@ class CsvTransferTest extends TestCase
     {
         $this->actingAs($this->admin());
         MboqItem::query()->create(['item_code' => 'SYN-DUP-1', 'title' => 'Existing synthetic item']);
-        $csv = "item_code,legacy_identifier,title,description,category_slug,unit_code,internal_notes\n"
-            .'SYN-NEW-1,,Synthetic new item,Imported description,,,Imported note' . "\n"
-            .'SYN-DUP-1,,Duplicate item,,,, ' . "\n"
-            ."SYN-BAD-1,,,,,,\n";
+        $csv = "item_code,legacy_identifier,title,description,category_slug,unit_code,internal_notes,proposed_rate\n"
+            .'SYN-NEW-1,,Synthetic new item,Imported description,,,Imported note,84.25' . "\n"
+            .'SYN-DUP-1,,Duplicate item,,,,,' . "\n"
+            ."SYN-BAD-1,,,,,,,\n";
         $response = $this->from(route('mboq.items'))->post(route('mboq.items.csv-import'), ['file' => UploadedFile::fake()->createWithContent('items.csv', $csv)]);
         $response->assertRedirect(route('mboq.items'));
         $response->assertSessionHas('csv_summary', fn (array $summary): bool => $summary['imported'] === 1 && $summary['failed'] === 1 && $summary['skipped'] === 1);
         $this->assertDatabaseHas('mboq_items', ['item_code' => 'SYN-NEW-1', 'approval_status' => 'pending', 'historical_rate' => null, 'reviewed_rate' => null]);
+        $importedItem = MboqItem::query()->where('item_code', 'SYN-NEW-1')->firstOrFail();
+        $this->assertDatabaseHas('item_rate_history', [
+            'mboq_item_id' => $importedItem->id, 'rate_type' => 'reviewed', 'new_rate' => '84.2500', 'review_status' => 'pending',
+        ]);
+        $this->assertNull($importedItem->reviewed_rate);
 
         $this->from(route('mboq.items'))->post(route('mboq.items.csv-import'), ['file' => UploadedFile::fake()->createWithContent('bad-header.csv', "item_code,title\nSYN-X,Short file\n")])->assertRedirect(route('mboq.items'))->assertSessionHasErrors('file');
     }
