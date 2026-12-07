@@ -88,12 +88,12 @@
 
             <section class="transfer-section" aria-labelledby="upload-title">
                 <div class="transfer-section-title transfer-section-title-row">
-                    <div><h3 id="upload-title">Upload a source file</h3><p>CSV only · maximum 10 MB · up to 5,000 non-empty rows. The first row is used for headers by default.</p></div>
+                    <div><h3 id="upload-title">Upload a source file</h3><p>CSV, XLS, XLSX, or XLSB · maximum 10 MB · up to 5,000 rows and 80 columns. Excel files are converted in your browser; the first worksheet is used, with the first row as headers by default.</p></div>
                     @if($module['sample'])<a class="button button-secondary" href="{{ route($module['sample']) }}"><span aria-hidden="true">↓</span> Download sample template</a>@endif
                 </div>
 
-                <div class="transfer-dropzone" x-data="{ dragging: false }" x-on:dragover.prevent="dragging = true" x-on:dragleave.prevent="dragging = false" x-on:drop.prevent="dragging = false; if ($event.dataTransfer.files.length) { $refs.csv.files = $event.dataTransfer.files; $refs.csv.dispatchEvent(new Event('change', { bubbles: true })); }" :class="dragging ? 'is-dragging' : ''">
-                    <input x-ref="csv" class="sr-only" id="wizard-csv-file" type="file" accept=".csv,text/csv" wire:model="upload" aria-label="Choose CSV file">
+                <div class="transfer-dropzone" x-data="dataTransferUpload($wire)" x-on:dragover.prevent="dragging = true" x-on:dragleave.prevent="dragging = false" x-on:drop.prevent="dragging = false; if ($event.dataTransfer.files.length) { $refs.csv.files = $event.dataTransfer.files; $refs.csv.dispatchEvent(new Event('change', { bubbles: true })); }" :class="dragging ? 'is-dragging' : ''">
+                    <input x-ref="csv" class="sr-only" id="wizard-csv-file" type="file" accept=".csv,.xls,.xlsx,.xlsb,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.binary.macroEnabled.12" x-on:change="handleFile($event)" aria-label="Choose CSV, XLS, XLSX, or XLSB file">
                     @if(!$upload)
                         <span class="transfer-upload-icon" aria-hidden="true">↑</span>
                         <strong>Drag and drop your {{ $module['name'] }} file here</strong>
@@ -102,13 +102,14 @@
                     @else
                         <div class="transfer-file-ready">
                             <span class="transfer-file-icon" aria-hidden="true">▤</span>
-                            <div><strong class="transfer-file-name">{{ $upload->getClientOriginalName() }}</strong><span>{{ number_format($upload->getSize() / 1024, 1) }} KB · {{ number_format($fileRowCount) }} non-empty data rows detected</span></div>
+                            <div><strong class="transfer-file-name">{{ $sourceFileName ?: $upload->getClientOriginalName() }}</strong><span>{{ number_format(($sourceFileSize ?: $upload->getSize()) / 1024, 1) }} KB · {{ number_format($fileRowCount) }} non-empty data rows detected</span></div>
                             <span class="transfer-status transfer-status-complete">Ready to map</span>
                             <button type="button" class="button button-quiet button-sm" wire:click="removeUpload">Remove file</button>
                             <button type="button" class="button button-secondary button-sm" x-on:click="$refs.csv.click()">Replace</button>
                         </div>
                     @endif
-                    <div wire:loading wire:target="upload" class="transfer-loading" role="status">Reading and checking CSV…</div>
+                    <div x-show="loading" class="transfer-loading" role="status" x-text="progress > 0 ? `Preparing and uploading file… ${progress}%` : 'Reading spreadsheet…'"></div>
+                    <p x-show="error" x-text="error" class="field-error" role="alert"></p>
                 </div>
                 @error('upload')<p class="field-error" role="alert">{{ $message }}</p>@enderror
                 @error('headerRow')<p class="field-error" role="alert">{{ $message }}</p>@enderror

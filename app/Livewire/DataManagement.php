@@ -37,6 +37,8 @@ final class DataManagement extends Component
     public string $moduleKey = 'mboq_items';
     public int $step = 1;
     public $upload = null;
+    public string $sourceFileName = '';
+    public int $sourceFileSize = 0;
     public int $fileRowCount = 0;
     public int $headerRow = 1;
     /** @var list<string> */
@@ -165,13 +167,13 @@ final class DataManagement extends Component
         if ($this->mode === 'import') {
             $this->assertCanImport();
             if ($this->step === 1) {
-                if (! $this->upload) throw ValidationException::withMessages(['upload' => 'Choose a CSV file before continuing.']);
+                if (! $this->upload) throw ValidationException::withMessages(['upload' => 'Choose a CSV, XLS, or XLSX file before continuing.']);
                 $this->inspectUpload();
             } elseif ($this->step === 2) {
                 $this->assertMappingReady($transfers);
             } elseif ($this->step === 3) {
                 $this->assertMappingReady($transfers);
-                $this->validationResult = $transfers->validateImport($this->moduleKey, $this->upload->getRealPath(), $this->headerRow, $this->mapping);
+                $this->validationResult = $transfers->validateImport($this->moduleKey, $this->upload->getRealPath(), $this->headerRow, $this->mapping, mb_strtolower($this->upload->getClientOriginalExtension()));
                 $this->previewFilter = 'all';
                 $this->previewSearch = '';
             }
@@ -315,7 +317,7 @@ final class DataManagement extends Component
         File::ensureDirectoryExists(dirname($stagedPath));
 
         try {
-            $transfers->writeMappedCsv($this->moduleKey, $this->upload->getRealPath(), $this->headerRow, $this->mapping, $stagedPath);
+            $transfers->writeMappedCsv($this->moduleKey, $this->upload->getRealPath(), $this->headerRow, $this->mapping, $stagedPath, mb_strtolower($this->upload->getClientOriginalExtension()));
             $uploadedFile = new \Illuminate\Http\UploadedFile($stagedPath, 'mapped-import.csv', 'text/csv', UPLOAD_ERR_OK, true);
             $request = Request::create('/internal/data-management/import', 'POST', [], [], ['file' => $uploadedFile], ['HTTP_REFERER' => route('admin.data-management')]);
             $session = app('session.store');
@@ -474,10 +476,11 @@ final class DataManagement extends Component
     {
         $this->assertCanImport();
         $this->validate(['upload' => ['required', 'file', 'max:'.DataTransferWizardService::MAX_FILE_KB]]);
-        if (mb_strtolower($this->upload->getClientOriginalExtension()) !== 'csv') {
-            throw ValidationException::withMessages(['upload' => 'This installation safely supports CSV files. XLSX is not available because no XLSX parser is installed.']);
+        $extension = mb_strtolower($this->upload->getClientOriginalExtension());
+        if (! in_array($extension, ['csv', 'xls', 'xlsx'], true)) {
+            throw ValidationException::withMessages(['upload' => 'Supported formats are CSV, XLS, and XLSX. XLSB workbooks are not supported by the installed reader.']);
         }
-        $parsed = app(DataTransferWizardService::class)->readCsv($this->upload->getRealPath(), $this->headerRow);
+        $parsed = app(DataTransferWizardService::class)->readImportFile($this->upload->getRealPath(), $extension, $this->headerRow);
         $this->sourceHeaders = $parsed['headers'];
         $this->sampleValues = $parsed['samples'];
         $this->fileRowCount = $parsed['total'];
@@ -489,7 +492,7 @@ final class DataManagement extends Component
 
     private function assertMappingReady(DataTransferWizardService $transfers): void
     {
-        abort_unless($this->upload, 409, 'Choose a CSV file first.');
+        abort_unless($this->upload, 409, 'Choose a CSV, XLS, or XLSX file first.');
         $allowed = array_column($transfers->importFields($this->moduleKey), 'key');
         $destinations = array_values(array_filter($this->mapping, static fn ($value): bool => $value !== 'skip'));
         $errors = [];
@@ -557,6 +560,8 @@ final class DataManagement extends Component
     private function clearImportState(): void
     {
         $this->upload = null;
+        $this->sourceFileName = '';
+        $this->sourceFileSize = 0;
         $this->fileRowCount = 0;
         $this->headerRow = 1;
         $this->sourceHeaders = [];
