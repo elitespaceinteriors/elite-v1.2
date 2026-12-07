@@ -18,6 +18,14 @@
 - **Local verification:** Vite build succeeded; browser check confirmed live search filtering, no editable item-code input, and the `Civil Works` → `CW` preview. Full PHPUnit suite passes (126 tests, 622 assertions) with WAMP PHP 8.3.37 using a temporary config that excludes the broken Xdebug DLL entry. The additive sequence migration was applied to the approved synthetic local MariaDB database at `127.0.0.1:3307/elitelocal`. No build archive or deployment was created.
 # Changelog
 
+## v1.2.9-b — 2026-12-07
+
+- Fixed import preview failures on legacy CSV files by normalizing Windows-1252 and BOM-marked UTF-16 content to UTF-8 before Livewire JSON serialization.
+- Added CSV, XLS, XLSX, and XLSB imports. Excel files are converted in the browser to UTF-8 CSV and still use the existing server-side mapping, dry-run validation, authorization, duplicate handling, and import rules.
+- Enforced worksheet limits of 5,000 rows and 80 columns and rejected formula cells before import.
+- **Verification:** XLS/XLSX/XLSB conversion, formula rejection, CSV encoding normalization and a browser XLSB dry run were verified locally. PHPUnit bootstrap remains blocked by the WAMP CLI `is_readable()` behavior; no production or stage data was changed.
+- Installable package: `build/elite-v1.2.9-b.zip`. No deployment was performed.
+
 ## v1.2.9-a — 2026-12-07
 
 - Optimized MBOQ CSV dry-run validation to bulk-resolve active category and billing-unit references in bounded chunks instead of querying once per row.

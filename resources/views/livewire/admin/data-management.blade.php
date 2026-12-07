@@ -97,7 +97,7 @@
                     @if(!$upload)
                         <span class="transfer-upload-icon" aria-hidden="true">↑</span>
                         <strong>Drag and drop your {{ $module['name'] }} file here</strong>
-                        <span class="help-text">CSV with a header row. Choose the header row below if the file has a title or notes above it.</span>
+                        <span class="help-text">Use a header row. Choose its row number below if the file has a title or notes above it.</span>
                         <button type="button" class="button button-primary" x-on:click="$refs.csv.click()">Browse computer</button>
                     @else
                         <div class="transfer-file-ready">
@@ -129,7 +129,7 @@
                     <div><h3>Match source columns to supported fields</h3><p>Automatic matches are suggestions. You can change any destination or ignore a column.</p></div>
                     <button type="button" class="button button-secondary" wire:click="autoMatch">Auto-match fields</button>
                 </div>
-                <div class="transfer-header-offset"><label class="field"><span class="field-label">Header row</span><input class="input" type="number" min="1" max="20" wire:model.blur="headerRow"></label><span class="help-text">File: <strong>{{ $upload?->getClientOriginalName() }}</strong> · {{ number_format($fileRowCount) }} data rows</span></div>
+                <div class="transfer-header-offset"><label class="field"><span class="field-label">Header row</span><input class="input" type="number" min="1" max="20" wire:model.blur="headerRow"></label><span class="help-text">File: <strong>{{ $sourceFileName ?: $upload?->getClientOriginalName() }}</strong> · {{ number_format($fileRowCount) }} data rows</span></div>
                 @error('mapping')<div class="notice notice-warning" role="alert">{{ $message }}</div>@enderror
                 <div class="transfer-table-wrap">
                     <table class="transfer-table">
