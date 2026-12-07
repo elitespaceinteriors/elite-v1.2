@@ -171,7 +171,9 @@ final class QuotationDraftService
             'custom_fields' => ['sometimes', 'array', 'max:30'],
             'custom_fields.*' => ['nullable'],
             'revision_reason' => ['nullable', 'string', 'max:500'],
-            'lines' => ['required', 'array', 'max:500'],
+            // Empty working drafts are valid and must remain saveable; committing
+            // still requires at least one complete line in QuotationWorkflowService.
+            'lines' => ['present', 'array', 'max:500'],
             'lines.*.mboq_item_id' => ['nullable', 'integer', 'exists:mboq_items,id'],
             'lines.*.source_line_id' => ['nullable', 'integer', 'exists:quotation_lines,id'],
             'lines.*.item_code' => ['nullable', 'string', 'max:80'],

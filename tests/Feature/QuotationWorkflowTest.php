@@ -119,6 +119,32 @@ class QuotationWorkflowTest extends TestCase
         self::assertSame($revision->id, QuotationDraft::query()->findOrFail($draftId)->committed_revision_id);
     }
 
+    public function test_quotation_create_reopens_the_last_accessible_draft_without_creating_another(): void
+    {
+        $draft = $this->drafts->create($this->creator);
+        $this->withSession(['quotation.last_opened_draft_id' => $draft->id]);
+
+        $component = Livewire::actingAs($this->creator)->test(\App\Livewire\QuotationEditor::class);
+
+        self::assertSame($draft->id, $component->get('draftId'));
+        self::assertSame(1, QuotationDraft::query()->whereNull('committed_revision_id')->count());
+    }
+
+    public function test_create_new_saves_the_current_draft_before_opening_a_new_one(): void
+    {
+        $draft = $this->drafts->create($this->creator);
+        $component = Livewire::actingAs($this->creator)->test(\App\Livewire\QuotationEditor::class, ['draftId' => $draft->id])
+            ->set('payload.project_name', 'Saved before next draft')
+            ->call('createNewDraft')
+            ->assertHasNoErrors();
+        $newDraft = QuotationDraft::query()->latest('id')->firstOrFail();
+        $component->assertRedirect(route('quotations.draft', $newDraft));
+
+        self::assertSame('Saved before next draft', $draft->fresh()->payload['project_name']);
+        self::assertSame(2, QuotationDraft::query()->whereNull('committed_revision_id')->count());
+        self::assertNotSame($draft->id, $newDraft->id);
+    }
+
     public function test_quotation_editor_uses_a_client_search_and_removes_redundant_scope_fields(): void
     {
         Livewire::actingAs($this->creator)->test(\App\Livewire\QuotationEditor::class)
@@ -339,6 +365,19 @@ class QuotationWorkflowTest extends TestCase
         self::assertNotNull($series->first_allocated_at);
         $this->expectException(ValidationException::class);
         app(\App\Services\QuotationNumberingService::class)->updateSeries($this->creator, $series, 'QT-NEW', 1, true);
+    }
+
+    public function test_only_approved_quotations_show_and_allow_document_downloads(): void
+    {
+        [, $revision] = $this->commitDraft();
+        $this->get(route('quotations.saved'))->assertOk()->assertDontSee('Download quotation');
+        $this->get(route('quotations.download', [$revision, 'pdf']))->assertForbidden();
+
+        $this->workflow->submitForReview($this->creator, $revision);
+        $approved = $this->workflow->approve($this->creator, $revision, 'Approved for the synthetic download test.');
+
+        $this->get(route('quotations.saved'))->assertOk()->assertSee('Download quotation');
+        $this->get(route('quotations.download', [$approved, 'pdf']))->assertOk();
     }
 
     public function test_customer_po_captures_exact_approved_revision_and_amendments_are_audited(): void
