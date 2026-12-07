@@ -10,6 +10,9 @@ use App\Models\PurchaseOrder;
 use App\Models\QuotationFamily;
 use App\Models\QuotationRevision;
 use App\Models\User;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Reader\IReadFilter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -196,12 +199,106 @@ final class DataTransferWizardService
         }
     }
 
+    /** @return array{headers:list<string>,samples:list<?string>,rows:list<list<?string>>,row_numbers:list<int>,total:int} */
+    public function readImportFile(string $path, string $extension, int $headerRow): array
+    {
+        $extension = mb_strtolower($extension);
+        if ($extension === 'csv') return $this->readCsv($path, $headerRow);
+        if (! in_array($extension, ['xls', 'xlsx'], true)) {
+            throw ValidationException::withMessages(['upload' => 'Supported formats are CSV, XLS, and XLSX. XLSB workbooks are not supported by the installed reader.']);
+        }
+        if ($headerRow < 1 || $headerRow > self::MAX_HEADER_ROW) throw ValidationException::withMessages(['headerRow' => 'Header row must be between 1 and '.self::MAX_HEADER_ROW.'.']);
+
+        try {
+            $reader = IOFactory::createReader($extension === 'xls' ? IOFactory::READER_XLS : IOFactory::READER_XLSX);
+            $reader->setReadDataOnly(true);
+            $reader->setReadEmptyCells(false);
+            $reader->setReadFilter(new class($headerRow) implements IReadFilter
+            {
+                public function __construct(private readonly int $headerRow) {}
+
+                public function readCell(string $columnAddress, int $row, string $worksheetName = ''): bool
+                {
+                    return $row <= $this->headerRow + DataTransferWizardService::MAX_ROWS + 1
+                        && Coordinate::columnIndexFromString($columnAddress) <= DataTransferWizardService::MAX_COLUMNS + 1;
+                }
+            });
+            $spreadsheet = $reader->load($path);
+        } catch (\Throwable $exception) {
+            report($exception);
+            throw ValidationException::withMessages(['upload' => 'The uploaded spreadsheet is invalid, damaged, or uses an unsupported workbook feature. Save it as XLS or XLSX and try again.']);
+        }
+
+        try {
+            $sheet = $spreadsheet->getActiveSheet();
+            $rawHeaders = [];
+            for ($column = 1; $column <= self::MAX_COLUMNS + 1; $column++) {
+                $cell = $sheet->getCell(Coordinate::stringFromColumnIndex($column).$headerRow);
+                if ($cell->getDataType() === \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_FORMULA) {
+                    throw ValidationException::withMessages(['upload' => 'Formula cells are not accepted. Replace formulas with their values before importing.']);
+                }
+                $rawHeaders[] = $this->spreadsheetValue($cell->getValue());
+            }
+            while ($rawHeaders !== [] && end($rawHeaders) === null) array_pop($rawHeaders);
+            if (count($rawHeaders) > self::MAX_COLUMNS) throw ValidationException::withMessages(['upload' => 'A spreadsheet can contain at most '.self::MAX_COLUMNS.' columns.']);
+            $headers = array_map(static fn ($cell, $index): string => $cell !== null && trim($cell) !== '' ? trim($cell) : 'Column '.($index + 1), $rawHeaders, array_keys($rawHeaders));
+            if ($headers === [] || count($headers) !== count(array_unique($headers))) {
+                throw ValidationException::withMessages(['upload' => 'The file must have between 1 and '.self::MAX_COLUMNS.' uniquely named columns. Rename blank or duplicate headers before continuing.']);
+            }
+
+            $samples = [];
+            $rows = [];
+            $rowNumbers = [];
+            $total = 0;
+            $lastRow = $headerRow + self::MAX_ROWS + 1;
+            for ($rowNumber = $headerRow + 1; $rowNumber <= $lastRow; $rowNumber++) {
+                $cells = [];
+                $nonEmpty = false;
+                for ($column = 1; $column <= count($headers) + 1; $column++) {
+                    $cell = $sheet->getCell(Coordinate::stringFromColumnIndex($column).$rowNumber);
+                    if ($cell->getDataType() === \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_FORMULA) {
+                        throw ValidationException::withMessages(['upload' => "Formula cells are not accepted (row {$rowNumber}). Replace formulas with their values before importing."]);
+                    }
+                    $value = $this->spreadsheetValue($cell->getValue());
+                    if ($column > count($headers) && $value !== null) {
+                        throw ValidationException::withMessages(['upload' => "Row {$rowNumber} contains data beyond the selected header columns."]);
+                    }
+                    if ($column <= count($headers)) {
+                        $cells[] = $value;
+                        $nonEmpty = $nonEmpty || $value !== null;
+                    }
+                }
+                if (! $nonEmpty) continue;
+                $total++;
+                if ($total > self::MAX_ROWS) throw ValidationException::withMessages(['upload' => 'An import can contain at most '.self::MAX_ROWS.' data rows.']);
+                $samples = $samples === [] ? $cells : $samples;
+                $rows[] = $cells;
+                $rowNumbers[] = $rowNumber;
+            }
+
+            return ['headers' => $headers, 'samples' => $samples, 'rows' => $rows, 'row_numbers' => $rowNumbers, 'total' => $total];
+        } finally {
+            $spreadsheet->disconnectWorksheets();
+        }
+    }
+
+    private function spreadsheetValue(mixed $value): ?string
+    {
+        if ($value === null) return null;
+        if (is_bool($value)) return $value ? '1' : '0';
+        if (is_int($value) || is_float($value)) return (string) $value;
+        if (! is_string($value)) throw ValidationException::withMessages(['upload' => 'The spreadsheet contains an unsupported cell value.']);
+        if (! mb_check_encoding($value, 'UTF-8')) throw ValidationException::withMessages(['upload' => 'The spreadsheet contains text that cannot be safely converted to UTF-8.']);
+        $value = trim($value);
+        return $value === '' ? null : $value;
+    }
+
     /** @param array<string, string> $mapping source column index => destination key or skip
      *  @return array{headers:list<string>,total:int,valid:int,warnings:int,duplicates:int,invalid:int,eligible:int,preview:list<array<string,mixed>>,errors:list<array{row:int,errors:list<string>}>}
      */
-    public function validateImport(string $module, string $path, int $headerRow, array $mapping): array
+    public function validateImport(string $module, string $path, int $headerRow, array $mapping, string $extension = 'csv'): array
     {
-        $parsed = $this->readCsv($path, $headerRow);
+        $parsed = $this->readImportFile($path, $extension, $headerRow);
         $fields = $this->importFields($module);
         $required = collect($fields)->filter(fn (array $field): bool => $field['required'])->pluck('key')->all();
         $destinations = array_values(array_filter($mapping, static fn ($key): bool => $key !== 'skip' && is_string($key)));
@@ -272,9 +369,9 @@ final class DataTransferWizardService
     }
 
     /** @param array<string, string> $mapping */
-    public function writeMappedCsv(string $module, string $sourcePath, int $headerRow, array $mapping, string $targetPath): void
+    public function writeMappedCsv(string $module, string $sourcePath, int $headerRow, array $mapping, string $targetPath, string $extension = 'csv'): void
     {
-        $parsed = $this->readCsv($sourcePath, $headerRow);
+        $parsed = $this->readImportFile($sourcePath, $extension, $headerRow);
         $expected = $this->expectedHeaders($module);
         $destination = fopen($targetPath, 'wb');
         if ($destination === false) throw new \RuntimeException('A private staging file could not be created.');

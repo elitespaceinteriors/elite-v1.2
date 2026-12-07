@@ -104,3 +104,10 @@
 - **Decision:** A blank or omitted item code creates a new MBOQ item with a category-based sequence. A supplied item code must identify an existing item; then non-empty mapped fields are applied only for users with item-update permission. Changed proposed rates create pending reviewed-rate history when the user can edit rates; approved rates remain untouched, and identical pending proposals are not added again. Repeated source codes in one upload are skipped after the first valid row.
 - **Reason:** Keep existing catalog data current while preserving authorization, generated item codes, rate approval and traceable proposal history.
 - **State:** Implemented and checked locally with focused SQLite tests and an unsaved browser preview. No build or deployment was produced.
+
+## D-021 — Data-transfer workbook formats and text encoding
+
+- **Decision:** Normalize uploaded CSV content to UTF-8 before storing parsed values in Livewire public state. Recognize UTF-8, UTF-8 BOM, UTF-16 LE/BE BOM, and Windows-1252 fallback; reject content that cannot be safely represented as UTF-8.
+- **Reason:** Livewire JSON serialization of legacy Windows-1252 CSV previews failed with `JsonException: Malformed UTF-8 characters` and produced a 500 before a useful validation result could be returned.
+- **State:** Implemented locally and verified by parsing and JSON-serializing a Windows-1252 sample with WAMP PHP 8.3.37. The automated test was added but PHPUnit could not bootstrap under the current WAMP CLI because PHP reports the existing Composer autoloader as unreadable.
+- **Pending:** XLS, XLSX, and XLSB support is not available. No spreadsheet reader dependency is installed or locked, and the current PHP reader registry has no XLSB format. Keep the UI restricted to CSV until suitable parsers are installed, reviewed, and verified with real format fixtures.
