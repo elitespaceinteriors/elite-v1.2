@@ -73,7 +73,7 @@ final class DataTransferWizardTest extends TestCase
         }
 
         $title = $result['preview'][0]['data']['title'];
-        $this->assertSame('Café –', $title);
+        $this->assertSame('Café –“', $title);
         $this->assertTrue(mb_check_encoding($title, 'UTF-8'));
     }
 

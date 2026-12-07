@@ -18,6 +18,19 @@
 - **Local verification:** Vite build succeeded; browser check confirmed live search filtering, no editable item-code input, and the `Civil Works` → `CW` preview. Full PHPUnit suite passes (126 tests, 622 assertions) with WAMP PHP 8.3.37 using a temporary config that excludes the broken Xdebug DLL entry. The additive sequence migration was applied to the approved synthetic local MariaDB database at `127.0.0.1:3307/elitelocal`. No build archive or deployment was created.
 # Changelog
 
+## v1.3.0 — 2026-12-07
+
+- `/quotations/create` resumes the user's last accessible working draft; **Create new** saves the current draft before opening a fresh one.
+- Working drafts show their quotation/revision number, use a full-row resume link, and support permission-controlled single and bulk deletion with icon actions.
+- Saved quotations use full-row links. Download actions and download endpoints are restricted to approved quotations.
+- Added `quotations.approve_own` and `quotations.drafts.delete` permissions. Self approval is enabled by the existing global setting or by the explicit self-approval grant.
+- Catalog rates and item approval now update atomically when a quotation is approved, with linked rate history; committing/saving a quotation no longer approves MBOQ rates.
+- Added inline quotation-item editing that prepares a new revision draft, preserving the previously committed revision.
+- Quotation lines are grouped by category, can be reordered with a drag handle, and use icon-only copy/remove controls.
+- Added category descriptions and snapshots. PDF, DOC and XLSX exports group line items by category, show the category description, hide item codes and place item descriptions below titles.
+- Moved feedback toasts to bottom-center and changed their duration to 3 seconds.
+- **No production build generated; no deployment performed.**
+
 ## v1.2.9-d — 2026-12-07
 
 - Fixed the Elite Space Interiors sidebar logo on root-level hosting deployments. The root Apache rewrite now serves public images from Laravel's `public/images` directory, alongside the existing built assets and metadata.

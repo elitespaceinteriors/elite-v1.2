@@ -1,5 +1,20 @@
 # Decision log
 
+## D-020 — Quotation approval updates catalog rates
+
+- **Decision:** Saving/committing a quotation does not approve MBOQ rates. Approval atomically approves linked catalog lines, updates their current rate and creates traceable rate-history entries. Custom non-catalog lines remain unapproved and retain the quotation warning.
+- **State:** Implemented in v1.3.0; feature tests verify that commit leaves rates pending and approval creates the approved rate-history link.
+
+## D-021 — Inline edits preserve committed quotation revisions
+
+- **Decision:** Editing items from a saved quotation prepares a new revision draft and opens the normal draft editor; it never mutates the committed revision.
+- **State:** Implemented in v1.3.0.
+
+## D-022 — Draft deletion access
+
+- **Decision:** Single and bulk draft deletion require `quotations.drafts.delete` and per-draft edit access; selected deletion is limited to 100 drafts per request.
+- **State:** Implemented in v1.3.0.
+
 ## D-001 — Clean Laravel redevelopment
 
 - **Decision:** Build a clean Laravel application. Treat `elite-mboq.md` as a workflow/UI reference only.

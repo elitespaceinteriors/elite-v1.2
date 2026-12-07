@@ -8,6 +8,8 @@ Route::middleware(['auth', 'approved'])->group(function (): void {
     Route::get('/quotations/create', QuotationEditor::class)->middleware('can:quotations.create')->name('quotations.create');
     Route::get('/quotations/drafts/{draftId}', QuotationEditor::class)->whereNumber('draftId')->name('quotations.draft');
     Route::get('/quotations/drafts', [QuotationController::class, 'drafts'])->name('quotations.drafts');
+    Route::delete('/quotations/drafts/bulk', [QuotationController::class, 'deleteDrafts'])->name('quotations.drafts.delete-bulk');
+    Route::delete('/quotations/drafts/{draftId}', [QuotationController::class, 'deleteDraft'])->whereNumber('draftId')->name('quotations.drafts.delete');
     Route::get('/quotations/saved', [QuotationController::class, 'index'])->middleware('can:quotations.access-register')->name('quotations.saved');
 
     Route::post('/quotations/{revision}/submit', [QuotationController::class, 'submit'])->whereNumber('revision')->name('quotations.submit');

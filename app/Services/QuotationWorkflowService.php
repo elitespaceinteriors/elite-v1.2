@@ -240,8 +240,6 @@ final class QuotationWorkflowService
             $this->access->assertMayView($user, $locked);
             $this->approvalPolicy->assertMayApprove($user, $locked);
             if ($locked->review_status !== 'submitted') abort(409, 'Only a submitted quotation can be approved.');
-            $hasUnapprovedRates = $locked->lines->contains(fn (QuotationLine $line): bool => $line->rate_approval_status !== 'approved');
-            $locked->has_unapproved_rates = $hasUnapprovedRates;
             $locked->review_status = 'approved';
             $locked->reviewed_by = $user->id;
             $locked->reviewed_at = now();
@@ -249,11 +247,12 @@ final class QuotationWorkflowService
             $locked->save();
             $mboqItemIds = $locked->lines->pluck('mboq_item_id')->filter()->map(fn ($id): int => (int) $id)->unique()->sort()->values();
             $items = $mboqItemIds->isEmpty() ? collect() : MboqItem::query()->with('latestApprovedRate')->whereIn('id', $mboqItemIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $currentRates = $items->mapWithKeys(fn (MboqItem $item): array => [$item->id => $item->approvedSellingRate()]);
             foreach ($locked->lines as $line) {
                 if (! $line->mboq_item_id) continue;
                 $item = $items->get((int) $line->mboq_item_id);
                 if (! $item || $item->archived_at !== null) continue;
-                $previousRate = $item->approvedSellingRate();
+                $previousRate = $currentRates->get($item->id);
                 $sameRate = $previousRate !== null && \Brick\Math\BigDecimal::of((string) $previousRate)->isEqualTo((string) $line->selling_rate);
                 if ($item->rate_locked && ! $sameRate) {
                     throw ValidationException::withMessages(['approval' => "Item {$item->item_code} has a manually locked rate that differs from this quotation."]);
@@ -271,7 +270,15 @@ final class QuotationWorkflowService
                         ['reviewed_rate' => $previousRate, 'approval_status' => $previousStatus],
                         ['reviewed_rate' => $item->reviewed_rate, 'approval_status' => 'approved', 'quotation_line_id' => $line->id, 'rate_history_id' => $rateHistory->id]);
                 }
+                if ($line->rate_approval_status !== 'approved') {
+                    $line->rate_approval_status = 'approved';
+                    $line->save();
+                }
+                $currentRates->put($item->id, (string) $line->selling_rate);
             }
+            $hasUnapprovedRates = $locked->lines->contains(fn (QuotationLine $line): bool => $line->rate_approval_status !== 'approved');
+            $locked->has_unapproved_rates = $hasUnapprovedRates;
+            $locked->save();
             $warning = $hasUnapprovedRates ? 'Warning: quotation approved with unapproved or custom rates.' : null;
             $locked->history()->create(['status_type' => 'review', 'from_status' => 'submitted', 'to_status' => 'approved', 'changed_by' => $user->id, 'remark' => trim(($comment ?? '').' '.$warning) ?: null]);
             $this->audit('quotation.approved', $locked, ['review_status' => 'submitted'], ['review_status' => 'approved', 'has_unapproved_rates' => $hasUnapprovedRates]);

@@ -39,13 +39,49 @@ class QuotationController extends Controller
         if (! auth()->user()->hasPermission('quotations.view_own') && ! auth()->user()->hasPermission('quotations.view_all')
             && ! auth()->user()->hasPermission('quotations.edit_own') && ! auth()->user()->hasPermission('quotations.edit_all')) abort(403);
         $user = auth()->user();
-        $query = QuotationDraft::query()->with(['client', 'creator'])->whereNull('committed_revision_id');
+        $query = QuotationDraft::query()->with(['client', 'creator', 'sourceRevision.family'])->whereNull('committed_revision_id');
         if (! $user->hasPermission('quotations.edit_all')) $query->where('created_by', $user->id);
         if (request()->filled('q')) {
             $term = trim((string) request()->query('q'));
             $query->whereHas('client', fn ($client) => $client->where('company_name', 'like', '%'.$term.'%'));
         }
         return response()->view('quotations.index', ['mode' => 'drafts', 'records' => $query->latest('updated_at')->paginate(25)->withQueryString()]);
+    }
+
+    public function deleteDraft(int $draftId, QuotationAccessService $access): RedirectResponse
+    {
+        abort_unless(auth()->user()->hasPermission('quotations.drafts.delete'), 403);
+        $draft = QuotationDraft::query()->whereNull('committed_revision_id')->findOrFail($draftId);
+        $access->assertMayEditDraft(auth()->user(), $draft);
+        $this->deleteDraftRecords(collect([$draft]));
+        if ((int) session('quotation.last_opened_draft_id') === $draft->id) session()->forget('quotation.last_opened_draft_id');
+        return back()->with('status', 'Working draft deleted.');
+    }
+
+    public function deleteDrafts(Request $request, QuotationAccessService $access): RedirectResponse
+    {
+        abort_unless(auth()->user()->hasPermission('quotations.drafts.delete'), 403);
+        $ids = $request->validate(['draft_ids' => ['required', 'array', 'min:1', 'max:100'], 'draft_ids.*' => ['required', 'integer', 'distinct']])['draft_ids'];
+        $drafts = QuotationDraft::query()->whereNull('committed_revision_id')->whereIn('id', $ids)->get();
+        abort_unless($drafts->count() === count($ids), 404);
+        foreach ($drafts as $draft) $access->assertMayEditDraft(auth()->user(), $draft);
+        $this->deleteDraftRecords($drafts);
+        if (in_array((int) session('quotation.last_opened_draft_id'), $drafts->modelKeys(), true)) session()->forget('quotation.last_opened_draft_id');
+        return back()->with('status', count($ids).' working draft(s) deleted.');
+    }
+
+    private function deleteDraftRecords(\Illuminate\Support\Collection $drafts): void
+    {
+        $paths = [];
+        foreach ($drafts as $draft) {
+            foreach (($draft->payload['lines'] ?? []) as $line) {
+                foreach (($line['custom_images'] ?? []) as $path) {
+                    if (is_string($path) && str_starts_with($path, 'private/quotation-drafts/'.$draft->id.'/')) $paths[] = $path;
+                }
+            }
+        }
+        \Illuminate\Support\Facades\DB::transaction(fn () => QuotationDraft::query()->whereIn('id', $drafts->modelKeys())->whereNull('committed_revision_id')->delete());
+        Storage::disk('local')->delete(array_values(array_unique($paths)));
     }
 
     public function show(QuotationRevision $revision, QuotationAccessService $access): Response
@@ -95,6 +131,7 @@ class QuotationController extends Controller
         abort_unless(auth()->user()->hasPermission('quotations.download'), 403);
         $access->assertMayView(auth()->user(), $revision);
         abort_if($revision->committed_at === null, 404);
+        abort_unless($revision->review_status === 'approved', 403, 'Only approved quotations can be downloaded.');
         $revision->load(['family', 'lines.customValues.column', 'customColumns']);
         foreach ($revision->lines as $line) {
             foreach ($line->customValues as $value) {
@@ -117,6 +154,7 @@ class QuotationController extends Controller
         abort_unless(auth()->user()->hasPermission('quotations.download'), 403);
         $access->assertMayView(auth()->user(), $revision);
         abort_if($revision->committed_at === null, 404);
+        abort_unless($revision->review_status === 'approved', 403, 'Only approved quotations can be downloaded.');
         abort_unless(in_array($format, ['doc', 'xlsx', 'pdf'], true), 404);
         if ($format === 'pdf') return $this->pdf($revision, $access);
 
@@ -142,16 +180,21 @@ class QuotationController extends Controller
             ['Date', $revision->quotation_date?->format('Y-m-d') ?? ''],
             [],
         ];
-        $headings = ['#', 'Item code', 'Item / specification', 'Description', 'Unit', 'Quantity', 'Rate', 'Amount'];
+        $headings = ['#', 'Item / specification', 'Unit', 'Quantity', 'Rate', 'Amount'];
         foreach ($revision->customColumns as $column) $headings[] = $column->label;
         $rows = [...$metadata, $headings];
-        foreach ($revision->lines as $index => $line) {
-            $row = [$index + 1, $line->item_code, $line->title, $line->description, $line->unit_name, $line->quantity, $line->selling_rate, $line->amount];
-            foreach ($revision->customColumns as $column) {
-                $value = $line->customValues->firstWhere('quotation_custom_column_id', $column->id);
-                $row[] = $column->value_type === 'image' ? ($value?->private_image_path ? 'Private image attached' : '') : ($value?->text_value ?? '');
+        $lineNumber = 0;
+        foreach ($revision->lines->groupBy(fn ($line) => $line->category_name ?: 'Uncategorized') as $category => $lines) {
+            $rows[] = [$category.($lines->first()->category_description ? ' — '.$lines->first()->category_description : '')];
+            foreach ($lines as $line) {
+                $lineNumber++;
+                $row = [$lineNumber, $line->title.($line->description ? "\n".$line->description : ''), $line->unit_name, $line->quantity, $line->selling_rate, $line->amount];
+                foreach ($revision->customColumns as $column) {
+                    $value = $line->customValues->firstWhere('quotation_custom_column_id', $column->id);
+                    $row[] = $column->value_type === 'image' ? ($value?->private_image_path ? 'Private image attached' : '') : ($value?->text_value ?? '');
+                }
+                $rows[] = $row;
             }
-            $rows[] = $row;
         }
         $rows[] = [];
         $rows[] = ['Subtotal', $revision->subtotal];

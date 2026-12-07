@@ -60,8 +60,22 @@ class QuotationWorkflowTest extends TestCase
         self::assertNotNull($revision->family->quotation_number);
         self::assertStringEndsWith('-R0', app(\App\Services\QuotationNumberingService::class)->display($revision->family, $revision->revision_number));
         self::assertTrue(BigDecimal::of((string) $revision->lines()->firstOrFail()->selling_rate)->isEqualTo('100'));
-        self::assertFalse($revision->has_unapproved_rates);
+        self::assertTrue($revision->has_unapproved_rates);
+        self::assertSame('pending', $revision->lines()->firstOrFail()->rate_approval_status);
+        self::assertNull($this->item->fresh()->reviewed_rate);
+        self::assertSame('pending', $this->item->fresh()->approval_status);
+        self::assertSame(0, $this->item->rates()->count());
+        $this->get(route('mboq.details', ['itemId' => $this->item->id]))
+            ->assertOk();
+        self::assertSame('100.00', (string) $revision->subtotal);
+        self::assertSame('18.00', (string) $revision->tax_amount);
+        self::assertSame('118.00', (string) $revision->grand_total);
+
+        $this->workflow->submitForReview($this->creator, $revision);
+        $reviewer = $this->makeUser(Role::query()->where('slug', 'super-administrator')->firstOrFail());
+        $revision = $this->workflow->approve($reviewer, $revision, 'Approve the synthetic quotation rates.');
         self::assertSame('approved', $revision->lines()->firstOrFail()->rate_approval_status);
+        self::assertFalse($revision->has_unapproved_rates);
         self::assertTrue(BigDecimal::of((string) $this->item->fresh()->reviewed_rate)->isEqualTo('100'));
         self::assertSame('approved', $this->item->fresh()->approval_status);
         $rateHistory = $this->item->rates()->where('review_status', 'approved')->firstOrFail();
@@ -71,9 +85,6 @@ class QuotationWorkflowTest extends TestCase
             ->assertOk()
             ->assertSee(route('quotations.show', $revision), false)
             ->assertSee($revision->family->quotation_number.'-R0');
-        self::assertSame('100.00', (string) $revision->subtotal);
-        self::assertSame('18.00', (string) $revision->tax_amount);
-        self::assertSame('118.00', (string) $revision->grand_total);
 
         // Changing the master item later cannot mutate this revision snapshot.
         $this->item->update(['title' => 'Changed master item', 'historical_rate' => '999.0000']);
@@ -116,7 +127,8 @@ class QuotationWorkflowTest extends TestCase
             ->assertDontSee('Inclusions / exclusions')
             ->assertDontSee('>Exclusions<')
             ->assertSee('Item / specification')
-            ->assertSee('Reviewed')
+            ->assertSee('Rate')
+            ->assertSee('State')
             ->assertSee('Add');
     }
 
@@ -285,6 +297,13 @@ class QuotationWorkflowTest extends TestCase
 
     public function test_pending_historical_rate_warns_and_policy_controls_issue_not_approval(): void
     {
+        // The seeded Super Administrator is granted self-approval. Remove that
+        // grant here so this test exercises the default-deny configuration.
+        $ownApprovalPermission = \App\Models\Permission::query()->where('key', 'quotations.approve_own')->firstOrFail();
+        Role::query()->where('slug', 'super-administrator')->firstOrFail()
+            ->permissions()->detach($ownApprovalPermission->id);
+        app(\App\Auth\PermissionResolver::class)->forget();
+
         [, $revision] = $this->commitDraft();
         $this->workflow->submitForReview($this->creator, $revision);
 
