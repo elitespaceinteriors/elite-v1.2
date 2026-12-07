@@ -18,6 +18,12 @@
 - **Local verification:** Vite build succeeded; browser check confirmed live search filtering, no editable item-code input, and the `Civil Works` → `CW` preview. Full PHPUnit suite passes (126 tests, 622 assertions) with WAMP PHP 8.3.37 using a temporary config that excludes the broken Xdebug DLL entry. The additive sequence migration was applied to the approved synthetic local MariaDB database at `127.0.0.1:3307/elitelocal`. No build archive or deployment was created.
 # Changelog
 
+## v1.2.9-d — 2026-12-07
+
+- Fixed the Elite Space Interiors sidebar logo on root-level hosting deployments. The root Apache rewrite now serves public images from Laravel's `public/images` directory, alongside the existing built assets and metadata.
+- **Verification:** The stage page rendered the logo element but reported a zero natural image width for `/images/elite-space-interiors-logo.jpeg`. The root rewrite omitted the `images/` path. Local rewrite/source and package audits passed; stage was not modified.
+- Installable package: `build/elite-v1.2.9-d.zip`. No deployment was performed.
+
 ## v1.2.9-c — 2026-12-07
 
 - Added bulk selection on the MBOQ catalog and a permission-checked **Add to quotation** action for selected items. Users choose an accessible working draft; each item is added with quantity 1 and its approved rate or historical fallback.
