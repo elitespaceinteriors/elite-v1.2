@@ -18,6 +18,12 @@
 - **Local verification:** Vite build succeeded; browser check confirmed live search filtering, no editable item-code input, and the `Civil Works` → `CW` preview. Full PHPUnit suite passes (126 tests, 622 assertions) with WAMP PHP 8.3.37 using a temporary config that excludes the broken Xdebug DLL entry. The additive sequence migration was applied to the approved synthetic local MariaDB database at `127.0.0.1:3307/elitelocal`. No build archive or deployment was created.
 # Changelog
 
+## v1.2.9 — 2026-12-07
+
+- Fixed recursive toast observation that could continuously create new notifications after success or info feedback, freezing the browser after an MBOQ item save.
+- Excluded generated toast UI from message collection while continuing to observe application feedback messages.
+- **Verification:** Saved an MBOQ item in the local Edge browser, confirmed the success message and responsive page, then restored and verified the original title. Built Vite assets successfully; no production database or deployment was used.
+
 ## v1.2.8 — 2026-12-05
 
 - Reduced repeated `system_settings` schema and row queries during request-time SMTP and cache configuration by sharing request-scoped settings reads.
