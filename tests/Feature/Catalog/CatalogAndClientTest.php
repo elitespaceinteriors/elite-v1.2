@@ -275,6 +275,8 @@ class CatalogAndClientTest extends TestCase
 
         $component = Livewire::test(CatalogConfiguration::class)
             ->assertDontSee('Category code *')
+            ->assertSee('wire:model="categoryName"', false)
+            ->assertDontSee('wire:model.live="categoryName"', false)
             ->set('categoryName', 'Synthetic new category')
             ->call('saveCategory')
             ->assertSee('Synthetic new category');

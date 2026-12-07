@@ -105,7 +105,6 @@ class CatalogConfiguration extends Component
             'categories' => MboqCategory::query()->orderBy('sort_order')->orderBy('name')->get(),
             'units' => BillingUnit::query()->orderBy('code')->get(),
             'formFields' => $formFields,
-            'categoryCodePreview' => filled($this->categoryName) ? app(CatalogCodeGenerator::class)->categoryCode($this->categoryName) : null,
         ])->layout('components.layouts.app', ['title' => 'Categories & units']);
     }
 }

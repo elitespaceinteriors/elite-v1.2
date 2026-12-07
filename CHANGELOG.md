@@ -21,6 +21,7 @@
 ## v1.2.8 — 2026-12-05
 
 - Reduced repeated `system_settings` schema and row queries during request-time SMTP and cache configuration by sharing request-scoped settings reads.
+- Changed the catalog-reference category editor to defer the name update until save, avoiding a full Livewire page refresh for every keystroke.
 - Preserve the configured local cache store when Redis is skipped or unavailable, instead of silently sending cache traffic to MySQL.
 - Clarified Hostinger database routing in the installer and deployment guide: applications and databases on the same Hostinger account should use `127.0.0.1:3306`; `srvNNNN.hstgr.io` is for connections from outside the hosting account.
 - Added regression coverage for settings-query reuse, cache fallback, and the Hostinger installation guidance.
