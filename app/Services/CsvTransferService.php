@@ -57,8 +57,8 @@ final class CsvTransferService
         }, $row);
     }
 
-    /** @param list<string> $expectedHeaders @param callable(array<string,string|null>):bool|string $saveRow @return array{imported:int,added:int,updated:int,failed:int,skipped:int,errors:list<array{row:int,message:string}>} */
-    public function import(UploadedFile $file, array $expectedHeaders, callable $saveRow): array
+    /** @param list<string> $expectedHeaders @param callable(array<string,string|null>):bool|string $saveRow @param list<string> $optionalHeaders @return array{imported:int,added:int,updated:int,failed:int,skipped:int,errors:list<array{row:int,message:string}>} */
+    public function import(UploadedFile $file, array $expectedHeaders, callable $saveRow, array $optionalHeaders = []): array
     {
         $stream = fopen($file->getRealPath(), 'rb');
         if ($stream === false) {
@@ -76,7 +76,13 @@ final class CsvTransferService
             $sortedExpected = $expectedHeaders;
             sort($sortedActual);
             sort($sortedExpected);
-            if (count(array_unique($headers)) !== count($headers) || $sortedActual !== $sortedExpected) {
+            $allowedHeaderSets = [$sortedExpected];
+            if ($optionalHeaders !== []) {
+                $withoutOptional = array_values(array_diff($sortedExpected, $optionalHeaders));
+                sort($withoutOptional);
+                $allowedHeaderSets[] = $withoutOptional;
+            }
+            if (count(array_unique($headers)) !== count($headers) || ! in_array($sortedActual, $allowedHeaderSets, true)) {
                 throw ValidationException::withMessages(['file' => 'CSV headers must match the downloaded sample template: '.implode(', ', $expectedHeaders).'.']);
             }
 

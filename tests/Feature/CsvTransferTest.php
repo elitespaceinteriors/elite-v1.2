@@ -83,7 +83,7 @@ class CsvTransferTest extends TestCase
             .',,Synthetic new item,Imported description,'.$category->slug.',,Imported note,84.25' . "\n"
             .'SYN-DUP-1,LEGACY-UPDATED,Updated existing item,Changed description,'.$category->slug.',,Changed note,99.5000' . "\n"
             .'syn-dup-1,,Repeated update must be ignored,,,,,100.0000' . "\n"
-            .'SYN-UNKNOWN-1,,Unknown item code must not create a record,,,,,\n'
+            .'SYN-UNKNOWN-1,,Unknown item code must not create a record,,,,,' . "\n"
             ."SYN-BAD-1,,,,,,,\n";
         $response = $this->from(route('mboq.items'))->post(route('mboq.items.csv-import'), ['file' => UploadedFile::fake()->createWithContent('items.csv', $csv)]);
         $response->assertRedirect(route('mboq.items'));
@@ -122,6 +122,19 @@ class CsvTransferTest extends TestCase
 
         $this->assertSame('Keep original title', $item->fresh()->title);
         $this->assertSame(0, $item->rates()->count());
+    }
+
+    public function test_item_import_without_an_item_code_column_creates_a_generated_item(): void
+    {
+        $this->actingAs($this->userWithPermissions(['mboq.items.create']));
+        $category = MboqCategory::query()->firstOrFail();
+        $csv = "legacy_identifier,title,description,category_slug,unit_code,internal_notes\n,Generated without source code,Imported description,{$category->slug},,Imported note\n";
+
+        $this->from(route('mboq.items'))->post(route('mboq.items.csv-import'), ['file' => UploadedFile::fake()->createWithContent('items-without-code.csv', $csv)])
+            ->assertRedirect(route('mboq.items'))
+            ->assertSessionHas('csv_summary', fn (array $summary): bool => $summary['added'] === 1 && $summary['updated'] === 0 && $summary['failed'] === 0);
+
+        $this->assertDatabaseHas('mboq_items', ['item_code' => 'CW-001', 'title' => 'Generated without source code', 'category_id' => $category->id]);
     }
 
     public function test_reference_imports_validate_and_skip_existing_keys(): void

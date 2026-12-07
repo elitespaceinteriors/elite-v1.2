@@ -79,6 +79,25 @@ final class DataTransferWizardTest extends TestCase
         $this->assertSame('Before', $existing->fresh()->title, 'Dry run must not change database records.');
     }
 
+    public function test_mboq_dry_run_accepts_blank_code_as_new_and_rejects_unmatched_nonblank_code(): void
+    {
+        $this->actingAs($this->admin());
+        $path = tempnam(sys_get_temp_dir(), 'elite-transfer-');
+        file_put_contents($path, "item_code,title\n,Generated item\nSYN-MISSING-CODE,Unmatched item\n");
+
+        try {
+            $result = app(DataTransferWizardService::class)->validateImport('mboq_items', $path, 1, [0 => 'item_code', 1 => 'title']);
+        } finally {
+            @unlink($path);
+        }
+
+        $this->assertSame(1, $result['valid']);
+        $this->assertSame(1, $result['invalid']);
+        $this->assertSame(1, $result['eligible']);
+        $this->assertSame('valid', $result['preview'][0]['status']);
+        $this->assertStringContainsString('Leave the item code blank', $result['preview'][1]['errors'][0]);
+    }
+
     public function test_confirmed_wizard_import_creates_new_pending_rate_item(): void
     {
         $this->actingAs($this->admin());

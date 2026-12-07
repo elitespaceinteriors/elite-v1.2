@@ -120,7 +120,7 @@ final class CsvTransferController extends Controller
             });
             if ($sourceCode !== null) $processedItemCodes[$sourceCode] = true;
             return $existing ? 'updated' : true;
-        });
+        }, ['item_code']);
         return back()->with('csv_summary', $summary)->with('csv_module', 'mboq_items');
     }
 
@@ -247,12 +247,12 @@ final class CsvTransferController extends Controller
         return back()->with('csv_summary', $summary)->with('csv_module', 'users');
     }
 
-    private function runImport(Request $request, CsvTransferService $csv, array $headers, callable $saveRow): array
+    private function runImport(Request $request, CsvTransferService $csv, array $headers, callable $saveRow, array $optionalHeaders = []): array
     {
         $request->validate(['file' => ['required', 'file', 'max:10240']]);
         $file = $request->file('file');
         if (mb_strtolower($file->getClientOriginalExtension()) !== 'csv') throw ValidationException::withMessages(['file' => 'Upload a .csv file.']);
-        return $csv->import($file, $headers, $saveRow);
+        return $csv->import($file, $headers, $saveRow, $optionalHeaders);
     }
 
     private function sample(string $filename): Response
