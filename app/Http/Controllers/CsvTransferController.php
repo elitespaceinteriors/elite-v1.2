@@ -69,6 +69,7 @@ final class CsvTransferController extends Controller
         if ($canProposeRate) $headers[] = 'proposed_rate';
         $processedItemCodes = [];
         $summary = $this->runImport($request, $csv, $headers, function (array $row) use ($csv, $catalog, $canProposeRate, &$processedItemCodes): bool|string {
+            if (filled($row['item_code'] ?? null)) $row['item_code'] = mb_strtoupper(trim($row['item_code']));
             if (filled($row['unit_code'] ?? null)) $row['unit_code'] = mb_strtoupper($row['unit_code']);
             $data = $csv->validateRow($row, [
                 'item_code' => ['required', 'string', 'max:80'],

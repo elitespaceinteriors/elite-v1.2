@@ -63,7 +63,7 @@ final class DataTransferWizardTest extends TestCase
         $existing = MboqItem::query()->create(['item_code' => 'SYN-WIZ-EXIST', 'title' => 'Before']);
         $this->actingAs($admin);
         $path = tempnam(sys_get_temp_dir(), 'elite-transfer-');
-        file_put_contents($path, "item_code,title\nSYN-WIZ-EXIST,After\nSYN-WIZ-EXIST,Repeated\n");
+        file_put_contents($path, "item_code,title\nSYN-WIZ-EXIST,After\nsyn-wiz-exist,Repeated\n");
 
         try {
             $result = app(DataTransferWizardService::class)->validateImport('mboq_items', $path, 1, [0 => 'item_code', 1 => 'title']);
