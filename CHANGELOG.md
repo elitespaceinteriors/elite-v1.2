@@ -21,7 +21,7 @@
 ## v1.2.9-a — 2026-12-07
 
 - Optimized MBOQ CSV dry-run validation to bulk-resolve active category and billing-unit references in bounded chunks instead of querying once per row.
-- **Verification:** A synthetic CSV at the 5,000-row limit passes with one lookup per repeated reference type. The focused Data Transfer Wizard suite passes 10 tests / 77 assertions. The fix is included in this package; no deployment was performed.
+- **Verification:** A synthetic CSV at the 5,000-row limit passes with one lookup per repeated reference type. The focused Data Transfer Wizard suite passes 10 tests / 77 assertions. Installable package: `build/elite-v1.2.9-a.zip`. No deployment was performed.
 
 ## v1.2.9 — 2026-12-07
 
