@@ -196,7 +196,9 @@ final class DataTransferWizardService
             $mappedRows[] = ['row' => $parsed['row_numbers'][$offset], 'shape_valid' => count($cells) === count($parsed['headers']), 'data' => $mapped];
         }
 
-        $existing = $this->existingKeys($module, array_column($mappedRows, 'data'));
+        $mappedData = array_column($mappedRows, 'data');
+        $existing = $this->existingKeys($module, $mappedData);
+        $referenceSets = $this->importReferenceSets($module, $mappedData);
         $seen = [];
         $valid = $warnings = $duplicates = $updates = $invalid = 0;
         $preview = [];
@@ -205,7 +207,7 @@ final class DataTransferWizardService
 
         foreach ($mappedRows as $entry) {
             $data = $this->normalizeImportRow($module, $entry['data']);
-            $rowErrors = $entry['shape_valid'] ? $this->validateImportRow($module, $data) : ['This row has a different number of columns than the selected header row.'];
+            $rowErrors = $entry['shape_valid'] ? $this->validateImportRow($module, $data, $referenceSets) : ['This row has a different number of columns than the selected header row.'];
             if ($rowErrors === [] && $module === 'mboq_items' && filled($data['item_code'] ?? null) && ! isset($existing[$data['item_code']])) {
                 $rowErrors[] = 'No existing MBOQ item matches this code. Leave the item code blank to create a new item.';
             }
@@ -367,6 +369,30 @@ final class DataTransferWizardService
         return array_fill_keys($found, true);
     }
 
+    /** @param list<array<string, ?string>> $rows @return array{category_slugs:array<string, bool>,unit_codes:array<string, bool>} */
+    private function importReferenceSets(string $module, array $rows): array
+    {
+        if ($module !== 'mboq_items') return ['category_slugs' => [], 'unit_codes' => []];
+
+        $categorySlugs = collect($rows)->pluck('category_slug')->filter()->unique()->values();
+        $unitCodes = collect($rows)->pluck('unit_code')->filter()->unique()->values();
+        $activeCategorySlugs = [];
+        $activeUnitCodes = [];
+
+        foreach ($categorySlugs->chunk(500) as $batch) {
+            foreach (MboqCategory::query()->where('is_active', true)->whereIn('slug', $batch)->pluck('slug') as $slug) {
+                $activeCategorySlugs[(string) $slug] = true;
+            }
+        }
+        foreach ($unitCodes->chunk(500) as $batch) {
+            foreach (BillingUnit::query()->where('is_active', true)->whereIn('code', $batch)->pluck('code') as $code) {
+                $activeUnitCodes[(string) $code] = true;
+            }
+        }
+
+        return ['category_slugs' => $activeCategorySlugs, 'unit_codes' => $activeUnitCodes];
+    }
+
     /** @return list<string> */
     private function rowDuplicateKeys(string $module, array $data): array
     {
@@ -384,10 +410,10 @@ final class DataTransferWizardService
     }
 
     /** @return list<string> */
-    private function validateImportRow(string $module, array $row): array
+    private function validateImportRow(string $module, array $row, array $referenceSets = []): array
     {
         $rules = match ($module) {
-            'mboq_items' => ['item_code' => ['nullable', 'string', 'max:80'], 'legacy_identifier' => ['nullable', 'string', 'max:180'], 'title' => ['required', 'string', 'max:240'], 'description' => ['nullable', 'string', 'max:10000'], 'category_slug' => ['nullable', 'string', 'max:140', 'exists:mboq_categories,slug,is_active,1'], 'unit_code' => ['nullable', 'string', 'max:24', 'exists:billing_units,code,is_active,1'], 'internal_notes' => ['nullable', 'string', 'max:5000'], 'proposed_rate' => ['nullable', 'numeric', 'min:0', 'decimal:0,4', 'max:99999999999999.9999']],
+            'mboq_items' => ['item_code' => ['nullable', 'string', 'max:80'], 'legacy_identifier' => ['nullable', 'string', 'max:180'], 'title' => ['required', 'string', 'max:240'], 'description' => ['nullable', 'string', 'max:10000'], 'category_slug' => ['nullable', 'string', 'max:140'], 'unit_code' => ['nullable', 'string', 'max:24'], 'internal_notes' => ['nullable', 'string', 'max:5000'], 'proposed_rate' => ['nullable', 'numeric', 'min:0', 'decimal:0,4', 'max:99999999999999.9999']],
             'catalog_categories' => ['code' => ['required', 'string', 'max:40', 'regex:/^[A-Za-z0-9][A-Za-z0-9_-]*$/'], 'name' => ['required', 'string', 'max:120'], 'slug' => ['nullable', 'string', 'max:140'], 'is_active' => ['nullable', 'boolean'], 'sort_order' => ['nullable', 'integer', 'min:0', 'max:4294967295']],
             'catalog_units' => ['code' => ['required', 'string', 'max:24'], 'label' => ['required', 'string', 'max:80'], 'is_active' => ['nullable', 'boolean']],
             'clients' => ['company_name' => ['required', 'string', 'max:180'], 'legacy_identifier' => ['nullable', 'string', 'max:180'], 'billing_address' => ['nullable', 'string', 'max:4000'], 'site_address' => ['nullable', 'string', 'max:4000'], 'gstin' => ['nullable', 'string', 'regex:/^[0-9A-Z]{15}$/'], 'internal_remarks' => ['nullable', 'string', 'max:5000'], 'contacts_json' => ['nullable', 'string', 'max:30000']],
@@ -397,6 +423,11 @@ final class DataTransferWizardService
 
         $validator = Validator::make($row, $rules);
         if ($validator->fails()) return $validator->errors()->all();
+
+        if ($module === 'mboq_items') {
+            if (filled($row['category_slug'] ?? null) && ! isset($referenceSets['category_slugs'][$row['category_slug']])) return ['The selected category is invalid or inactive.'];
+            if (filled($row['unit_code'] ?? null) && ! isset($referenceSets['unit_codes'][$row['unit_code']])) return ['The selected billing unit is invalid or inactive.'];
+        }
 
         if ($module === 'clients' && filled($row['contacts_json'] ?? null)) {
             $contacts = json_decode((string) $row['contacts_json'], true);

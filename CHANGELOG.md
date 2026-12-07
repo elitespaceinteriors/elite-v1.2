@@ -26,6 +26,7 @@
 - MBOQ CSV imports accept blank item codes for new items and assign the category sequence automatically. A supplied code must match an existing item to update; non-empty mapped catalog fields update only with item-update permission. Repeated rows in a file are skipped, and proposed rate changes are recorded as pending history without changing approved rates.
 - **Verification:** Saved an MBOQ item in the local Edge browser, confirmed the success message and responsive page, then restored and verified the original title. Built Vite assets successfully; no production database or deployment was used.
 - **v1.2.9 follow-up verification:** Local browser confirmed the item code on details and a read-only edit preview that changes from `PS-001` to `CW-001` when the category changes (unsaved). Focused catalog, import and wizard tests pass: 34 tests / 216 assertions; coverage includes generated-code adds with and without the item-code column, matching-code updates, unmatched codes, rate history, permissions and dry runs. Two sample-download tests remain blocked because WAMP PHP reports workspace files unreadable; no build was generated.
+- Optimized MBOQ dry-run validation to resolve active categories and billing units in chunked bulk queries instead of issuing database existence checks for every row. A synthetic maximum-size (5,000-row) CSV now validates with one query per reference type when values repeat; the wizard test suite passes 10 tests / 77 assertions.
 
 ## v1.2.8 — 2026-12-05
 

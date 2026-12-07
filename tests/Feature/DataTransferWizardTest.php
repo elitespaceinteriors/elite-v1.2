@@ -10,6 +10,8 @@ use App\Models\User;
 use App\Services\DataTransferWizardService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -96,6 +98,39 @@ final class DataTransferWizardTest extends TestCase
         $this->assertSame(1, $result['eligible']);
         $this->assertSame('valid', $result['preview'][0]['status']);
         $this->assertStringContainsString('Leave the item code blank', $result['preview'][1]['errors'][0]);
+    }
+
+    public function test_mboq_dry_run_validates_reference_fields_in_bulk_for_maximum_rows(): void
+    {
+        $this->actingAs($this->admin());
+        $category = \App\Models\MboqCategory::query()->where('is_active', true)->firstOrFail();
+        $unit = \App\Models\BillingUnit::query()->where('is_active', true)->firstOrFail();
+        $path = tempnam(sys_get_temp_dir(), 'elite-transfer-');
+        $stream = fopen($path, 'wb');
+        fputcsv($stream, ['title', 'category_slug', 'unit_code']);
+        for ($row = 1; $row <= DataTransferWizardService::MAX_ROWS; $row++) {
+            fputcsv($stream, ['Synthetic bulk validation item '.$row, $category->slug, $unit->code]);
+        }
+        fclose($stream);
+
+        $referenceQueries = ['mboq_categories' => 0, 'billing_units' => 0];
+        DB::listen(function (QueryExecuted $query) use (&$referenceQueries): void {
+            $sql = strtolower($query->sql);
+            foreach (array_keys($referenceQueries) as $table) {
+                if (str_contains($sql, $table) && str_contains($sql, ' in ')) $referenceQueries[$table]++;
+            }
+        });
+
+        try {
+            $result = app(DataTransferWizardService::class)->validateImport('mboq_items', $path, 1, [0 => 'title', 1 => 'category_slug', 2 => 'unit_code']);
+        } finally {
+            @unlink($path);
+        }
+
+        $this->assertSame(DataTransferWizardService::MAX_ROWS, $result['total']);
+        $this->assertSame(DataTransferWizardService::MAX_ROWS, $result['valid']);
+        $this->assertSame(1, $referenceQueries['mboq_categories']);
+        $this->assertSame(1, $referenceQueries['billing_units']);
     }
 
     public function test_confirmed_wizard_import_creates_new_pending_rate_item(): void
