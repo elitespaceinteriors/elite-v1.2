@@ -110,6 +110,17 @@ final class QuotationDraftService
     {
         $this->access->assertMayEditDraft($user, $draft);
         if ($draft->committed_revision_id !== null) abort(409, 'Committed quotation drafts are immutable.');
+        // Livewire updates bypass Laravel's HTTP empty-string normalization.
+        // Keep an intentionally blank draft rate nullable so it can be edited
+        // without sending an empty string to decimal comparison/calculation.
+        if (isset($payload['lines']) && is_array($payload['lines'])) {
+            foreach ($payload['lines'] as &$line) {
+                if (is_array($line) && (! array_key_exists('selling_rate', $line) || trim((string) $line['selling_rate']) === '')) {
+                    $line['selling_rate'] = null;
+                }
+            }
+            unset($line);
+        }
         $payload['custom_fields'] = app(ModuleConfigurationService::class)->validatedValues(
             'quotations',
             $payload['custom_fields'] ?? [],
@@ -202,8 +213,10 @@ final class QuotationDraftService
                 if (! $sourceLine || (int) $sourceLine->mboq_item_id !== (int) ($line['mboq_item_id'] ?? 0)) {
                     throw ValidationException::withMessages(["lines.$index" => 'The source quotation line does not match this draft.']);
                 }
-                $sameSourceRate = BigDecimal::of((string) $line['selling_rate'])->toScale(4, RoundingMode::Unnecessary)
-                    ->isEqualTo(BigDecimal::of((string) $sourceLine->selling_rate)->toScale(4, RoundingMode::Unnecessary));
+                $sourceRate = $sourceLine->selling_rate;
+                $sameSourceRate = $line['selling_rate'] !== null && $sourceRate !== null
+                    && BigDecimal::of((string) $line['selling_rate'])->toScale(4, RoundingMode::Unnecessary)
+                        ->isEqualTo(BigDecimal::of((string) $sourceRate)->toScale(4, RoundingMode::Unnecessary));
                 if (! $sameSourceRate && ! $user->hasPermission('quotations.override_rate')) {
                     throw ValidationException::withMessages(["lines.$index.selling_rate" => 'Changing a committed quotation rate requires rate override permission.']);
                 }

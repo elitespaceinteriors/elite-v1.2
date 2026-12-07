@@ -15,7 +15,7 @@ return [
 
     'name' => env('APP_NAME', 'Laravel'),
 
-    'version' => 'v1.2.9-b',
+    'version' => 'v1.2.9-c',
 
     'dev_auth_enabled' => (bool) env('DEV_AUTH_ENABLED', false),
     'ui_showcase_enabled' => (bool) env('UI_SHOWCASE_ENABLED', false),

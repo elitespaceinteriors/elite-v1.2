@@ -53,6 +53,7 @@ class CatalogManager extends Component
     public ?int $itemId = null;
     public string $notice = '';
     public bool $addToQuotationOpen = false;
+    public bool $bulkAddToQuotationOpen = false;
     public ?int $addToQuotationItemId = null;
     public string $targetDraftId = '';
     public string $quotationLineTitle = '';
@@ -200,6 +201,70 @@ class CatalogManager extends Component
         $this->addToQuotationOpen = true;
     }
 
+    public function openBulkAddToQuotation(): void
+    {
+        $user = auth()->user();
+        abort_unless($user->hasPermission('mboq.items.view'), 403);
+        abort_unless($user->hasPermission('quotations.edit_own') || $user->hasPermission('quotations.edit_all'), 403);
+        $validated = $this->validate([
+            'selectedItemIds' => ['required', 'array', 'min:1', 'max:100'],
+            'selectedItemIds.*' => ['required', 'integer', 'min:1'],
+        ]);
+        $drafts = $this->availableQuotationDrafts();
+        if ($drafts->isEmpty()) {
+            $this->dispatch('application-toast', message: 'Create or open a working quotation draft before adding catalog items.', tone: 'info');
+            return;
+        }
+        $this->targetDraftId = (string) $drafts->first()->id;
+        $this->resetValidation();
+        $this->bulkAddToQuotationOpen = true;
+    }
+
+    public function addSelectedItemsToQuotation(): void
+    {
+        $user = auth()->user();
+        abort_unless($user->hasPermission('mboq.items.view'), 403);
+        abort_unless($user->hasPermission('quotations.edit_own') || $user->hasPermission('quotations.edit_all'), 403);
+        $validated = $this->validate([
+            'selectedItemIds' => ['required', 'array', 'min:1', 'max:100'],
+            'selectedItemIds.*' => ['required', 'integer', 'min:1'],
+            'targetDraftId' => ['required', 'integer'],
+        ]);
+        $draft = $this->availableQuotationDrafts()->firstWhere('id', (int) $validated['targetDraftId']);
+        abort_unless($draft instanceof QuotationDraft, 404);
+        app(QuotationAccessService::class)->assertMayEditDraft($user, $draft);
+
+        $ids = collect($validated['selectedItemIds'])->map(fn ($id): int => (int) $id)->unique()->values();
+        $items = MboqItem::query()->with(['category', 'unit', 'latestApprovedRate'])->active()->whereIn('id', $ids)->get()->keyBy('id');
+        abort_unless($items->count() === $ids->count(), 404, 'One or more selected items are no longer available. Refresh the catalog and try again.');
+        $payload = $draft->payload ?: app(QuotationDraftService::class)->emptyPayload();
+        $payload['lines'] ??= [];
+        abort_if(count($payload['lines']) + $items->count() > 500, 422, 'This quotation draft does not have enough space for all selected items.');
+
+        foreach ($ids as $id) {
+            $item = $items->get($id);
+            $payload['lines'][] = [
+                'mboq_item_id' => $item->id,
+                'item_code' => $item->item_code,
+                'title' => $item->title,
+                'description' => $item->description ?? '',
+                'category_name' => $item->category?->name,
+                'unit_name' => $item->unit?->name ?? $item->unit?->symbol,
+                'rate_approval_status' => $item->approval_status,
+                'quantity' => '1.0000',
+                'selling_rate' => $item->approvedSellingRate() ?? $item->historical_rate,
+                'custom_values' => [],
+                'custom_images' => [],
+            ];
+        }
+
+        app(QuotationDraftService::class)->save($user, $draft, $draft->lock_version, $payload);
+        $addedCount = $items->count();
+        $this->selectedItemIds = [];
+        $this->bulkAddToQuotationOpen = false;
+        $this->dispatch('application-toast', message: "{$addedCount} catalog item(s) added to the selected working quotation.", tone: 'success');
+    }
+
     public function addItemToQuotation(): void
     {
         $user = auth()->user();
@@ -251,14 +316,14 @@ class CatalogManager extends Component
 
     public function selectVisiblePage(): void
     {
-        Gate::authorize('mboq.items.archive');
+        abort_unless(auth()->user()->hasPermission('mboq.items.archive') || auth()->user()->hasPermission('quotations.edit_own') || auth()->user()->hasPermission('quotations.edit_all'), 403);
         $visibleIds = $this->items->getCollection()->modelKeys();
         $this->selectedItemIds = array_values(array_unique([...$this->selectedItemIds, ...$visibleIds]));
     }
 
     public function clearSelection(): void
     {
-        Gate::authorize('mboq.items.archive');
+        abort_unless(auth()->user()->hasPermission('mboq.items.archive') || auth()->user()->hasPermission('quotations.edit_own') || auth()->user()->hasPermission('quotations.edit_all'), 403);
         $this->selectedItemIds = [];
     }
 

@@ -18,6 +18,13 @@
 - **Local verification:** Vite build succeeded; browser check confirmed live search filtering, no editable item-code input, and the `Civil Works` → `CW` preview. Full PHPUnit suite passes (126 tests, 622 assertions) with WAMP PHP 8.3.37 using a temporary config that excludes the broken Xdebug DLL entry. The additive sequence migration was applied to the approved synthetic local MariaDB database at `127.0.0.1:3307/elitelocal`. No build archive or deployment was created.
 # Changelog
 
+## v1.2.9-c — 2026-12-07
+
+- Added bulk selection on the MBOQ catalog and a permission-checked **Add to quotation** action for selected items. Users choose an accessible working draft; each item is added with quantity 1 and its approved rate or historical fallback.
+- Fixed quotation draft autosave when a user clears an optional line rate. Blank Livewire values are normalized before validation and decimal comparisons; committed quotation lines still require rates.
+- **Verification:** PHP syntax lint, Blade compilation, local browser toolbar check and production package audit passed. The bulk submit and automated test suite were not run. No production or staging data was changed.
+- Installable package: `build/elite-v1.2.9-c.zip`. No deployment was performed.
+
 ## v1.2.9-b — 2026-12-07
 
 - Fixed import preview failures on legacy CSV files by normalizing Windows-1252 and BOM-marked UTF-16 content to UTF-8 before Livewire JSON serialization.
