@@ -84,7 +84,7 @@
 ## D-017 — Data transfer formats and safe module scope
 
 - **Decision:** v1.2.4 supports CSV only because no XLSX parser or writer is installed. JSON remains unsupported. Imports are limited to modules with an existing validated add-only CSV import path. Saved quotations and purchase orders are export-only; their document numbering, committed relationships, commercial snapshots and line history must not be recreated through bulk import.
-- **Decision:** Imported rows are mapped to existing supported fields, dry-run validated and duplicate checked before confirmation. Existing rows are never updated. Rate fields and access-control assignments remain outside the import surface.
+- **Decision (updated in v1.2.9):** Imported rows are mapped to supported fields and dry-run validated before confirmation. Existing rows remain skipped for modules other than MBOQ items. For MBOQ items, matching normalized item codes update non-empty mapped fields only when the user has `mboq.items.update`; repeated item codes within one uploaded file are skipped. `proposed_rate` is available only to users with `mboq.rates.edit` and creates pending rate history; imports never directly change an approved selling rate or approval state. Access-control assignments remain outside the import surface.
 - **Decision:** User exports contain name, email, status and timestamps only. Entra identifiers, local-admin status, roles, super-admin status and per-user permission overrides are excluded.
 - **State:** Implemented locally in v1.2.4; 104 tests / 493 assertions pass. Desktop wizard layout and import entry were visually reviewed. Export-mode browser navigation and mobile visual review remain unverified because the local browser tab stalled during its confirmation dialog.
 
@@ -98,3 +98,9 @@
 
 - **Decision:** Generate category codes from category names: first three characters for a single word, or up to three word initials for multiword names. Generate new MBOQ item codes from the category prefix and a three-digit sequence. The catalog UI does not allow users to edit these generated identifiers; existing import paths may continue to provide explicit legacy item codes.
 - **State:** Implemented in the local source; verified in the browser and with the full 126-test, 622-assertion suite. The additive sequence migration ran against the approved synthetic localhost MariaDB database.
+
+## D-020 — MBOQ item CSV reconciliation
+
+- **Decision:** A repeated import uses the normalized item code to match existing MBOQ items. It applies non-empty mapped catalog fields only for users with item-update permission. Changed proposed rates create pending reviewed-rate history when the user can edit rates; approved rates remain untouched, and identical pending proposals are not added again. Repeated source codes in one upload are skipped after the first valid row.
+- **Reason:** Keep existing catalog data current while preserving authorization, generated item codes, rate approval and traceable proposal history.
+- **State:** Implemented and checked locally with focused SQLite tests and an unsaved browser preview. No build or deployment was produced.

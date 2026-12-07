@@ -28,8 +28,8 @@ final class DataTransferWizardService
     public function definitions(User $user): array
     {
         $modules = [
-            'mboq_items' => $this->module('MBOQ Items', 'inventory_2', 'New items are added; matching item codes update non-empty catalog fields. Proposed rates enter review and are never auto-approved.', 'mboq.items.view', 'mboq.items.create', [
-                'item_code' => $this->field('Item code', true), 'legacy_identifier' => $this->field('Legacy identifier'),
+            'mboq_items' => $this->module('MBOQ Items', 'inventory_2', 'Blank item codes create new items with an assigned category code. Matching item codes update non-empty catalog fields; proposed rates enter review and are never auto-approved.', 'mboq.items.view', 'mboq.items.create', [
+                'item_code' => $this->field('Item code (leave blank to create a new item)'), 'legacy_identifier' => $this->field('Legacy identifier'),
                 'title' => $this->field('Title', true), 'description' => $this->field('Description'),
                 'category_slug' => $this->field('Category slug'), 'unit_code' => $this->field('Billing unit code'),
                 'internal_notes' => $this->field('Internal notes'),
@@ -206,6 +206,9 @@ final class DataTransferWizardService
         foreach ($mappedRows as $entry) {
             $data = $this->normalizeImportRow($module, $entry['data']);
             $rowErrors = $entry['shape_valid'] ? $this->validateImportRow($module, $data) : ['This row has a different number of columns than the selected header row.'];
+            if ($rowErrors === [] && $module === 'mboq_items' && filled($data['item_code'] ?? null) && ! isset($existing[$data['item_code']])) {
+                $rowErrors[] = 'No existing MBOQ item matches this code. Leave the item code blank to create a new item.';
+            }
             if ($rowErrors !== []) {
                 $invalid++;
                 $errorRows[] = ['row' => $entry['row'], 'errors' => $rowErrors];
@@ -384,7 +387,7 @@ final class DataTransferWizardService
     private function validateImportRow(string $module, array $row): array
     {
         $rules = match ($module) {
-            'mboq_items' => ['item_code' => ['required', 'string', 'max:80'], 'legacy_identifier' => ['nullable', 'string', 'max:180'], 'title' => ['required', 'string', 'max:240'], 'description' => ['nullable', 'string', 'max:10000'], 'category_slug' => ['nullable', 'string', 'max:140', 'exists:mboq_categories,slug,is_active,1'], 'unit_code' => ['nullable', 'string', 'max:24', 'exists:billing_units,code,is_active,1'], 'internal_notes' => ['nullable', 'string', 'max:5000'], 'proposed_rate' => ['nullable', 'numeric', 'min:0', 'decimal:0,4', 'max:99999999999999.9999']],
+            'mboq_items' => ['item_code' => ['nullable', 'string', 'max:80'], 'legacy_identifier' => ['nullable', 'string', 'max:180'], 'title' => ['required', 'string', 'max:240'], 'description' => ['nullable', 'string', 'max:10000'], 'category_slug' => ['nullable', 'string', 'max:140', 'exists:mboq_categories,slug,is_active,1'], 'unit_code' => ['nullable', 'string', 'max:24', 'exists:billing_units,code,is_active,1'], 'internal_notes' => ['nullable', 'string', 'max:5000'], 'proposed_rate' => ['nullable', 'numeric', 'min:0', 'decimal:0,4', 'max:99999999999999.9999']],
             'catalog_categories' => ['code' => ['required', 'string', 'max:40', 'regex:/^[A-Za-z0-9][A-Za-z0-9_-]*$/'], 'name' => ['required', 'string', 'max:120'], 'slug' => ['nullable', 'string', 'max:140'], 'is_active' => ['nullable', 'boolean'], 'sort_order' => ['nullable', 'integer', 'min:0', 'max:4294967295']],
             'catalog_units' => ['code' => ['required', 'string', 'max:24'], 'label' => ['required', 'string', 'max:80'], 'is_active' => ['nullable', 'boolean']],
             'clients' => ['company_name' => ['required', 'string', 'max:180'], 'legacy_identifier' => ['nullable', 'string', 'max:180'], 'billing_address' => ['nullable', 'string', 'max:4000'], 'site_address' => ['nullable', 'string', 'max:4000'], 'gstin' => ['nullable', 'string', 'regex:/^[0-9A-Z]{15}$/'], 'internal_remarks' => ['nullable', 'string', 'max:5000'], 'contacts_json' => ['nullable', 'string', 'max:30000']],

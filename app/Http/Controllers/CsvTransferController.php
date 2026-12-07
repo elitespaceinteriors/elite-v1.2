@@ -53,7 +53,7 @@ final class CsvTransferController extends Controller
     {
         Gate::authorize('mboq.items.view');
         $headers = self::ITEM_IMPORT_HEADERS;
-        $example = ['EXAMPLE-ITEM-001', 'LEGACY-001', 'Example catalog item', 'Replace this synthetic row with your item description', '', '', 'Imported rows remain pending rate approval'];
+        $example = ['', 'LEGACY-001', 'Example catalog item', 'Replace this synthetic row with your item description', '', '', 'Imported rows remain pending rate approval'];
         if (auth()->user()->hasPermission('mboq.rates.edit')) {
             $headers[] = 'proposed_rate';
             $example[] = '1250.0000';
@@ -72,7 +72,7 @@ final class CsvTransferController extends Controller
             if (filled($row['item_code'] ?? null)) $row['item_code'] = mb_strtoupper(trim($row['item_code']));
             if (filled($row['unit_code'] ?? null)) $row['unit_code'] = mb_strtoupper($row['unit_code']);
             $data = $csv->validateRow($row, [
-                'item_code' => ['required', 'string', 'max:80'],
+                'item_code' => ['nullable', 'string', 'max:80'],
                 'legacy_identifier' => ['nullable', 'string', 'max:180'],
                 'title' => ['required', 'string', 'max:240'],
                 'description' => ['nullable', 'string', 'max:10000'],
@@ -81,9 +81,12 @@ final class CsvTransferController extends Controller
                 'internal_notes' => ['nullable', 'string', 'max:5000'],
                 'proposed_rate' => ['nullable', 'numeric', 'min:0', 'decimal:0,4', 'max:99999999999999.9999'],
             ]);
-            $sourceCode = trim($data['item_code']);
-            if (isset($processedItemCodes[$sourceCode])) return false;
-            $existing = MboqItem::query()->where('item_code', $sourceCode)->first();
+            $sourceCode = filled($data['item_code'] ?? null) ? trim($data['item_code']) : null;
+            if ($sourceCode !== null && isset($processedItemCodes[$sourceCode])) return false;
+            $existing = $sourceCode !== null ? MboqItem::query()->where('item_code', $sourceCode)->first() : null;
+            if ($sourceCode !== null && ! $existing) {
+                throw ValidationException::withMessages(['item_code' => 'No existing MBOQ item matches this code. Leave the item code blank to create a new item.']);
+            }
             if ($existing && ! auth()->user()?->hasPermission('mboq.items.update')) return false;
             $categoryId = filled($data['category_slug'] ?? null) ? MboqCategory::query()->where('slug', $data['category_slug'])->value('id') : $existing?->category_id;
             $unitId = filled($data['unit_code'] ?? null) ? BillingUnit::query()->where('code', mb_strtoupper($data['unit_code']))->value('id') : $existing?->unit_id;
@@ -107,7 +110,6 @@ final class CsvTransferController extends Controller
                 }
                 if (! $existing || filled($data['category_slug'] ?? null)) $attributes['category_id'] = $categoryId;
                 if (! $existing || filled($data['unit_code'] ?? null)) $attributes['unit_id'] = $unitId;
-                if (! $existing) $attributes['item_code'] = $data['item_code'];
                 $item = $existing && ! $this->itemAttributesChanged($existing, $attributes) ? $existing : $catalog->saveItem($attributes, $existing);
                 if ($canProposeRate && filled($data['proposed_rate'] ?? null)) {
                     $rate = $this->normalizeRate((string) $data['proposed_rate']);
@@ -116,7 +118,7 @@ final class CsvTransferController extends Controller
                     if (! $sameAsReviewed && ! $pendingExists) $catalog->proposeReviewedRate($item, $rate, null, null, 'Rate proposed during MBOQ CSV import. Pending rate review.');
                 }
             });
-            $processedItemCodes[$sourceCode] = true;
+            if ($sourceCode !== null) $processedItemCodes[$sourceCode] = true;
             return $existing ? 'updated' : true;
         });
         return back()->with('csv_summary', $summary)->with('csv_module', 'mboq_items');

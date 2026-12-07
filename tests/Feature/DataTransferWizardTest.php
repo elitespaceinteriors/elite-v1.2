@@ -39,6 +39,7 @@ final class DataTransferWizardTest extends TestCase
     public function test_import_dry_run_maps_rows_and_does_not_write_database_records(): void
     {
         $admin = $this->admin();
+        $existing = MboqItem::query()->create(['item_code' => 'SYN-WIZ-1', 'title' => 'Existing item before dry run']);
         $this->actingAs($admin);
         $path = tempnam(sys_get_temp_dir(), 'elite-transfer-');
         file_put_contents($path, "item_code,title,ignored\nSYN-WIZ-1,Wizard item,discard this\nSYN-WIZ-1,Duplicate in file,discard this\nSYN-WIZ-BAD,,discard this\n");
@@ -54,7 +55,7 @@ final class DataTransferWizardTest extends TestCase
         $this->assertSame(1, $result['duplicates']);
         $this->assertSame(1, $result['invalid']);
         $this->assertSame(1, $result['eligible']);
-        $this->assertDatabaseMissing('mboq_items', ['item_code' => 'SYN-WIZ-1']);
+        $this->assertSame('Existing item before dry run', $existing->fresh()->title, 'Dry run must not update existing records.');
     }
 
     public function test_mboq_import_dry_run_identifies_existing_rows_as_updates_and_repeated_rows_as_duplicates(): void
@@ -83,7 +84,7 @@ final class DataTransferWizardTest extends TestCase
         $this->actingAs($this->admin());
 
         $wizard = Livewire::test(\App\Livewire\DataManagement::class)
-            ->set('upload', UploadedFile::fake()->createWithContent('items.csv', "item_code,title\nSYN-WIZ-CONFIRM,Wizard confirmed item\n"))
+            ->set('upload', UploadedFile::fake()->createWithContent('items.csv', "item_code,title\n,Wizard confirmed item\n"))
             ->call('continueStep')
             ->call('continueStep')
             ->call('continueStep')
@@ -93,7 +94,7 @@ final class DataTransferWizardTest extends TestCase
         $wizard->call('importValidated')->assertSet('validationResult.import_result.successful', 1);
 
         $this->assertDatabaseHas('mboq_items', [
-            'item_code' => 'SYN-WIZ-CONFIRM', 'approval_status' => 'pending',
+            'item_code' => 'UNC-001', 'title' => 'Wizard confirmed item', 'approval_status' => 'pending',
             'historical_rate' => null, 'reviewed_rate' => null,
         ]);
         $this->assertDatabaseHas('data_transfer_runs', [
