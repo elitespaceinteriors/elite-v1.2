@@ -68,7 +68,7 @@ final class CsvTransferController extends Controller
         $canProposeRate = auth()->user()->hasPermission('mboq.rates.edit');
         if ($canProposeRate) $headers[] = 'proposed_rate';
         $processedItemCodes = [];
-        $summary = $this->runImport($request, $csv, $headers, function (array $row) use ($csv, $catalog, $canProposeRate, &$processedItemCodes): bool {
+        $summary = $this->runImport($request, $csv, $headers, function (array $row) use ($csv, $catalog, $canProposeRate, &$processedItemCodes): bool|string {
             if (filled($row['unit_code'] ?? null)) $row['unit_code'] = mb_strtoupper($row['unit_code']);
             $data = $csv->validateRow($row, [
                 'item_code' => ['required', 'string', 'max:80'],
