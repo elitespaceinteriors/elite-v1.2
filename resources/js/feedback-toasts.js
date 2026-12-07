@@ -1,4 +1,4 @@
-const TOAST_DURATION_MS = 30_000;
+const TOAST_DURATION_MS = 10_000;
 const MESSAGE_SELECTOR = '.field-error, [role="alert"], [role="status"], .notice, .alert';
 const recentMessages = new Map();
 

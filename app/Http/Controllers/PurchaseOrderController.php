@@ -66,6 +66,44 @@ class PurchaseOrderController extends Controller
         return $pdf->download('PO-record-'.$purchaseOrder->id.'.pdf');
     }
 
+    public function download(PurchaseOrder $purchaseOrder, string $format): Response
+    {
+        abort_unless(auth()->user()->hasPermission('purchase_orders.download'), 403);
+        $this->authorizeView($purchaseOrder);
+        abort_unless(in_array($format, ['pdf', 'xls'], true), 404);
+        if ($format === 'pdf') return $this->pdf($purchaseOrder);
+        if (class_exists(\App\Services\AuditLogger::class)) app(\App\Services\AuditLogger::class)->record('purchase_order.record_downloaded', $purchaseOrder, [], [], ['format' => 'xls']);
+        $snapshot = $purchaseOrder->commercial_snapshot;
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Purchase order');
+        $rows = [
+            ['Internal Purchase Order Record'],
+            ['Customer PO', $purchaseOrder->po_number],
+            ['Received date', $purchaseOrder->received_date->format('Y-m-d')],
+            ['Client', $snapshot['client']['company_name'] ?? $purchaseOrder->client->company_name],
+            ['Quotation', $snapshot['quotation_number'] ?? ''],
+            ['Project', $snapshot['project_name'] ?? ''],
+            [],
+            ['#', 'Item code', 'Item / specification', 'Description', 'Unit', 'Quantity', 'Rate', 'Amount'],
+        ];
+        foreach (($snapshot['lines'] ?? []) as $index => $line) $rows[] = [$index + 1, $line['item_code'] ?? '', $line['title'] ?? '', $line['description'] ?? '', $line['unit'] ?? '', $line['quantity'] ?? '', $line['selling_rate'] ?? '', $line['amount'] ?? ''];
+        $rows[] = [];
+        $rows[] = ['Subtotal', $snapshot['subtotal'] ?? ''];
+        $rows[] = ['Tax', $snapshot['tax_amount'] ?? ''];
+        $rows[] = ['Accepted total', $snapshot['grand_total'] ?? ''];
+        foreach ($rows as $rowIndex => $row) foreach (array_values($row) as $columnIndex => $value) {
+            $coordinate = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($columnIndex + 1).($rowIndex + 1);
+            $sheet->setCellValueExplicit($coordinate, (string) ($value ?? ''), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+        }
+        $sheet->getStyle('A8:H8')->getFont()->setBold(true);
+        for ($columnIndex = 1; $columnIndex <= \PhpOffice\PhpSpreadsheet\Cell\Coordinate::columnIndexFromString($sheet->getHighestColumn()); $columnIndex++) $sheet->getColumnDimensionByColumn($columnIndex)->setAutoSize(true);
+        return response()->streamDownload(function () use ($spreadsheet): void {
+            (new \PhpOffice\PhpSpreadsheet\Writer\Xls($spreadsheet))->save('php://output');
+            $spreadsheet->disconnectWorksheets();
+        }, 'PO-record-'.$purchaseOrder->id.'.xls', ['Content-Type' => 'application/vnd.ms-excel']);
+    }
+
     public function customerAttachment(PurchaseOrder $purchaseOrder): Response
     {
         abort_unless(auth()->user()->hasPermission('purchase_orders.download'), 403);

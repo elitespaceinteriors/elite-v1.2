@@ -16,13 +16,6 @@
             This draft includes custom or unapproved rates. The active commercial policy may require rate approvals before issue. The warning will be retained in the committed quotation and approval history.
         </div>
     @endif
-    @if ($errors->any())
-        <div class="rounded-md border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">
-            <p class="font-semibold">Some changes are not saved or the quotation is incomplete.</p>
-            <ul class="mt-1 list-inside list-disc">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
-        </div>
-    @endif
-
     <div class="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(280px,360px)]">
         <div class="min-w-0 space-y-5">
             <section class="rounded-md border border-slate-200 bg-white p-4">
@@ -35,14 +28,14 @@
                                 <input id="quotation-client-search" type="text" wire:model.live.debounce.250ms="clientSearch" wire:keydown.enter.prevent="createClientFromSearch" autocomplete="off" placeholder="Search or enter a client name" class="mt-1 block h-9 w-full rounded border-slate-300 text-sm focus:border-brand focus:ring-brand" maxlength="180" aria-describedby="quotation-client-help">
                                 <p id="quotation-client-help" class="mt-1 text-xs text-slate-500">Type to find a client. A new client can be created from this field.</p>
                                 @error('client_id')<span class="mt-1 block text-xs text-rose-700">{{ $message }}</span>@enderror
-                                @if (filled($clientSearch))
+                                @if (filled($clientSearch) && ! $clientSelectionMatches)
                                     <div class="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-md border border-slate-200 bg-white py-1 shadow-lg" role="listbox" aria-label="Client suggestions">
                                         @forelse ($clientSuggestions as $client)
                                             <button type="button" role="option" wire:key="client-suggestion-{{ $client->id }}" wire:click="selectExistingClient({{ $client->id }})" class="block w-full px-3 py-2 text-left text-sm hover:bg-slate-50">{{ $client->company_name }}</button>
                                         @empty
                                             @if (! auth()->user()->hasPermission('clients.view') && ! auth()->user()->hasPermission('clients.manage'))<p class="px-3 py-2 text-xs text-slate-500">You do not have permission to search client records.</p>@endif
                                         @endforelse
-                                        @if ($canCreateClient)<button type="button" wire:click="createClientFromSearch" class="block w-full border-t border-slate-100 px-3 py-2 text-left text-sm font-medium text-brand hover:bg-[#f8eeee]">Create new client “{{ trim($clientSearch) }}”</button>@endif
+                                        @if ($canCreateClient && ! $clientExactMatch)<button type="button" wire:click="createClientFromSearch" class="block w-full border-t border-slate-100 px-3 py-2 text-left text-sm font-medium text-brand hover:bg-[#f8eeee]">Create new client “{{ trim($clientSearch) }}”</button>@endif
                                     </div>
                                 @endif
                             </div>
@@ -88,7 +81,7 @@
             <section class="rounded-md border border-slate-200 bg-white">
                 <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4">
                     <div><h2 class="text-base font-semibold text-slate-900">Quotation lines</h2><p class="mt-1 text-xs text-slate-500">Rates and amounts are recalculated on the server when saved.</p></div>
-                    <button type="button" wire:click="addCustomLine" class="h-9 rounded border border-slate-300 px-3 text-sm font-medium text-slate-800 hover:bg-slate-50">Add custom line</button>
+                    <div class="flex flex-wrap gap-2"><button type="button" wire:click="addCustomLine" class="h-9 rounded border border-slate-300 px-3 text-sm font-medium text-slate-800 hover:bg-slate-50">Add custom line</button><button type="button" @click="$dispatch('open-custom-column-modal')" class="h-9 rounded border border-slate-300 px-3 text-sm font-medium text-slate-800 hover:bg-slate-50">Add column</button></div>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="min-w-[980px] w-full border-collapse text-sm">
@@ -125,10 +118,13 @@
                         </tbody>
                     </table>
                 </div>
-                <div class="flex flex-wrap items-end gap-2 border-t border-slate-200 p-4">
-                    <label class="text-sm text-slate-700">New custom column label<input id="new-column-label" class="mt-1 block h-9 rounded border-slate-300 text-sm"></label>
-                    <label class="text-sm text-slate-700">Type<select id="new-column-type" class="mt-1 block h-9 rounded border-slate-300 text-sm"><option value="text">Text</option><option value="image">Image</option></select></label>
-                    <button type="button" x-data @click="$wire.addCustomColumn(document.getElementById('new-column-label').value, document.getElementById('new-column-type').value)" class="h-9 rounded border border-slate-300 px-3 text-sm hover:bg-slate-50">Add column</button>
+                <div x-data="{open:false}" @open-custom-column-modal.window="open=true" x-show="open" x-cloak class="fixed inset-0 z-50 grid place-items-center bg-slate-900/40 p-4" @keydown.escape.window="open=false">
+                    <div class="w-full max-w-md rounded-lg border border-slate-200 bg-white p-5 shadow-xl" @click.outside="open=false" role="dialog" aria-modal="true" aria-labelledby="custom-column-title">
+                        <div class="flex items-center justify-between"><h3 id="custom-column-title" class="text-base font-semibold">Add quotation column</h3><button type="button" @click="open=false" aria-label="Close" class="rounded px-2 py-1 text-xl text-slate-500 hover:bg-slate-100">×</button></div>
+                        <label class="mt-4 block text-sm text-slate-700">Column label<input id="new-column-label" class="mt-1 block h-10 w-full rounded border-slate-300 text-sm" maxlength="100" required></label>
+                        <label class="mt-3 block text-sm text-slate-700">Column type<select id="new-column-type" class="mt-1 block h-10 w-full rounded border-slate-300 text-sm"><option value="text">Text</option><option value="image">Image</option></select></label>
+                        <div class="mt-5 flex justify-end gap-2"><button type="button" @click="open=false" class="h-9 rounded border border-slate-300 px-3 text-sm">Cancel</button><button type="button" @click="const input=document.getElementById('new-column-label'); if(input.value.trim()){ $wire.addCustomColumn(input.value, document.getElementById('new-column-type').value); input.value=''; open=false; }" class="h-9 rounded bg-brand px-3 text-sm font-semibold text-white">Add column</button></div>
+                    </div>
                 </div>
                 @if (count($payload['custom_columns']))
                     <div class="space-y-2 border-t border-slate-200 p-4"><h3 class="text-sm font-semibold">Custom columns</h3>@foreach ($payload['custom_columns'] as $colIndex => $column)<div wire:key="custom-column-{{ $colIndex }}" class="flex flex-wrap items-center gap-2"><input aria-label="Custom column label" wire:model.live.debounce.700ms="payload.custom_columns.{{ $colIndex }}.label" class="h-9 w-56 rounded border-slate-300 text-sm"><span class="text-xs text-slate-500">{{ ucfirst($column['value_type']) }}</span><button type="button" wire:click="moveCustomColumn({{ $colIndex }}, -1)" aria-label="Move custom column left" class="rounded border border-slate-300 px-2 py-1 text-sm">←</button><button type="button" wire:click="moveCustomColumn({{ $colIndex }}, 1)" aria-label="Move custom column right" class="rounded border border-slate-300 px-2 py-1 text-sm">→</button><button type="button" wire:click="removeCustomColumn({{ $colIndex }})" class="rounded px-2 py-1 text-sm text-rose-700">Remove column</button></div>@endforeach</div>
@@ -142,17 +138,17 @@
                 </div>
                 <div class="mt-3 overflow-x-auto rounded border border-slate-200">
                     <table class="w-full min-w-[760px] border-collapse text-sm">
-                        <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-600"><tr><th class="px-3 py-2">Code</th><th class="px-3 py-2">Item / specification</th><th class="px-3 py-2">Category</th><th class="px-3 py-2">Unit</th><th class="px-3 py-2 text-right">Rate</th><th class="px-3 py-2">State</th><th class="px-3 py-2 text-right">Add</th></tr></thead>
+                        <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-600"><tr><th class="px-3 py-2">Code</th><th class="px-3 py-2">Item / specification</th><th class="px-3 py-2">Category</th><th class="px-3 py-2">Unit</th><th class="px-3 py-2 text-right">Rate</th><th class="px-3 py-2">State</th><th class="sticky right-0 z-20 bg-slate-50 px-3 py-2 text-right">Add</th></tr></thead>
                         <tbody class="divide-y divide-slate-200">
                             @forelse ($catalogItems as $item)
                                 <tr wire:key="catalog-item-{{ $item->id }}" class="align-top hover:bg-slate-50/70">
                                     <td class="whitespace-nowrap px-3 py-3 font-medium text-slate-900">{{ $item->item_code }}</td>
-                                    <td class="min-w-64 px-3 py-3"><div class="font-medium text-slate-900">{{ $item->title }}</div><div class="mt-1 line-clamp-2 text-xs text-slate-600">{{ $item->description ?: '—' }}</div></td>
+                                    <td class="min-w-64 px-3 py-3"><button type="button" wire:click="toggleCatalogItemDetails({{ $item->id }})" aria-expanded="{{ $expandedCatalogItemId === $item->id ? 'true' : 'false' }}" class="block w-full text-left"><div class="font-medium text-slate-900">{{ $item->title }}</div><div class="mt-1 text-xs text-slate-600 {{ $expandedCatalogItemId === $item->id ? 'whitespace-pre-line' : 'line-clamp-2' }}">{{ $item->description ?: '—' }}</div><span class="mt-1 block text-[11px] text-brand">{{ $expandedCatalogItemId === $item->id ? 'Show less' : 'Show full specification' }}</span></button></td>
                                     <td class="px-3 py-3">{{ $item->category?->name ?? 'Uncategorized' }}</td>
                                     <td class="whitespace-nowrap px-3 py-3">{{ $item->unit?->symbol ?? $item->unit?->code ?? '—' }}</td>
                                     <td class="whitespace-nowrap px-3 py-3 text-right tabular-nums">{{ $item->approvedSellingRate() !== null ? number_format((float) $item->approvedSellingRate(), 2) : '—' }}</td>
                                     <td class="px-3 py-3"><span class="inline-flex rounded-full px-2 py-1 text-xs {{ $item->approval_status === 'approved' ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800' }}">{{ ucfirst($item->approval_status) }}</span></td>
-                                    <td class="px-3 py-3 text-right"><button type="button" wire:click="addCatalogItem({{ $item->id }})" aria-label="Add {{ $item->item_code }} to quotation" class="rounded border border-slate-300 px-3 py-1.5 font-medium hover:bg-slate-50">Add</button></td>
+                                    <td class="sticky right-0 z-10 bg-white px-3 py-3 text-right shadow-[-8px_0_10px_-10px_rgba(15,23,42,.5)]"><button type="button" wire:click="addCatalogItem({{ $item->id }})" aria-label="Add {{ $item->item_code }} to quotation" class="rounded border border-slate-300 px-3 py-1.5 font-medium hover:bg-slate-50">Add</button></td>
                                 </tr>
                             @empty
                                 <tr><td colspan="7" class="px-4 py-8 text-center text-sm text-slate-500">No catalog items found.</td></tr>

@@ -112,6 +112,65 @@ class QuotationController extends Controller
         return $pdf->download($filename);
     }
 
+    public function download(QuotationRevision $revision, string $format, QuotationAccessService $access): Response
+    {
+        abort_unless(auth()->user()->hasPermission('quotations.download'), 403);
+        $access->assertMayView(auth()->user(), $revision);
+        abort_if($revision->committed_at === null, 404);
+        abort_unless(in_array($format, ['doc', 'xlsx', 'pdf'], true), 404);
+        if ($format === 'pdf') return $this->pdf($revision, $access);
+
+        $revision->load(['family', 'client', 'lines.customValues.column', 'customColumns']);
+        $baseName = str_replace(['/', '\\'], '-', $revision->family->quotation_number.'-R'.$revision->revision_number);
+        if (class_exists(\App\Services\AuditLogger::class)) app(\App\Services\AuditLogger::class)->record('quotation.downloaded', $revision, [], [], ['format' => $format]);
+        if ($format === 'doc') {
+            return response()->streamDownload(
+                fn () => print(view('quotations.doc', ['revision' => $revision])->render()),
+                $baseName.'.doc',
+                ['Content-Type' => 'application/msword; charset=UTF-8'],
+            );
+        }
+
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Quotation');
+        $metadata = [
+            ['Quotation', $revision->family->quotation_number.'-R'.$revision->revision_number],
+            ['Client', $revision->client_snapshot['company_name'] ?? ''],
+            ['Project', $revision->project_name ?? ''],
+            ['Subject', $revision->subject ?? ''],
+            ['Date', $revision->quotation_date?->format('Y-m-d') ?? ''],
+            [],
+        ];
+        $headings = ['#', 'Item code', 'Item / specification', 'Description', 'Unit', 'Quantity', 'Rate', 'Amount'];
+        foreach ($revision->customColumns as $column) $headings[] = $column->label;
+        $rows = [...$metadata, $headings];
+        foreach ($revision->lines as $index => $line) {
+            $row = [$index + 1, $line->item_code, $line->title, $line->description, $line->unit_name, $line->quantity, $line->selling_rate, $line->amount];
+            foreach ($revision->customColumns as $column) {
+                $value = $line->customValues->firstWhere('quotation_custom_column_id', $column->id);
+                $row[] = $column->value_type === 'image' ? ($value?->private_image_path ? 'Private image attached' : '') : ($value?->text_value ?? '');
+            }
+            $rows[] = $row;
+        }
+        $rows[] = [];
+        $rows[] = ['Subtotal', $revision->subtotal];
+        $rows[] = ['Tax '.$revision->tax_percent.'%', $revision->tax_amount];
+        $rows[] = ['Grand total', $revision->grand_total];
+        foreach ($rows as $rowIndex => $row) {
+            foreach (array_values($row) as $columnIndex => $value) {
+                $coordinate = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($columnIndex + 1).($rowIndex + 1);
+                $sheet->setCellValueExplicit($coordinate, (string) ($value ?? ''), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+            }
+        }
+        $sheet->getStyle('A7:'.$sheet->getHighestColumn().'7')->getFont()->setBold(true);
+        for ($columnIndex = 1; $columnIndex <= \PhpOffice\PhpSpreadsheet\Cell\Coordinate::columnIndexFromString($sheet->getHighestColumn()); $columnIndex++) $sheet->getColumnDimensionByColumn($columnIndex)->setAutoSize(true);
+        return response()->streamDownload(function () use ($spreadsheet): void {
+            (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet))->save('php://output');
+            $spreadsheet->disconnectWorksheets();
+        }, $baseName.'.xlsx', ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
+    }
+
     public function image(QuotationRevision $revision, QuotationCustomValue $value, QuotationAccessService $access): Response
     {
         abort_unless(auth()->user()->hasPermission('quotations.download'), 403);

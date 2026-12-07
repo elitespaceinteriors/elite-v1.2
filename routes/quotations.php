@@ -16,6 +16,7 @@ Route::middleware(['auth', 'approved'])->group(function (): void {
     Route::post('/quotations/{revision}/commercial-status', [QuotationController::class, 'commercialStatus'])->whereNumber('revision')->name('quotations.commercial-status');
     Route::post('/quotations/{revision}/revise', [QuotationController::class, 'revise'])->whereNumber('revision')->name('quotations.revise');
     Route::get('/quotations/{revision}/pdf', [QuotationController::class, 'pdf'])->whereNumber('revision')->name('quotations.pdf');
+    Route::get('/quotations/{revision}/download/{format}', [QuotationController::class, 'download'])->whereNumber('revision')->whereIn('format', ['doc', 'xlsx', 'pdf'])->name('quotations.download');
     Route::get('/quotations/{revision}/images/{value}', [QuotationController::class, 'image'])->whereNumber('revision')->whereNumber('value')->name('quotations.image');
     Route::post('/quotations/{revision}/purchase-orders', [\App\Http\Controllers\PurchaseOrderController::class, 'store'])->whereNumber('revision')->name('quotations.purchase-orders.store');
     Route::get('/quotations/{revision}', [QuotationController::class, 'show'])->whereNumber('revision')->name('quotations.show');

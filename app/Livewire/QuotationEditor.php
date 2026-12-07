@@ -34,6 +34,7 @@ class QuotationEditor extends Component
     public array $payload = [];
     public array $customValues = [];
     public string $catalogSearch = '';
+    public ?int $expandedCatalogItemId = null;
     public string $clientSearch = '';
     public string $saveState = 'Saved';
     public string $saveMessage = '';
@@ -75,6 +76,11 @@ class QuotationEditor extends Component
     public function updatedCatalogSearch(): void
     {
         $this->resetPage('catalogPage');
+    }
+
+    public function toggleCatalogItemDetails(int $itemId): void
+    {
+        $this->expandedCatalogItemId = $this->expandedCatalogItemId === $itemId ? null : $itemId;
     }
 
     public function updatedClientSearch(string $value): void
@@ -258,10 +264,12 @@ class QuotationEditor extends Component
         } catch (QuotationDraftConflict $conflict) {
             $this->saveState = 'Conflict';
             $this->saveMessage = 'Another session saved a newer draft. Reload before continuing.';
+            $this->dispatch('application-toast', message: $this->saveMessage, tone: 'error');
         } catch (ValidationException $exception) {
             $this->saveState = 'Needs attention';
             $this->saveMessage = 'Your latest edits are not saved. Correct the highlighted fields and retry.';
             $this->setErrorBag($exception->errors());
+            $this->dispatch('application-toast', message: collect($exception->errors())->flatten()->first() ?: $this->saveMessage, tone: 'error');
         }
     }
 
@@ -281,10 +289,12 @@ class QuotationEditor extends Component
         } catch (QuotationDraftConflict $conflict) {
             $this->saveState = 'Conflict';
             $this->saveMessage = 'Another session saved a newer draft. Reload before committing.';
+            $this->dispatch('application-toast', message: $this->saveMessage, tone: 'error');
         } catch (ValidationException $exception) {
             $this->setErrorBag($exception->errors());
             $this->saveState = 'Needs attention';
             $this->saveMessage = 'Complete the required fields before saving the quotation.';
+            $this->dispatch('application-toast', message: collect($exception->errors())->flatten()->first() ?: $this->saveMessage, tone: 'error');
         }
         return null;
     }
@@ -313,9 +323,16 @@ class QuotationEditor extends Component
             // A partial draft has no authoritative totals; its save state remains the source of truth.
         }
 
+        $suggestions = $this->clientSuggestions();
+        $canSearchClients = auth()->user()->hasPermission('clients.view') || auth()->user()->hasPermission('clients.manage');
+        $exactClient = $canSearchClients && trim($this->clientSearch) !== '' && Client::query()->where('is_active', true)->whereRaw('LOWER(TRIM(company_name)) = ?', [mb_strtolower(trim($this->clientSearch))])->exists();
+        $selectedClientName = $canSearchClients ? Client::query()->whereKey($this->payload['client_id'] ?? null)->value('company_name') : null;
+
         return view('livewire.quotation-editor', [
-            'clientSuggestions' => $this->clientSuggestions(),
+            'clientSuggestions' => $suggestions,
             'canCreateClient' => auth()->user()->hasPermission('clients.manage'),
+            'clientExactMatch' => $exactClient,
+            'clientSelectionMatches' => $selectedClientName !== null && mb_strtolower(trim($selectedClientName)) === mb_strtolower(trim($this->clientSearch)),
             'formFields' => app(\App\Services\ModuleConfigurationService::class)->formFields('quotations'),
             'commercialTemplates' => CommercialTemplate::query()->where('is_active', true)->orderByDesc('is_default')->orderBy('name')->get(),
             'numberSeries' => QuotationNumberSeries::query()->where('is_active', true)->orderBy('series_name')->get(),

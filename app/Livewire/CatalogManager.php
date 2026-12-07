@@ -5,6 +5,9 @@ namespace App\Livewire;
 use App\Models\BillingUnit;
 use App\Models\MboqCategory;
 use App\Models\MboqItem;
+use App\Models\QuotationDraft;
+use App\Services\QuotationDraftService;
+use App\Services\QuotationAccessService;
 use App\Services\ModuleConfigurationService;
 use App\Services\CatalogCodeGenerator;
 use App\Services\MboqCatalogService;
@@ -49,6 +52,13 @@ class CatalogManager extends Component
     public array $customValues = [];
     public ?int $itemId = null;
     public string $notice = '';
+    public bool $addToQuotationOpen = false;
+    public ?int $addToQuotationItemId = null;
+    public string $targetDraftId = '';
+    public string $quotationLineTitle = '';
+    public string $quotationLineDescription = '';
+    public string $quotationLineQuantity = '1.0000';
+    public string $quotationLineRate = '';
 
     public function mount(?int $itemId = null): void
     {
@@ -170,6 +180,75 @@ class CatalogManager extends Component
         $this->notice = 'Item archived. Existing quotation snapshots are not changed.';
     }
 
+    public function openAddToQuotation(int $itemId): void
+    {
+        abort_unless(auth()->user()->hasPermission('mboq.items.view'), 403);
+        abort_unless(auth()->user()->hasPermission('quotations.edit_own') || auth()->user()->hasPermission('quotations.edit_all'), 403);
+        $item = MboqItem::query()->with(['category', 'unit', 'latestApprovedRate'])->active()->findOrFail($itemId);
+        $drafts = $this->availableQuotationDrafts();
+        if ($drafts->isEmpty()) {
+            $this->dispatch('application-toast', message: 'Create or open a working quotation draft before adding catalog items.', tone: 'info');
+            return;
+        }
+        $this->addToQuotationItemId = $item->id;
+        $this->targetDraftId = (string) $drafts->first()->id;
+        $this->quotationLineTitle = $item->title;
+        $this->quotationLineDescription = $item->description ?? '';
+        $this->quotationLineQuantity = '1.0000';
+        $this->quotationLineRate = (string) ($item->approvedSellingRate() ?? $item->historical_rate ?? '');
+        $this->resetValidation();
+        $this->addToQuotationOpen = true;
+    }
+
+    public function addItemToQuotation(): void
+    {
+        $user = auth()->user();
+        abort_unless($user->hasPermission('mboq.items.view'), 403);
+        abort_unless($user->hasPermission('quotations.edit_own') || $user->hasPermission('quotations.edit_all'), 403);
+        $validated = $this->validate([
+            'targetDraftId' => ['required', 'integer'],
+            'quotationLineTitle' => ['required', 'string', 'max:240'],
+            'quotationLineDescription' => ['nullable', 'string', 'max:10000'],
+            'quotationLineQuantity' => ['required', 'numeric', 'gt:0', 'decimal:0,4'],
+            'quotationLineRate' => ['nullable', 'numeric', 'gte:0', 'decimal:0,4'],
+        ]);
+        $draft = $this->availableQuotationDrafts()->firstWhere('id', (int) $validated['targetDraftId']);
+        abort_unless($draft instanceof QuotationDraft, 404);
+        app(QuotationAccessService::class)->assertMayEditDraft($user, $draft);
+        $item = MboqItem::query()->with(['category', 'unit', 'latestApprovedRate'])->active()->findOrFail($this->addToQuotationItemId);
+        if (! $user->hasPermission('quotations.override_rate')) {
+            abort_if($validated['quotationLineTitle'] !== $item->title || ($validated['quotationLineDescription'] ?? '') !== ($item->description ?? ''), 403, 'Editing item specifications requires quotation rate override permission.');
+            $validated['quotationLineRate'] = $item->approvedSellingRate() ?? $item->historical_rate;
+        }
+        $payload = $draft->payload ?: app(QuotationDraftService::class)->emptyPayload();
+        $payload['lines'] ??= [];
+        abort_if(count($payload['lines']) >= 500, 422, 'This quotation draft has reached its 500 line limit.');
+        $payload['lines'][] = [
+            'mboq_item_id' => $item->id,
+            'item_code' => $item->item_code,
+            'title' => $validated['quotationLineTitle'],
+            'description' => $validated['quotationLineDescription'] ?? '',
+            'category_name' => $item->category?->name,
+            'unit_name' => $item->unit?->name ?? $item->unit?->symbol,
+            'rate_approval_status' => $item->approval_status,
+            'quantity' => $validated['quotationLineQuantity'],
+            'selling_rate' => $validated['quotationLineRate'] ?? null,
+            'custom_values' => [],
+            'custom_images' => [],
+        ];
+        app(QuotationDraftService::class)->save($user, $draft, $draft->lock_version, $payload);
+        $this->addToQuotationOpen = false;
+        $this->dispatch('application-toast', message: $item->item_code.' was added to the selected working quotation.', tone: 'success');
+    }
+
+    private function availableQuotationDrafts()
+    {
+        $user = auth()->user();
+        return QuotationDraft::query()->whereNull('committed_revision_id')
+            ->when(! $user->hasPermission('quotations.edit_all'), fn ($query) => $query->where('created_by', $user->id))
+            ->with('client')->orderByDesc('updated_at')->limit(100)->get();
+    }
+
     public function selectVisiblePage(): void
     {
         Gate::authorize('mboq.items.archive');
@@ -261,6 +340,9 @@ class CatalogManager extends Component
             'customFields' => app(ModuleConfigurationService::class)->fields('mboq_items'),
             'formFields' => app(ModuleConfigurationService::class)->formFields('mboq_items'),
             'title' => $title,
+            'canAddToQuotation' => ! $this->itemId && (auth()->user()->hasPermission('quotations.edit_own') || auth()->user()->hasPermission('quotations.edit_all')),
+            'quotationDrafts' => ! $this->itemId && (auth()->user()->hasPermission('quotations.edit_own') || auth()->user()->hasPermission('quotations.edit_all')) ? $this->availableQuotationDrafts() : collect(),
+            'canOverrideQuotationRate' => auth()->user()->hasPermission('quotations.override_rate'),
         ])->layout('components.layouts.app', ['title' => $title]);
     }
 
