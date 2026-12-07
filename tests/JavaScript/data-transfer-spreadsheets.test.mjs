@@ -25,9 +25,10 @@ test('rejects spreadsheet formulas before generating import CSV', async () => {
     const workbook = XLSX.utils.book_new();
     const worksheet = XLSX.utils.aoa_to_sheet([['title'], ['unsafe']]);
     worksheet.B2 = { t: 'n', f: '1+1', v: 2 };
+    worksheet['!ref'] = 'A1:B2';
     XLSX.utils.book_append_sheet(workbook, worksheet, 'Items');
-    const bytes = XLSX.write(workbook, { type: 'array', bookType: 'xlsb' });
-    const source = new File([bytes], 'formula.xlsb');
+    const bytes = XLSX.write(workbook, { type: 'array', bookType: 'xlsx' });
+    const source = new File([bytes], 'formula.xlsx');
 
     await assert.rejects(() => convertSpreadsheetToCsv(source), /Formula cells are not accepted/);
 });

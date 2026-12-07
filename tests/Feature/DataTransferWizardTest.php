@@ -77,6 +77,31 @@ final class DataTransferWizardTest extends TestCase
         $this->assertTrue(mb_check_encoding($title, 'UTF-8'));
     }
 
+    public function test_xls_and_xlsx_workbooks_are_read_from_the_first_worksheet(): void
+    {
+        $workbook = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $workbook->getActiveSheet()->fromArray([
+            ['item_code', 'title'],
+            ['', 'Synthetic résumé – item'],
+        ], null, 'A1');
+
+        foreach (['xls' => 'Xls', 'xlsx' => 'Xlsx'] as $extension => $writerType) {
+            $path = tempnam(sys_get_temp_dir(), 'elite-transfer-');
+            try {
+                \PhpOffice\PhpSpreadsheet\IOFactory::createWriter($workbook, $writerType)->save($path);
+                $result = app(DataTransferWizardService::class)->readImportFile($path, $extension, 1);
+
+                $this->assertSame(['item_code', 'title'], $result['headers']);
+                $this->assertSame('Synthetic résumé – item', $result['rows'][0][1]);
+                $this->assertTrue(mb_check_encoding($result['rows'][0][1], 'UTF-8'));
+            } finally {
+                @unlink($path);
+            }
+        }
+
+        $workbook->disconnectWorksheets();
+    }
+
     public function test_mboq_import_dry_run_identifies_existing_rows_as_updates_and_repeated_rows_as_duplicates(): void
     {
         $admin = $this->admin();
