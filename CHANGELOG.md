@@ -18,6 +18,11 @@
 - **Local verification:** Vite build succeeded; browser check confirmed live search filtering, no editable item-code input, and the `Civil Works` → `CW` preview. Full PHPUnit suite passes (126 tests, 622 assertions) with WAMP PHP 8.3.37 using a temporary config that excludes the broken Xdebug DLL entry. The additive sequence migration was applied to the approved synthetic local MariaDB database at `127.0.0.1:3307/elitelocal`. No build archive or deployment was created.
 # Changelog
 
+## v1.2.9-a — 2026-12-07
+
+- Optimized MBOQ CSV dry-run validation to bulk-resolve active category and billing-unit references in bounded chunks instead of querying once per row.
+- **Verification:** A synthetic CSV at the 5,000-row limit passes with one lookup per repeated reference type. The focused Data Transfer Wizard suite passes 10 tests / 77 assertions. The fix is included in this package; no deployment was performed.
+
 ## v1.2.9 — 2026-12-07
 
 - Fixed recursive toast observation that could continuously create new notifications after success or info feedback, freezing the browser after an MBOQ item save.
