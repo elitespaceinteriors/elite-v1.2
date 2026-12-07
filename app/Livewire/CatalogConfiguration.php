@@ -14,6 +14,7 @@ use Livewire\Component;
 class CatalogConfiguration extends Component
 {
     public string $categoryName = '';
+    public string $categoryDescription = '';
     public ?int $editingCategoryId = null;
     public string $unitCode = '';
     public string $unitLabel = '';
@@ -26,15 +27,17 @@ class CatalogConfiguration extends Component
         $required = $configuration->requiredBuiltinFields('catalog_reference');
         $data = $this->validate([
             'categoryName' => [in_array('category_name', $required, true) ? 'required' : 'nullable', 'string', 'max:120', Rule::unique('mboq_categories', 'name')->ignore($this->editingCategoryId)],
+            'categoryDescription' => ['nullable', 'string', 'max:10000'],
         ]);
         $generatedCode = $codes->categoryCode($data['categoryName']);
         if (MboqCategory::query()->where('code', $generatedCode)->when($this->editingCategoryId, fn ($query) => $query->where('id', '!=', $this->editingCategoryId))->exists()) {
             throw \Illuminate\Validation\ValidationException::withMessages(['categoryName' => "The name generates category code {$generatedCode}, which is already assigned. Choose a different name."]);
         }
         $category = $this->editingCategoryId ? MboqCategory::query()->findOrFail($this->editingCategoryId) : new MboqCategory();
-        $before = $category->exists ? $category->only(['code', 'name', 'slug']) : [];
+        $before = $category->exists ? $category->only(['code', 'name', 'slug', 'description']) : [];
         $category->code = $generatedCode;
         $category->name = $data['categoryName'];
+        $category->description = $data['categoryDescription'] ?? null;
         if (! $category->exists) {
             $slug = Str::slug($data['categoryName']);
             if ($slug === '' || MboqCategory::query()->where('slug', $slug)->exists()) $slug .= '-'.Str::lower(Str::random(5));
@@ -43,7 +46,7 @@ class CatalogConfiguration extends Component
         }
         $category->save();
         $action = $before === [] ? 'mboq.category.created' : 'mboq.category.updated';
-        if (class_exists(\App\Services\AuditLogger::class)) app(\App\Services\AuditLogger::class)->record($action, $category, $before, $category->only(['code', 'name', 'slug']));
+        if (class_exists(\App\Services\AuditLogger::class)) app(\App\Services\AuditLogger::class)->record($action, $category, $before, $category->only(['code', 'name', 'slug', 'description']));
         $this->cancelCategoryEdit();
         $this->notice = $before === [] ? 'Category added.' : 'Category updated.';
     }
@@ -54,12 +57,13 @@ class CatalogConfiguration extends Component
         $category = MboqCategory::query()->findOrFail($id);
         $this->editingCategoryId = $category->id;
         $this->categoryName = $category->name;
+        $this->categoryDescription = $category->description ?? '';
         $this->resetValidation();
     }
 
     public function cancelCategoryEdit(): void
     {
-        $this->reset(['categoryName', 'editingCategoryId']);
+        $this->reset(['categoryName', 'categoryDescription', 'editingCategoryId']);
         $this->resetValidation();
     }
 

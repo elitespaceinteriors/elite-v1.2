@@ -7,7 +7,7 @@
         </div>
         <div class="flex items-center gap-3">
             <p role="status" aria-live="polite" class="text-sm {{ $saveState === 'Saved' ? 'text-emerald-700' : 'text-amber-700' }}"><strong>{{ $saveState }}</strong> <span>{{ $saveMessage }}</span></p>
-            <x-ui-button wire:click="saveQuotation" wire:loading.attr="disabled">Save quotation</x-ui-button>
+            <div class="flex gap-2"><button type="button" wire:click="createNewDraft" wire:loading.attr="disabled" class="h-9 rounded border border-slate-300 px-3 text-sm font-medium hover:bg-slate-50">Create new</button><x-ui-button wire:click="saveQuotation" wire:loading.attr="disabled">Save quotation</x-ui-button></div>
         </div>
     </header>
 
@@ -84,13 +84,18 @@
                     <div class="flex flex-wrap gap-2"><button type="button" wire:click="addCustomLine" class="h-9 rounded border border-slate-300 px-3 text-sm font-medium text-slate-800 hover:bg-slate-50">Add custom line</button><button type="button" @click="$dispatch('open-custom-column-modal')" class="h-9 rounded border border-slate-300 px-3 text-sm font-medium text-slate-800 hover:bg-slate-50">Add column</button></div>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="min-w-[980px] w-full border-collapse text-sm">
+                    <table x-data="{ dragging: null }" class="min-w-[980px] w-full border-collapse text-sm">
                         <thead class="sticky top-0 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-600">
-                            <tr><th class="px-3 py-2">Item</th><th class="px-3 py-2">Description</th><th class="px-3 py-2">Unit</th><th class="px-3 py-2">Qty</th><th class="px-3 py-2">Rate</th><th class="px-3 py-2">Amount</th>@foreach ($payload['custom_columns'] as $column)<th class="px-3 py-2">{{ $column['label'] }}</th>@endforeach<th class="px-3 py-2">Actions</th></tr>
+                            <tr><th class="w-10 px-2 py-2" aria-label="Reorder"></th><th class="px-3 py-2">Item</th><th class="px-3 py-2">Description</th><th class="px-3 py-2">Unit</th><th class="px-3 py-2">Qty</th><th class="px-3 py-2">Rate</th><th class="px-3 py-2">Amount</th>@foreach ($payload['custom_columns'] as $column)<th class="px-3 py-2">{{ $column['label'] }}</th>@endforeach<th class="px-3 py-2">Actions</th></tr>
                         </thead>
                         <tbody class="divide-y divide-slate-200">
-                            @forelse ($payload['lines'] as $index => $line)
-                                <tr wire:key="quote-line-{{ $index }}" class="align-top">
+                            @php($groupedLines = collect($payload['lines'])->map(fn ($line, $index) => ['line' => $line, 'index' => $index])->groupBy(fn ($entry) => $entry['line']['category_name'] ?: 'Uncategorized'))
+                            @forelse ($groupedLines as $categoryName => $categoryLines)
+                                <tr class="bg-slate-50"><td colspan="{{ 8 + count($payload['custom_columns']) }}" class="px-3 py-2 font-semibold text-slate-800">{{ $categoryName }}@if($categoryLines->first()['line']['category_description'] ?? null)<span class="ml-2 font-normal text-slate-500">{{ $categoryLines->first()['line']['category_description'] }}</span>@endif</td></tr>
+                                @foreach($categoryLines as $entry)
+                                @php($line = $entry['line']) @php($index = $entry['index'])
+                                <tr wire:key="quote-line-{{ $index }}" class="align-top" x-on:dragover.prevent x-on:drop.prevent="if(dragging !== null){ $wire.reorderLines(dragging, {{ $index }}); dragging = null; }">
+                                    <td class="w-10 px-2 py-2 text-center"><button type="button" draggable="true" x-on:dragstart.stop="dragging={{ $index }}" x-on:dragend="dragging=null" aria-label="Drag to reorder line" title="Drag to reorder" class="cursor-grab select-none rounded px-1 text-xl leading-none text-slate-400 hover:text-slate-700">⠿</button></td>
                                     <td class="w-48 px-3 py-2"><div class="font-medium text-slate-900">{{ $line['item_code'] ?? 'Custom' }}</div><input aria-label="Item title" wire:model.live.debounce.700ms="payload.lines.{{ $index }}.title" class="mt-1 block w-full rounded border-slate-300 text-sm" maxlength="240"><div class="mt-1 text-xs {{ ($line['rate_approval_status'] ?? 'custom') === 'approved' ? 'text-emerald-700' : 'text-amber-700' }}">{{ ucfirst($line['rate_approval_status'] ?? 'custom') }} rate</div></td>
                                     <td class="w-60 px-3 py-2"><textarea aria-label="Line description" wire:model.live.debounce.700ms="payload.lines.{{ $index }}.description" rows="2" class="block w-full rounded border-slate-300 text-sm"></textarea></td>
                                     <td class="w-24 px-3 py-2"><input aria-label="Unit" wire:model.live.debounce.700ms="payload.lines.{{ $index }}.unit_name" class="block w-full rounded border-slate-300 text-sm"></td>
@@ -109,11 +114,12 @@
                                         </td>
                                     @endforeach
                                     <td class="whitespace-nowrap px-3 py-2">
-                                        <div class="flex gap-1"><button type="button" wire:click="moveLine({{ $index }}, -1)" aria-label="Move line up" class="rounded px-2 py-1 text-slate-700 hover:bg-slate-100">↑</button><button type="button" wire:click="moveLine({{ $index }}, 1)" aria-label="Move line down" class="rounded px-2 py-1 text-slate-700 hover:bg-slate-100">↓</button><button type="button" wire:click="duplicateLine({{ $index }})" aria-label="Duplicate line" class="rounded px-2 py-1 text-brand hover:bg-[#f8eeee]">Copy</button><button type="button" wire:click="removeLine({{ $index }})" aria-label="Remove line" class="rounded px-2 py-1 text-rose-700 hover:bg-rose-50">Remove</button></div>
+                                        <div class="flex gap-1"><button type="button" wire:click="duplicateLine({{ $index }})" aria-label="Duplicate line" title="Duplicate line" class="material-symbols-outlined rounded p-1 text-brand hover:bg-[#f8eeee]">content_copy</button><button type="button" wire:click="removeLine({{ $index }})" aria-label="Remove line" title="Remove line" class="material-symbols-outlined rounded p-1 text-rose-700 hover:bg-rose-50">delete</button></div>
                                     </td>
                                 </tr>
+                                @endforeach
                             @empty
-                                <tr><td colspan="{{ 7 + count($payload['custom_columns']) }}" class="px-4 py-12 text-center text-slate-500">Search the catalog or add a custom line to start this quotation.</td></tr>
+                                <tr><td colspan="{{ 8 + count($payload['custom_columns']) }}" class="px-4 py-12 text-center text-slate-500">Search the catalog or add a custom line to start this quotation.</td></tr>
                             @endforelse
                         </tbody>
                     </table>

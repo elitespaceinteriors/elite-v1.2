@@ -45,13 +45,29 @@ class QuotationEditor extends Component
     {
         $user = auth()->user();
         if ($draftId === null) {
-            $draft = app(QuotationDraftService::class)->create($user);
+            $access = app(\App\Services\QuotationAccessService::class);
+            $draft = null;
+            $lastOpenedId = session('quotation.last_opened_draft_id');
+            if (is_numeric($lastOpenedId)) {
+                $candidate = QuotationDraft::query()->whereNull('committed_revision_id')->find((int) $lastOpenedId);
+                if ($candidate) {
+                    try { $access->assertMayEditDraft($user, $candidate); $draft = $candidate; }
+                    catch (AuthorizationException) { /* Ignore drafts no longer accessible. */ }
+                }
+            }
+            if (! $draft) {
+                $query = QuotationDraft::query()->whereNull('committed_revision_id');
+                if (! $user->hasPermission('quotations.edit_all')) $query->where('created_by', $user->id);
+                $draft = $query->latest('updated_at')->first();
+            }
+            $draft ??= app(QuotationDraftService::class)->create($user);
         } else {
             $draft = QuotationDraft::query()->findOrFail($draftId);
             app(\App\Services\QuotationAccessService::class)->assertMayEditDraft($user, $draft);
             if ($draft->committed_revision_id !== null) abort(409, 'This quotation is committed and read-only.');
         }
         $this->draftId = $draft->id;
+        session(['quotation.last_opened_draft_id' => $draft->id]);
         $this->lockVersion = $draft->lock_version;
         $this->payload = $draft->payload ?: app(QuotationDraftService::class)->emptyPayload();
         $this->payload['lines'] ??= [];
@@ -122,6 +138,7 @@ class QuotationEditor extends Component
             'title' => $item->title,
             'description' => $item->description,
             'category_name' => $item->category?->name,
+            'category_description' => $item->category?->description,
             'unit_name' => $item->unit?->name ?? $item->unit?->symbol,
             'rate_approval_status' => $item->approval_status,
             'quantity' => '1.0000',
@@ -214,6 +231,17 @@ class QuotationEditor extends Component
         $this->autosave();
     }
 
+    public function reorderLines(int $from, int $to): void
+    {
+        $this->authorizeDraftEdit();
+        $lines = array_values($this->payload['lines'] ?? []);
+        if (! array_key_exists($from, $lines) || ! array_key_exists($to, $lines) || $from === $to) return;
+        $line = array_splice($lines, $from, 1)[0];
+        array_splice($lines, $to, 0, [$line]);
+        $this->payload['lines'] = $lines;
+        $this->autosave();
+    }
+
     public function moveCustomColumn(int $index, int $direction): void
     {
         $this->authorizeDraftEdit();
@@ -295,6 +323,25 @@ class QuotationEditor extends Component
             $this->saveState = 'Needs attention';
             $this->saveMessage = 'Complete the required fields before saving the quotation.';
             $this->dispatch('application-toast', message: collect($exception->errors())->flatten()->first() ?: $this->saveMessage, tone: 'error');
+        }
+        return null;
+    }
+
+    public function createNewDraft(): mixed
+    {
+        $this->authorizeDraftEdit();
+        try {
+            $this->payload['custom_fields'] = $this->activeCustomValues();
+            $draft = app(QuotationDraftService::class)->save(auth()->user(), QuotationDraft::query()->findOrFail($this->draftId), $this->lockVersion, $this->payload);
+            $this->lockVersion = $draft->lock_version;
+            $newDraft = app(QuotationDraftService::class)->create(auth()->user());
+            session(['quotation.last_opened_draft_id' => $newDraft->id]);
+            return $this->redirect(route('quotations.draft', $newDraft), navigate: true);
+        } catch (QuotationDraftConflict $conflict) {
+            $this->dispatch('application-toast', message: 'This draft changed in another session. Reload before creating another draft.', tone: 'error');
+        } catch (ValidationException $exception) {
+            $this->setErrorBag($exception->errors());
+            $this->dispatch('application-toast', message: collect($exception->errors())->flatten()->first() ?: 'The current draft could not be saved.', tone: 'error');
         }
         return null;
     }

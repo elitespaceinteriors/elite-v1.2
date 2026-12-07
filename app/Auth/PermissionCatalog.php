@@ -28,6 +28,8 @@ final class PermissionCatalog
             'quotations.override_rate' => ['module' => 'Quotations', 'label' => 'Override quotation rates', 'description' => 'Override a catalog rate on a quotation.'],
             'quotations.review' => ['module' => 'Quotations', 'label' => 'Review quotations', 'description' => 'Review quotations.'],
             'quotations.approve' => ['module' => 'Quotations', 'label' => 'Approve quotations', 'description' => 'Approve quotations.'],
+            'quotations.approve_own' => ['module' => 'Quotations', 'label' => 'Approve own quotations', 'description' => 'Allow the quotation creator to approve their own quotations.'],
+            'quotations.drafts.delete' => ['module' => 'Quotations', 'label' => 'Delete working drafts', 'description' => 'Delete own or otherwise permitted uncommitted quotation drafts.'],
             'quotations.revise' => ['module' => 'Quotations', 'label' => 'Create revisions', 'description' => 'Create a quotation revision.'],
             'quotations.change_status' => ['module' => 'Quotations', 'label' => 'Change quotation status', 'description' => 'Change a quotation commercial status.'],
             'quotations.download' => ['module' => 'Quotations', 'label' => 'Download quotations', 'description' => 'Download permitted quotation documents.'],

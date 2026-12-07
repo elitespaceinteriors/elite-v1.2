@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class MboqCategory extends Model
 {
-    protected $fillable = ['code', 'name', 'slug', 'is_active', 'sort_order'];
+    protected $fillable = ['code', 'name', 'slug', 'description', 'is_active', 'sort_order'];
 
     protected function casts(): array
     {

@@ -264,7 +264,7 @@ thead th.is-resizable-column { position: sticky; }
 .mboq-cell-link:focus-visible { border-radius: 2px; outline: 2px solid #1674d1; outline-offset: 2px; }
 
 /* Global, dismissible application feedback. */
-.application-toasts { position: fixed; z-index: 100; top: 72px; right: 16px; display: grid; gap: 8px; width: min(420px, calc(100vw - 32px)); pointer-events: none; }
+.application-toasts { position: fixed; z-index: 100; top: auto; right: auto; bottom: 16px; left: 50%; transform: translateX(-50%); display: grid; gap: 8px; width: min(420px, calc(100vw - 32px)); pointer-events: none; }
 .application-toast { display: grid; grid-template-columns: minmax(0,1fr) 28px; align-items: start; gap: 12px; padding: 12px; border: 1px solid var(--color-line); border-left-width: 4px; border-radius: 6px; background: #fff; color: var(--color-ink); box-shadow: 0 4px 16px rgb(16 24 40 / .14); pointer-events: auto; }
 .application-toast-error { border-color: #f0c5c1; border-left-color: #b42318; background: #fff8f7; }
 .application-toast-warning { border-color: #f0dcaa; border-left-color: #9a5b00; background: #fffaf0; }
@@ -274,7 +274,7 @@ thead th.is-resizable-column { position: sticky; }
 .application-toast-close { display: grid; width: 28px; height: 28px; place-items: center; border: 0; border-radius: 4px; background: transparent; color: inherit; font-size: 22px; line-height: 1; cursor: pointer; }
 .application-toast-close:hover { background: rgb(16 24 40 / .07); }
 .application-toast-close:focus-visible { outline: 2px solid #1674d1; outline-offset: 1px; }
-@media (max-width: 640px) { .application-toasts { top: 60px; right: 8px; width: calc(100vw - 16px); } }
+@media (max-width: 640px) { .application-toasts { bottom: 12px; width: calc(100vw - 24px); } }
 
 /* Existing Laravel views mapped onto the approved Elite Burgundy tokens. */
 :root {

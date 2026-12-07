@@ -68,6 +68,7 @@ final class QuotationDraftService
                 'title' => $line->title,
                 'description' => $line->description,
                 'category_name' => $line->category_name,
+                'category_description' => $line->category_description,
                 'unit_name' => $line->unit_name,
                 'rate_approval_status' => $line->rate_approval_status,
                 'quantity' => (string) $line->quantity,
@@ -177,6 +178,7 @@ final class QuotationDraftService
             'lines.*.title' => ['nullable', 'string', 'max:240'],
             'lines.*.description' => ['nullable', 'string', 'max:10000'],
             'lines.*.category_name' => ['nullable', 'string', 'max:120'],
+            'lines.*.category_description' => ['nullable', 'string', 'max:10000'],
             'lines.*.unit_name' => ['nullable', 'string', 'max:40'],
             'lines.*.rate_approval_status' => ['nullable', 'string', 'max:24'],
             'lines.*.quantity' => ['nullable', 'numeric', 'gt:0', 'decimal:0,4'],
@@ -244,10 +246,11 @@ final class QuotationDraftService
                 }
             }
             $line['item_code'] = $item->item_code;
+            $line['category_name'] = $item->category?->name;
+            $line['category_description'] = $item->category?->description;
             if (! $user->hasPermission('quotations.override_rate')) {
                 $line['title'] = $item->title;
                 $line['description'] = $item->description;
-                $line['category_name'] = $item->category?->name;
                 $line['unit_name'] = $item->unit?->name ?? $item->unit?->symbol;
             }
             $line['rate_approval_status'] = $matchesCurrentSnapshot ? (string) $item->approval_status : ($line['selling_rate'] === null ? (string) $item->approval_status : 'quote_override');
