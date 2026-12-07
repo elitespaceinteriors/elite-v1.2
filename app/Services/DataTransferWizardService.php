@@ -137,8 +137,32 @@ final class DataTransferWizardService
     public function readCsv(string $path, int $headerRow): array
     {
         if ($headerRow < 1 || $headerRow > self::MAX_HEADER_ROW) throw ValidationException::withMessages(['headerRow' => 'Header row must be between 1 and '.self::MAX_HEADER_ROW.'.']);
-        $stream = fopen($path, 'rb');
-        if ($stream === false) throw ValidationException::withMessages(['upload' => 'The uploaded file could not be read.']);
+        $contents = file_get_contents($path);
+        if ($contents === false) throw ValidationException::withMessages(['upload' => 'The uploaded file could not be read.']);
+
+        // Livewire serializes the validation preview as JSON. Legacy CSV files
+        // exported from Windows commonly use Windows-1252, so normalize the
+        // source before any cell values enter public component state.
+        if (str_starts_with($contents, "\xFF\xFE")) {
+            $contents = mb_convert_encoding(substr($contents, 2), 'UTF-8', 'UTF-16LE');
+        } elseif (str_starts_with($contents, "\xFE\xFF")) {
+            $contents = mb_convert_encoding(substr($contents, 2), 'UTF-8', 'UTF-16BE');
+        } elseif (str_starts_with($contents, "\xEF\xBB\xBF")) {
+            $contents = substr($contents, 3);
+        } elseif (! mb_check_encoding($contents, 'UTF-8')) {
+            $contents = mb_convert_encoding($contents, 'UTF-8', 'Windows-1252');
+        }
+
+        if (! mb_check_encoding($contents, 'UTF-8')) {
+            throw ValidationException::withMessages(['upload' => 'The CSV file contains text that cannot be safely converted to UTF-8. Save it as UTF-8 CSV and try again.']);
+        }
+
+        $stream = fopen('php://temp', 'w+b');
+        if ($stream === false || fwrite($stream, $contents) !== strlen($contents)) {
+            if (is_resource($stream)) fclose($stream);
+            throw ValidationException::withMessages(['upload' => 'The uploaded file could not be prepared for reading.']);
+        }
+        rewind($stream);
 
         try {
             $line = 0;

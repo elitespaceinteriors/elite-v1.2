@@ -60,6 +60,23 @@ final class DataTransferWizardTest extends TestCase
         $this->assertSame('Existing item before dry run', $existing->fresh()->title, 'Dry run must not update existing records.');
     }
 
+    public function test_legacy_windows_csv_is_normalized_to_valid_utf8_before_livewire_serialization(): void
+    {
+        $this->actingAs($this->admin());
+        $path = tempnam(sys_get_temp_dir(), 'elite-transfer-');
+        file_put_contents($path, "item_code,title\n, Caf\xE9 \x96\x93\n");
+
+        try {
+            $result = app(DataTransferWizardService::class)->validateImport('mboq_items', $path, 1, [0 => 'item_code', 1 => 'title']);
+        } finally {
+            @unlink($path);
+        }
+
+        $title = $result['preview'][0]['data']['title'];
+        $this->assertSame('Café –', $title);
+        $this->assertTrue(mb_check_encoding($title, 'UTF-8'));
+    }
+
     public function test_mboq_import_dry_run_identifies_existing_rows_as_updates_and_repeated_rows_as_duplicates(): void
     {
         $admin = $this->admin();
