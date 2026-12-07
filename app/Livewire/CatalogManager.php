@@ -207,7 +207,7 @@ class CatalogManager extends Component
         $terms = preg_split('/\s+/', mb_strtolower(trim($this->search)), -1, PREG_SPLIT_NO_EMPTY) ?: [];
         $query = MboqItem::query()->active()->with(['category', 'unit']);
         if ($canViewRates) {
-            $query->with('source');
+            $query->with(['source', 'latestApprovedRate']);
         } else {
             $query->select(['id', 'item_code', 'title', 'description', 'category_id', 'unit_id', 'created_at']);
         }
@@ -229,7 +229,13 @@ class CatalogManager extends Component
         $sort = in_array($this->sort, $allowed, true) ? $this->sort : 'item_code';
         if (! $canViewRates && in_array($sort, ['approval_status', 'reviewed_rate'], true)) $sort = 'item_code';
         $direction = in_array(strtolower($this->direction), ['asc', 'desc'], true) ? strtolower($this->direction) : 'asc';
-        return $query->orderBy($sort, $direction)->paginate(min(max($this->perPage, 10), 100));
+        if ($sort === 'reviewed_rate' && $canViewRates) {
+            $query->orderByRaw("COALESCE(mboq_items.reviewed_rate, (SELECT item_rate_history.new_rate FROM item_rate_history WHERE item_rate_history.mboq_item_id = mboq_items.id AND item_rate_history.rate_type = 'reviewed' AND item_rate_history.review_status = 'approved' ORDER BY item_rate_history.id DESC LIMIT 1)) {$direction}");
+        } else {
+            $query->orderBy($sort, $direction);
+        }
+
+        return $query->paginate(min(max($this->perPage, 10), 100));
     }
 
     public function render(): mixed
@@ -238,17 +244,73 @@ class CatalogManager extends Component
         $title = $this->itemId ? 'Item details' : 'MBOQ item catalog';
         $canViewRates = auth()->user()?->hasPermission('mboq.rates.view') ?? false;
         $details = $this->itemId
-            ? MboqItem::query()->select($canViewRates ? ['*'] : ['id', 'item_code', 'title', 'description', 'category_id', 'unit_id', 'internal_notes', 'created_at'])->active()->with(['category', 'unit'])->when($canViewRates, fn ($query) => $query->with(['source', 'rates' => fn ($rates) => $rates->with(['source', 'quotationLine.revision.family', 'changer', 'reviewer'])->latest()->limit(50)]))->whereKey($this->itemId)->firstOrFail()
+            ? MboqItem::query()->select($canViewRates ? ['*'] : ['id', 'item_code', 'title', 'description', 'category_id', 'unit_id', 'internal_notes', 'created_at'])->active()->with(['category', 'unit'])->when($canViewRates, fn ($query) => $query->with([
+                'source',
+                'latestApprovedRate',
+                'approvedRates' => fn ($rates) => $rates->latest('id')->limit(12),
+                'rates' => fn ($rates) => $rates->with(['source', 'quotationLine.revision.family', 'changer', 'reviewer'])->latest()->limit(50),
+            ]))->whereKey($this->itemId)->firstOrFail()
             : null;
+        $rateChart = $details && $canViewRates ? $this->rateChart($details->approvedRates) : null;
         return view('livewire.catalog-manager', [
             'items' => $this->itemId ? $details : $this->items,
             'canViewRates' => $canViewRates,
+            'rateChart' => $rateChart,
             'categories' => MboqCategory::query()->where('is_active', true)->orderBy('sort_order')->orderBy('name')->get(),
             'units' => BillingUnit::query()->where('is_active', true)->orderBy('code')->get(),
             'customFields' => app(ModuleConfigurationService::class)->fields('mboq_items'),
             'formFields' => app(ModuleConfigurationService::class)->formFields('mboq_items'),
             'title' => $title,
         ])->layout('components.layouts.app', ['title' => $title]);
+    }
+
+    /** @param \Illuminate\Support\Collection<int, \App\Models\ItemRateHistory> $history */
+    private function rateChart($history): array
+    {
+        $history = $history->sortBy('id')->values();
+        if ($history->isEmpty()) return ['points' => [], 'polyline' => '', 'ticks' => [], 'firstDate' => null, 'lastDate' => null];
+
+        $values = $history->map(fn ($rate): float => (float) $rate->new_rate);
+        $minimum = $values->min();
+        $maximum = $values->max();
+        $padding = max(($maximum - $minimum) * 0.12, abs($maximum) * 0.02, 1);
+        $domainMinimum = max(0, $minimum - $padding);
+        $domainMaximum = $maximum + $padding;
+        $left = 62;
+        $right = 744;
+        $top = 20;
+        $bottom = 164;
+        $domainRange = max($domainMaximum - $domainMinimum, 1);
+        $count = $history->count();
+        $points = $history->values()->map(function ($rate, int $index) use ($count, $left, $right, $top, $bottom, $domainMinimum, $domainRange): array {
+            $value = (float) $rate->new_rate;
+            $x = $count === 1 ? ($left + $right) / 2 : $left + ($right - $left) * ($index / ($count - 1));
+            $y = $bottom - (($value - $domainMinimum) / $domainRange) * ($bottom - $top);
+            $date = $rate->reviewed_at ?? $rate->created_at;
+
+            return [
+                'x' => round($x, 2), 'y' => round($y, 2),
+                'value' => number_format($value, 2),
+                'date' => $date?->timezone(config('app.timezone'))->format('d M Y'),
+                'title' => number_format($value, 2).' · '.($date?->timezone(config('app.timezone'))->format('d M Y') ?? 'Date unavailable'),
+            ];
+        })->all();
+        $ticks = [];
+        for ($index = 0; $index <= 4; $index++) {
+            $fraction = $index / 4;
+            $ticks[] = [
+                'y' => round($top + ($bottom - $top) * $fraction, 2),
+                'value' => number_format($domainMaximum - $domainRange * $fraction, 2),
+            ];
+        }
+
+        return [
+            'points' => $points,
+            'polyline' => implode(' ', array_map(fn (array $point): string => $point['x'].','.$point['y'], $points)),
+            'ticks' => $ticks,
+            'firstDate' => $points[0]['date'],
+            'lastDate' => $points[array_key_last($points)]['date'],
+        ];
     }
 
     private function resetForm(): void

@@ -218,9 +218,9 @@ final class QuotationDraftService
                 continue;
             }
 
-            $item = MboqItem::query()->with(['category', 'unit'])->findOrFail($line['mboq_item_id']);
+            $item = MboqItem::query()->with(['category', 'unit', 'latestApprovedRate'])->findOrFail($line['mboq_item_id']);
             if ($item->archived_at !== null) throw ValidationException::withMessages(["lines.$index.mboq_item_id" => 'Archived items cannot be added to a quotation.']);
-            $approvedRate = $item->reviewed_rate;
+            $approvedRate = $item->approvedSellingRate();
             $snapshotRate = $approvedRate ?? $item->historical_rate;
             $matchesCurrentSnapshot = $snapshotRate !== null && $line['selling_rate'] !== null
                 && BigDecimal::of((string) $line['selling_rate'])->toScale(4, RoundingMode::Unnecessary)

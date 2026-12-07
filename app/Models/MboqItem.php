@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class MboqItem extends Model
 {
@@ -34,6 +35,22 @@ class MboqItem extends Model
     public function rates(): HasMany
     {
         return $this->hasMany(ItemRateHistory::class);
+    }
+
+    public function approvedRates(): HasMany
+    {
+        return $this->rates()->where('rate_type', 'reviewed')->where('review_status', 'approved');
+    }
+
+    public function latestApprovedRate(): HasOne
+    {
+        return $this->hasOne(ItemRateHistory::class, 'mboq_item_id')
+            ->ofMany(['id' => 'max'], fn (Builder $query) => $query->where('rate_type', 'reviewed')->where('review_status', 'approved'));
+    }
+
+    public function approvedSellingRate(): ?string
+    {
+        return $this->latestApprovedRate?->new_rate ?? $this->reviewed_rate;
     }
 
     public function scopeActive(Builder $query): Builder

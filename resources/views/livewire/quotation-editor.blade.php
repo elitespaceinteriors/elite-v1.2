@@ -142,7 +142,7 @@
                 </div>
                 <div class="mt-3 overflow-x-auto rounded border border-slate-200">
                     <table class="w-full min-w-[760px] border-collapse text-sm">
-                        <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-600"><tr><th class="px-3 py-2">Code</th><th class="px-3 py-2">Item / specification</th><th class="px-3 py-2">Category</th><th class="px-3 py-2">Unit</th><th class="px-3 py-2 text-right">Reviewed</th><th class="px-3 py-2">State</th><th class="px-3 py-2 text-right">Add</th></tr></thead>
+                        <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-600"><tr><th class="px-3 py-2">Code</th><th class="px-3 py-2">Item / specification</th><th class="px-3 py-2">Category</th><th class="px-3 py-2">Unit</th><th class="px-3 py-2 text-right">Rate</th><th class="px-3 py-2">State</th><th class="px-3 py-2 text-right">Add</th></tr></thead>
                         <tbody class="divide-y divide-slate-200">
                             @forelse ($catalogItems as $item)
                                 <tr wire:key="catalog-item-{{ $item->id }}" class="align-top hover:bg-slate-50/70">
@@ -150,7 +150,7 @@
                                     <td class="min-w-64 px-3 py-3"><div class="font-medium text-slate-900">{{ $item->title }}</div><div class="mt-1 line-clamp-2 text-xs text-slate-600">{{ $item->description ?: '—' }}</div></td>
                                     <td class="px-3 py-3">{{ $item->category?->name ?? 'Uncategorized' }}</td>
                                     <td class="whitespace-nowrap px-3 py-3">{{ $item->unit?->symbol ?? $item->unit?->code ?? '—' }}</td>
-                                    <td class="whitespace-nowrap px-3 py-3 text-right tabular-nums">{{ $item->reviewed_rate !== null ? number_format((float) $item->reviewed_rate, 2) : '—' }}</td>
+                                    <td class="whitespace-nowrap px-3 py-3 text-right tabular-nums">{{ $item->approvedSellingRate() !== null ? number_format((float) $item->approvedSellingRate(), 2) : '—' }}</td>
                                     <td class="px-3 py-3"><span class="inline-flex rounded-full px-2 py-1 text-xs {{ $item->approval_status === 'approved' ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800' }}">{{ ucfirst($item->approval_status) }}</span></td>
                                     <td class="px-3 py-3 text-right"><button type="button" wire:click="addCatalogItem({{ $item->id }})" aria-label="Add {{ $item->item_code }} to quotation" class="rounded border border-slate-300 px-3 py-1.5 font-medium hover:bg-slate-50">Add</button></td>
                                 </tr>

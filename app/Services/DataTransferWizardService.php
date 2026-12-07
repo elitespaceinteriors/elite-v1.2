@@ -425,7 +425,7 @@ final class DataTransferWizardService
         abort_unless($this->canViewModule($module, $user), 403);
 
         return match ($module) {
-            'mboq_items' => MboqItem::query()->with(['category', 'unit', 'source'])
+            'mboq_items' => MboqItem::query()->with(['category', 'unit', 'source', 'latestApprovedRate'])
                 ->when(($filters['scope'] ?? 'active') === 'archived', fn (Builder $query) => $query->whereNotNull('archived_at'))
                 ->when(($filters['scope'] ?? 'active') === 'active', fn (Builder $query) => $query->whereNull('archived_at'))
                 ->orderBy('id'),
@@ -584,7 +584,7 @@ final class DataTransferWizardService
     private function exportRecord(string $module, mixed $record): array
     {
         return match ($module) {
-            'mboq_items' => ['id' => $record->id, 'item_code' => $record->item_code, 'legacy_identifier' => $record->legacy_identifier, 'title' => $record->title, 'description' => $record->description, 'category_slug' => $record->category?->slug, 'unit_code' => $record->unit?->code, 'historical_rate' => $record->historical_rate, 'reviewed_rate' => $record->reviewed_rate, 'approval_status' => $record->approval_status, 'rate_locked' => $record->rate_locked ? 'true' : 'false', 'internal_notes' => $record->internal_notes, 'created_at' => $record->created_at?->toIso8601String(), 'updated_at' => $record->updated_at?->toIso8601String()],
+            'mboq_items' => ['id' => $record->id, 'item_code' => $record->item_code, 'legacy_identifier' => $record->legacy_identifier, 'title' => $record->title, 'description' => $record->description, 'category_slug' => $record->category?->slug, 'unit_code' => $record->unit?->code, 'historical_rate' => $record->historical_rate, 'reviewed_rate' => $record->approvedSellingRate(), 'approval_status' => $record->approval_status, 'rate_locked' => $record->rate_locked ? 'true' : 'false', 'internal_notes' => $record->internal_notes, 'created_at' => $record->created_at?->toIso8601String(), 'updated_at' => $record->updated_at?->toIso8601String()],
             'catalog_categories' => ['id' => $record->id, 'code' => $record->code, 'name' => $record->name, 'slug' => $record->slug, 'is_active' => $record->is_active ? 'true' : 'false', 'sort_order' => $record->sort_order, 'created_at' => $record->created_at?->toIso8601String(), 'updated_at' => $record->updated_at?->toIso8601String()],
             'catalog_units' => ['id' => $record->id, 'code' => $record->code, 'label' => $record->label, 'is_active' => $record->is_active ? 'true' : 'false', 'created_at' => $record->created_at?->toIso8601String(), 'updated_at' => $record->updated_at?->toIso8601String()],
             'clients' => ['id' => $record->id, 'company_name' => $record->company_name, 'legacy_identifier' => $record->legacy_identifier, 'billing_address' => $record->billing_address, 'site_address' => $record->site_address, 'gstin' => $record->gstin, 'internal_remarks' => $record->internal_remarks, 'is_active' => $record->is_active ? 'true' : 'false', 'contacts_json' => json_encode($record->contacts->map(fn ($contact): array => ['name' => $contact->name, 'email' => $contact->email, 'phone' => $contact->phone, 'is_primary' => (bool) $contact->is_primary, 'notes' => $contact->notes])->all(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE), 'created_at' => $record->created_at?->toIso8601String(), 'updated_at' => $record->updated_at?->toIso8601String()],

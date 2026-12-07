@@ -37,10 +37,10 @@ final class CsvTransferController extends Controller
         array_push($headers, 'internal_notes', 'created_at', 'updated_at');
 
         $rows = (static function () use ($withRates) {
-            $items = MboqItem::query()->active()->with(['category', 'unit', ...($withRates ? ['source'] : [])])->orderBy('id')->lazyById(500);
+            $items = MboqItem::query()->active()->with(['category', 'unit', ...($withRates ? ['source', 'latestApprovedRate'] : [])])->orderBy('id')->lazyById(500);
             foreach ($items as $item) {
                 $row = [$item->id, $item->item_code, $item->legacy_identifier, $item->title, $item->description, $item->category?->slug, $item->unit?->code];
-                if ($withRates) array_push($row, $item->historical_rate, $item->reviewed_rate, $item->source?->name, $item->source?->reference, $item->approval_status, $item->rate_locked ? 'true' : 'false');
+                if ($withRates) array_push($row, $item->historical_rate, $item->approvedSellingRate(), $item->source?->name, $item->source?->reference, $item->approval_status, $item->rate_locked ? 'true' : 'false');
                 array_push($row, $item->internal_notes, $item->created_at?->toIso8601String(), $item->updated_at?->toIso8601String());
                 yield $row;
             }
@@ -83,7 +83,7 @@ final class CsvTransferController extends Controller
             ]);
             $sourceCode = filled($data['item_code'] ?? null) ? trim($data['item_code']) : null;
             if ($sourceCode !== null && isset($processedItemCodes[$sourceCode])) return false;
-            $existing = $sourceCode !== null ? MboqItem::query()->where('item_code', $sourceCode)->first() : null;
+            $existing = $sourceCode !== null ? MboqItem::query()->with('latestApprovedRate')->where('item_code', $sourceCode)->first() : null;
             if ($sourceCode !== null && ! $existing) {
                 throw ValidationException::withMessages(['item_code' => 'No existing MBOQ item matches this code. Leave the item code blank to create a new item.']);
             }
@@ -99,7 +99,7 @@ final class CsvTransferController extends Controller
             $fieldsChanged = ! $existing || collect($attributes)->contains(fn ($value, $field) => (string) ($existing->getAttribute($field) ?? '') !== (string) ($value ?? ''));
             $proposedRate = filled($data['proposed_rate'] ?? null) ? $this->normalizeRate((string) $data['proposed_rate']) : null;
             $rateChanged = $canProposeRate && $proposedRate !== null
-                && $this->normalizeRate((string) ($existing?->reviewed_rate ?? '')) !== $proposedRate
+                && $this->normalizeRate((string) ($existing?->approvedSellingRate() ?? '')) !== $proposedRate
                 && ! ($existing?->rates()->where('rate_type', 'reviewed')->where('review_status', 'pending')->get()->contains(fn ($history): bool => $this->normalizeRate((string) $history->new_rate) === $proposedRate) ?? false);
             if ($existing && ! $fieldsChanged && ! $rateChanged) return false;
             if ($existing?->rate_locked && $rateChanged) throw ValidationException::withMessages(['proposed_rate' => 'The item rate is manually locked. Unlock it before importing a rate change.']);
@@ -111,9 +111,10 @@ final class CsvTransferController extends Controller
                 if (! $existing || filled($data['category_slug'] ?? null)) $attributes['category_id'] = $categoryId;
                 if (! $existing || filled($data['unit_code'] ?? null)) $attributes['unit_id'] = $unitId;
                 $item = $existing && ! $this->itemAttributesChanged($existing, $attributes) ? $existing : $catalog->saveItem($attributes, $existing);
+                $item->loadMissing('latestApprovedRate');
                 if ($canProposeRate && filled($data['proposed_rate'] ?? null)) {
                     $rate = $this->normalizeRate((string) $data['proposed_rate']);
-                    $sameAsReviewed = $this->normalizeRate((string) ($item->reviewed_rate ?? '')) === $rate;
+                    $sameAsReviewed = $this->normalizeRate((string) ($item->approvedSellingRate() ?? '')) === $rate;
                     $pendingExists = $item->rates()->where('rate_type', 'reviewed')->where('review_status', 'pending')->get()->contains(fn ($history): bool => $this->normalizeRate((string) $history->new_rate) === $rate);
                     if (! $sameAsReviewed && ! $pendingExists) $catalog->proposeReviewedRate($item, $rate, null, null, 'Rate proposed during MBOQ CSV import. Pending rate review.');
                 }

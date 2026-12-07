@@ -100,15 +100,16 @@ final class QuotationWorkflowService
             $mboqItemIds = collect($calc['lines'])->pluck('mboq_item_id')->filter()->map(fn ($id): int => (int) $id)->unique()->sort()->values();
             $mboqItems = $mboqItemIds->isEmpty()
                 ? collect()
-                : MboqItem::query()->whereIn('id', $mboqItemIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+                : MboqItem::query()->with('latestApprovedRate')->whereIn('id', $mboqItemIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             foreach ($calc['lines'] as $index => $line) {
                 if (empty($line['mboq_item_id'])) continue;
                 $item = $mboqItems->get((int) $line['mboq_item_id']);
                 if (! $item || $item->archived_at !== null) {
                     throw ValidationException::withMessages(["lines.$index.mboq_item_id" => 'This catalog item is no longer available. Refresh the quotation and try again.']);
                 }
-                $rateIsUnchanged = $item->reviewed_rate !== null
-                    && \Brick\Math\BigDecimal::of((string) $item->reviewed_rate)->isEqualTo((string) $line['selling_rate']);
+                $currentApprovedRate = $item->approvedSellingRate();
+                $rateIsUnchanged = $currentApprovedRate !== null
+                    && \Brick\Math\BigDecimal::of((string) $currentApprovedRate)->isEqualTo((string) $line['selling_rate']);
                 if ($item->rate_locked && ! $rateIsUnchanged) {
                     throw ValidationException::withMessages(["lines.$index.mboq_item_id" => 'This catalog item has a manually locked rate. Unlock it before saving a quotation that changes its approved rate.']);
                 }
@@ -181,7 +182,7 @@ final class QuotationWorkflowService
                 if (! empty($line['mboq_item_id'])) {
                     /** @var MboqItem $item */
                     $item = $mboqItems->get((int) $line['mboq_item_id']);
-                    $previousRate = $item->reviewed_rate;
+                    $previousRate = $item->approvedSellingRate();
                     $previousStatus = $item->approval_status;
                     $item->forceFill([
                         'reviewed_rate' => $line['selling_rate'],

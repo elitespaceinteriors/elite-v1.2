@@ -108,7 +108,8 @@ class QuotationEditor extends Component
     {
         $user = auth()->user();
         if (! $user->hasPermission('mboq.items.view')) throw new AuthorizationException();
-        $item = MboqItem::query()->with(['category', 'unit'])->whereNull('archived_at')->findOrFail($itemId);
+        $item = MboqItem::query()->with(['category', 'unit', 'latestApprovedRate'])->whereNull('archived_at')->findOrFail($itemId);
+        $approvedRate = $item->approvedSellingRate();
         $this->payload['lines'][] = [
             'mboq_item_id' => $item->id,
             'item_code' => $item->item_code,
@@ -118,7 +119,7 @@ class QuotationEditor extends Component
             'unit_name' => $item->unit?->name ?? $item->unit?->symbol,
             'rate_approval_status' => $item->approval_status,
             'quantity' => '1.0000',
-            'selling_rate' => (string) ($item->reviewed_rate ?? $item->historical_rate ?? ''),
+            'selling_rate' => (string) ($approvedRate ?? $item->historical_rate ?? ''),
             'custom_values' => [],
             'custom_images' => [],
         ];
@@ -318,7 +319,7 @@ class QuotationEditor extends Component
             'formFields' => app(\App\Services\ModuleConfigurationService::class)->formFields('quotations'),
             'commercialTemplates' => CommercialTemplate::query()->where('is_active', true)->orderByDesc('is_default')->orderBy('name')->get(),
             'numberSeries' => QuotationNumberSeries::query()->where('is_active', true)->orderBy('series_name')->get(),
-            'catalogItems' => $items->with(['category', 'unit'])->orderBy('item_code')->paginate(8, ['*'], 'catalogPage'),
+            'catalogItems' => $items->with(['category', 'unit', 'latestApprovedRate'])->orderBy('item_code')->paginate(8, ['*'], 'catalogPage'),
             'totals' => $preview,
             'lineAmounts' => $lineAmounts,
             'hasUnapprovedRates' => $hasUnapprovedRates,

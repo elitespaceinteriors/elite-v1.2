@@ -7,7 +7,21 @@
         <div class="grid-2" style="margin-top:14px">
             <section class="panel"><div class="panel-heading"><h2>Item specification</h2>@if($canViewRates)<x-ui-badge tone="{{ $item->approval_status === 'approved' ? 'success' : 'warning' }}">{{ ucfirst($item->approval_status) }}</x-ui-badge>@endif</div><div class="panel-content"><dl class="detail-grid"><dt>Item code</dt><dd class="mono">{{ $item->item_code }}</dd><dt>Category</dt><dd>{{ $item->category?->name ?? 'Uncategorized' }}@if($item->category?->code)<span class="muted"> · {{ $item->category->code }}</span>@endif</dd><dt>Billing unit</dt><dd>{{ $item->unit?->code ?? 'Not set' }}</dd><dt>Description</dt><dd>{{ $item->description ?: 'No detailed description.' }}</dd><dt>Internal notes</dt><dd>{{ $item->internal_notes ?: 'None' }}</dd>@if($canViewRates)<dt>Source</dt><dd>{{ $item->source?->name ?? 'No source attached' }}</dd><dt>Manual lock</dt><dd>{{ $item->rate_locked ? 'Locked' : 'Unlocked' }}</dd>@endif</dl></div></section>
             @if($canViewRates)
-            <section class="panel"><div class="panel-heading"><h2>Rate state</h2>@if($item->rate_locked)<x-ui-badge tone="warning">Manually locked</x-ui-badge>@endif</div><div class="panel-content"><div class="metric-grid"><div class="metric"><div class="metric-label">Reviewed selling rate</div><div class="metric-value">{{ $item->reviewed_rate !== null ? number_format((float) $item->reviewed_rate, 2) : '—' }}</div><div class="metric-foot">{{ $item->reviewed_rate !== null ? 'Approved rate' : 'Not reviewed' }}</div></div><div class="metric"><div class="metric-label">Historical reference</div><div class="metric-value">{{ $item->historical_rate !== null ? number_format((float) $item->historical_rate, 2) : '—' }}</div><div class="metric-foot">Not an approved selling rate</div></div></div></div></section>
+            <section class="panel"><div class="panel-heading"><h2>Rate</h2>@if($item->rate_locked)<x-ui-badge tone="warning">Manually locked</x-ui-badge>@endif</div><div class="panel-content">
+                @php($latestApprovedRate = $item->latestApprovedRate)
+                @php($approvedRate = $latestApprovedRate?->new_rate ?? $item->reviewed_rate)
+                <div class="approved-rate-summary"><div><div class="metric-label">Latest approved rate</div><div class="approved-rate-value">{{ $approvedRate !== null ? number_format((float) $approvedRate, 2) : '—' }}</div></div><div class="help-text">@if($latestApprovedRate)Rate history · {{ ($latestApprovedRate->reviewed_at ?? $latestApprovedRate->created_at)?->timezone(config('app.timezone'))->format('d M Y, H:i') }}@else{{ $approvedRate !== null ? 'Current approved selling rate' : 'No approved rate yet' }}@endif</div></div>
+                <div class="rate-chart-heading"><h3>Approved rate trend</h3><span class="help-text">From approved rate history</span></div>
+                @if($rateChart && count($rateChart['points']))
+                    <div class="rate-chart-wrap"><svg class="rate-chart" viewBox="0 0 760 204" role="img" aria-label="Approved rate history chart">
+                        @foreach($rateChart['ticks'] as $tick)<line x1="62" y1="{{ $tick['y'] }}" x2="744" y2="{{ $tick['y'] }}" class="rate-chart-grid"/><text x="54" y="{{ $tick['y'] + 4 }}" text-anchor="end" class="rate-chart-axis">{{ $tick['value'] }}</text>@endforeach
+                        <polyline points="{{ $rateChart['polyline'] }}" class="rate-chart-line"/>
+                        @foreach($rateChart['points'] as $point)<circle cx="{{ $point['x'] }}" cy="{{ $point['y'] }}" r="4" class="rate-chart-point"><title>{{ $point['title'] }}</title></circle>@endforeach
+                    </svg><div class="rate-chart-dates">@if(($rateChart['firstDate'] ?? null) === ($rateChart['lastDate'] ?? null))<span class="rate-chart-date-single">{{ $rateChart['firstDate'] ?? '' }}</span>@else<span>{{ $rateChart['firstDate'] ?? '' }}</span><span>{{ $rateChart['lastDate'] ?? '' }}</span>@endif</div></div>
+                @else
+                    <p class="empty-state rate-chart-empty">No approved rate history is available to graph.</p>
+                @endif
+            </div></section>
             @endif
         </div>
         @if($canViewRates)
@@ -30,7 +44,7 @@
                             <th>Category</th>
                             <th>Unit</th>
                             @if($canViewRates)
-                                <th class="text-right"><button type="button" class="sort-button" wire:click="sortBy('reviewed_rate')">Reviewed</button></th>
+                                <th class="text-right"><button type="button" class="sort-button" wire:click="sortBy('reviewed_rate')">Rate</button></th>
                                 <th>State</th>
                                 <th>Source</th>
                             @endif
@@ -48,7 +62,7 @@
                                 <td><a class="mboq-cell-link" href="{{ $detailsUrl }}" aria-label="Open item {{ $item->item_code }} details from Category">{{ $item->category?->name ?? '—' }}@if($item->category?->code)<span class="muted"> · {{ $item->category->code }}</span>@endif</a></td>
                                 <td><a class="mboq-cell-link" href="{{ $detailsUrl }}" aria-label="Open item {{ $item->item_code }} details from Unit">{{ $item->unit?->code ?? '—' }}</a></td>
                                 @if($canViewRates)
-                                    <td class="text-right"><a class="mboq-cell-link" href="{{ $detailsUrl }}" aria-label="Open item {{ $item->item_code }} details from Reviewed rate">{{ $item->reviewed_rate ?? '—' }}</a></td>
+                                    <td class="text-right"><a class="mboq-cell-link" href="{{ $detailsUrl }}" aria-label="Open item {{ $item->item_code }} details from Rate">{{ $item->approvedSellingRate() !== null ? number_format((float) $item->approvedSellingRate(), 2) : '—' }}</a></td>
                                     <td><x-ui-badge tone="{{ $item->approval_status === 'approved' ? 'success' : 'warning' }}">{{ ucfirst($item->approval_status) }}</x-ui-badge> @if($item->rate_locked)<span class="badge badge-warning">Locked</span>@endif</td>
                                     <td>{{ $item->source?->name ?? '—' }}</td>
                                 @endif
