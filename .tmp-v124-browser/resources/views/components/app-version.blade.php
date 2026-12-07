@@ -1,1 +1,0 @@
-<span class="fixed bottom-2 right-3 z-50 rounded bg-white/90 px-2 py-1 text-[11px] text-slate-500 shadow-sm ring-1 ring-slate-200" aria-label="Application version">{{ config('app.version', 'v1.x.x') }}</span>
