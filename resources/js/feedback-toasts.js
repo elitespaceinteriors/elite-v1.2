@@ -63,11 +63,16 @@ function showToast(message, tone) {
 }
 
 function collectMessages(root = document) {
+    // Toasts are rendered into their own live region. Do not observe them as
+    // application feedback or each toast would recursively create another.
+    if (root instanceof Element && root.closest('#application-toasts')) return;
+
     const matches = [];
     if (root instanceof Element && root.matches(MESSAGE_SELECTOR)) matches.push(root);
     if (root.querySelectorAll) matches.push(...root.querySelectorAll(MESSAGE_SELECTOR));
 
     matches.forEach((element) => {
+        if (element.closest('#application-toasts')) return;
         if (element.closest('[hidden], [aria-hidden="true"]') || element.getClientRects().length === 0) return;
         if (element.parentElement?.closest(MESSAGE_SELECTOR)) return;
 
