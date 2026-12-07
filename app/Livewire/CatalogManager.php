@@ -6,6 +6,7 @@ use App\Models\BillingUnit;
 use App\Models\MboqCategory;
 use App\Models\MboqItem;
 use App\Services\ModuleConfigurationService;
+use App\Services\CatalogCodeGenerator;
 use App\Services\MboqCatalogService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
@@ -88,6 +89,14 @@ class CatalogManager extends Component
         $this->editing = true;
     }
 
+    public function getItemCodePreviewProperty(): string
+    {
+        $item = $this->editingId ? MboqItem::query()->find($this->editingId) : null;
+        if ($item && (string) ($item->category_id ?? '') === $this->category_id) return $item->item_code;
+
+        return app(CatalogCodeGenerator::class)->previewItemCode(filled($this->category_id) ? (int) $this->category_id : null);
+    }
+
     public function duplicate(int $id): void
     {
         Gate::authorize('mboq.items.create');
@@ -106,7 +115,6 @@ class CatalogManager extends Component
     {
         $formFields = $modules->formFields('mboq_items');
         $rules = [
-            'legacy_identifier' => ['nullable', 'string', 'max:180'],
             'title' => ['required', 'string', 'max:240'],
             'description' => ['nullable', 'string', 'max:10000'],
             'internal_notes' => ['nullable', 'string', 'max:5000'],
@@ -135,11 +143,13 @@ class CatalogManager extends Component
         }
         $attributes = collect($validated)->map(fn ($value) => $value === '' ? null : $value)->all();
         $item = $this->editingId ? MboqItem::active()->findOrFail($this->editingId) : null;
-        foreach (['legacy_identifier', 'title', 'description', 'internal_notes', 'category_id', 'unit_id'] as $field) {
+        foreach (['title', 'description', 'internal_notes', 'category_id', 'unit_id'] as $field) {
             if (! isset($formFields[$field])) {
                 $attributes[$field] = $item?->getAttribute($field);
             }
         }
+        // Legacy identifiers remain available for existing records and CSV matching, but are not editable in the catalog form.
+        $attributes['legacy_identifier'] = $item?->legacy_identifier;
         $activeCustomFields = $modules->fields('mboq_items');
         $customInput = array_intersect_key($this->customValues, $activeCustomFields);
         $attributes['custom_fields'] = $modules->validatedValues('mboq_items', $customInput, $item?->custom_fields ?? []);

@@ -54,4 +54,20 @@ final class CatalogCodeGenerator
 
         return $prefix.'-'.str_pad((string) $number, 3, '0', STR_PAD_LEFT);
     }
+
+    /** A display-only preview. The sequence is reserved only by nextItemCode(). */
+    public function previewItemCode(?int $categoryId): string
+    {
+        $category = $categoryId ? MboqCategory::query()->find($categoryId) : null;
+        $prefix = $this->itemPrefix($category);
+        $number = (int) (DB::table('mboq_item_code_sequences')->where('prefix', $prefix)->value('next_number') ?? 1);
+
+        while ($number <= 999) {
+            $candidate = $prefix.'-'.str_pad((string) $number, 3, '0', STR_PAD_LEFT);
+            if (! MboqItem::query()->where('item_code', $candidate)->exists()) return $candidate;
+            $number++;
+        }
+
+        return $prefix.'-999';
+    }
 }

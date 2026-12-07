@@ -157,10 +157,10 @@
             <section class="transfer-section">
                 <div class="transfer-section-title"><h3>Import behavior</h3><p>Rules are fixed to preserve existing workspace controls. The import will not overwrite records or bypass reviews.</p></div>
                 <div class="transfer-rules-grid">
-                    <article class="transfer-rule"><span class="transfer-rule-mark">✓</span><div><strong>Skip existing records</strong><p>Duplicates are detected using the module’s existing unique key. No automatic updates are supported.</p></div></article>
+                    <article class="transfer-rule"><span class="transfer-rule-mark">✓</span><div><strong>Handle matching records safely</strong><p>Repeated rows in the file are skipped. Matching MBOQ item codes can update non-empty mapped fields when you have item update permission; other modules keep their existing skip behavior.</p></div></article>
                     <article class="transfer-rule"><span class="transfer-rule-mark">✓</span><div><strong>Ignore unmapped columns</strong><p>Only fields mapped in Step 2 reach the importer. Other spreadsheet columns are discarded.</p></div></article>
                     <article class="transfer-rule"><span class="transfer-rule-mark">✓</span><div><strong>Treat blank cells as empty</strong><p>Blank cells become null and follow the existing module validation rules.</p></div></article>
-                    @if($moduleKey === 'mboq_items')<article class="transfer-rule"><span class="transfer-rule-mark">✓</span><div><strong>Rate review remains required</strong><p>Rates and approval state cannot be imported. New MBOQ items enter the existing pending-rate review flow.</p></div></article>@endif
+                    @if($moduleKey === 'mboq_items')<article class="transfer-rule"><span class="transfer-rule-mark">✓</span><div><strong>Rate review remains required</strong><p>Permitted proposed rates are saved as pending rate-history entries. Approved rates are never changed directly by an import.</p></div></article>@endif
                     @if($moduleKey === 'users')<article class="transfer-rule"><span class="transfer-rule-mark">✓</span><div><strong>New users remain pending</strong><p>The CSV cannot set passwords, Entra identities, roles, or permissions.</p></div></article>@endif
                     @if($moduleKey === 'clients')<article class="transfer-rule"><span class="transfer-rule-mark">✓</span><div><strong>Match client records safely</strong><p>Existing GSTIN values are skipped. Contact data must be a valid JSON array in the contacts_json field.</p></div></article>@endif
                     @if(in_array($moduleKey, ['catalog_categories','catalog_units'], true))<article class="transfer-rule"><span class="transfer-rule-mark">✓</span><div><strong>Reference values stay consistent</strong><p>Imported category slugs and billing unit codes are validated against their current relationships.</p></div></article>@endif
@@ -174,7 +174,7 @@
                 @php($result = $validationResult['import_result'])
                 <section class="transfer-completion" aria-live="polite">
                     <span class="transfer-completion-icon" aria-hidden="true">{{ $result['failed'] ? '!' : '✓' }}</span>
-                    <div><h3>{{ $result['failed'] ? 'Import completed with issues' : 'Import complete' }}</h3><p>{{ $upload?->getClientOriginalName() }} · {{ number_format($result['successful']) }} imported · {{ number_format($result['skipped']) }} skipped · {{ number_format($result['failed']) }} failed</p></div>
+                    <div><h3>{{ $result['failed'] ? 'Import completed with issues' : 'Import complete' }}</h3><p>{{ $upload?->getClientOriginalName() }} · {{ number_format($result['added'] ?? $result['successful']) }} added · {{ number_format($result['updated'] ?? 0) }} updated · {{ number_format($result['skipped']) }} skipped · {{ number_format($result['failed']) }} failed</p></div>
                     <span class="transfer-status {{ $result['failed'] || $result['skipped'] ? 'transfer-status-warning' : 'transfer-status-complete' }}">{{ str_replace('_', ' ', ucfirst($result['status'])) }}</span>
                 </section>
                 @if($currentRunId)<div class="transfer-report-actions"><button type="button" class="button button-secondary" wire:click="downloadHistoryReport({{ $currentRunId }})">Download import report</button><button type="button" class="button button-primary" wire:click="startAnother">Start another import</button><a class="button button-quiet" href="{{ route('admin.data-management') }}">Return to Data Management</a></div>@endif
@@ -187,25 +187,26 @@
                         <article class="is-success"><span>Valid</span><strong>{{ number_format($summary['valid'] ?? 0) }}</strong></article>
                         <article class="is-info"><span>Warnings</span><strong>{{ number_format($summary['warnings'] ?? 0) }}</strong></article>
                         <article class="is-danger"><span>Invalid</span><strong>{{ number_format($summary['invalid'] ?? 0) }}</strong></article>
-                        <article class="is-warning"><span>Duplicates</span><strong>{{ number_format($summary['duplicates'] ?? 0) }}</strong></article>
+                    <article class="is-warning"><span>Duplicates</span><strong>{{ number_format($summary['duplicates'] ?? 0) }}</strong></article>
+                    @if($moduleKey === 'mboq_items')<article class="is-info"><span>Existing items to update</span><strong>{{ number_format($summary['updates'] ?? 0) }}</strong></article>@endif
                         <article><span>Eligible to import</span><strong>{{ number_format($summary['eligible'] ?? 0) }}</strong></article>
                     </div>
                     <div class="transfer-preview-toolbar">
                         <label class="field"><span class="field-label">Search preview</span><input class="input" type="search" wire:model.live.debounce.400ms="previewSearch" placeholder="Search mapped values"></label>
-                        <label class="field"><span class="field-label">Filter rows</span><select class="select" wire:model.live="previewFilter"><option value="all">All statuses</option><option value="valid">Valid</option><option value="warning">Warnings</option><option value="duplicate">Duplicates</option><option value="invalid">Invalid</option></select></label>
+                        <label class="field"><span class="field-label">Filter rows</span><select class="select" wire:model.live="previewFilter"><option value="all">All statuses</option><option value="valid">Valid</option>@if($moduleKey === 'mboq_items')<option value="update">Existing items to update</option>@endif<option value="warning">Warnings</option><option value="duplicate">Duplicates</option><option value="invalid">Invalid</option></select></label>
                         <span class="help-text">Showing up to {{ count($filteredPreview) }} of {{ number_format($summary['total'] ?? 0) }} rows in this preview.</span>
                     </div>
                     <div class="transfer-table-wrap transfer-preview-wrap">
                         <table class="transfer-table"><thead><tr><th scope="col">Row</th>@foreach($importFields as $field)<th scope="col">{{ $field['key'] }}</th>@endforeach<th scope="col">Validation</th><th scope="col">Details</th></tr></thead><tbody>
                             @forelse($filteredPreview as $row)
-                                <tr wire:key="preview-row-{{ $row['number'] }}"><td>{{ $row['number'] }}</td>@foreach($importFields as $field)<td>{{ $row['data'][$field['key']] ?? '—' }}</td>@endforeach<td><span class="transfer-status transfer-status-{{ $row['status'] === 'valid' ? 'complete' : ($row['status'] === 'invalid' || $row['status'] === 'duplicate' ? 'danger' : 'warning') }}">{{ ucfirst($row['status']) }}</span></td><td>{{ implode(' ', $row['errors']) ?: ($row['status'] === 'duplicate' ? 'Matching record already exists.' : ($row['status'] === 'warning' ? 'Unmapped source values will be ignored.' : '—')) }}</td></tr>
+                                <tr wire:key="preview-row-{{ $row['number'] }}"><td>{{ $row['number'] }}</td>@foreach($importFields as $field)<td>{{ $row['data'][$field['key']] ?? '—' }}</td>@endforeach<td><span class="transfer-status transfer-status-{{ in_array($row['status'], ['valid', 'update'], true) ? 'complete' : ($row['status'] === 'invalid' || $row['status'] === 'duplicate' ? 'danger' : 'warning') }}">{{ $row['status'] === 'update' ? 'Update' : ucfirst($row['status']) }}</span></td><td>{{ implode(' ', $row['errors']) ?: ($row['status'] === 'update' ? 'Matching item fields will be updated; proposed rates remain pending review.' : ($row['status'] === 'duplicate' ? 'This row repeats an item in the same file or matches a record you cannot update.' : ($row['status'] === 'warning' ? 'Unmapped source values will be ignored.' : '—'))) }}</td></tr>
                             @empty<tr><td colspan="{{ count($importFields) + 3 }}" class="empty-state">No rows match this filter.</td></tr>@endforelse
                         </tbody></table>
                     </div>
                     @error('import')<p class="field-error" role="alert">{{ $message }}</p>@enderror
                     <div class="transfer-export-confirm">
-                        <div><strong>{{ number_format($summary['eligible'] ?? 0) }} records are eligible to import</strong><p>Importing adds new records only. Duplicates are skipped and existing records are never overwritten.</p></div>
-                        <button type="button" class="button button-primary" wire:click="importValidated" wire:loading.attr="disabled" @disabled(($summary['eligible'] ?? 0) === 0) wire:confirm="Import the validated eligible records now? This will create new workspace records.">
+                        <div><strong>{{ number_format($summary['eligible'] ?? 0) }} records are eligible</strong><p>New items are added. Existing MBOQ items update from non-empty mapped values; rate changes are recorded as pending review proposals. Repeated rows in the same file are skipped.</p></div>
+                        <button type="button" class="button button-primary" wire:click="importValidated" wire:loading.attr="disabled" @disabled(($summary['eligible'] ?? 0) === 0) wire:confirm="Apply the validated additions and permitted MBOQ updates now? Rate changes remain pending review.">
                             <span wire:loading.remove wire:target="importValidated">Confirm import</span><span wire:loading wire:target="importValidated">Importing records…</span>
                         </button>
                     </div>

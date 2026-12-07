@@ -337,9 +337,9 @@ final class DataManagement extends Component
                 'status' => $status, 'successful_records' => (int) ($summary['imported'] ?? 0),
                 'skipped_records' => (int) ($summary['skipped'] ?? 0), 'failed_records' => (int) ($summary['failed'] ?? 0),
                 'report' => [
-                    'errors' => $summary['errors'] ?? [], 'dry_run' => [
+                    'errors' => $summary['errors'] ?? [], 'added' => (int) ($summary['added'] ?? 0), 'updated' => (int) ($summary['updated'] ?? 0), 'dry_run' => [
                         'valid' => $this->validationResult['valid'], 'warnings' => $this->validationResult['warnings'],
-                        'duplicates' => $this->validationResult['duplicates'], 'invalid' => $this->validationResult['invalid'],
+                        'duplicates' => $this->validationResult['duplicates'], 'updates' => $this->validationResult['updates'] ?? 0, 'invalid' => $this->validationResult['invalid'],
                     ],
                 ],
                 'completed_at' => now(),
@@ -349,7 +349,7 @@ final class DataManagement extends Component
                 'skipped_records' => $run->skipped_records, 'failed_records' => $run->failed_records,
             ]);
             $this->applyCompletedRun($run);
-            $this->notice = 'Import finished: '.$run->successful_records.' imported, '.$run->skipped_records.' skipped, '.$run->failed_records.' failed.';
+            $this->notice = 'Import finished: '.$run->successful_records.' added or updated, '.$run->skipped_records.' skipped, '.$run->failed_records.' failed.';
             $this->noticeTone = $run->failed_records > 0 ? 'warning' : 'success';
         } catch (Throwable $exception) {
             report($exception);
@@ -581,7 +581,7 @@ final class DataManagement extends Component
 
     private function validationSummary(): array
     {
-        return array_intersect_key($this->validationResult, array_flip(['valid', 'warnings', 'duplicates', 'invalid', 'eligible', 'total']));
+        return array_intersect_key($this->validationResult, array_flip(['valid', 'warnings', 'duplicates', 'updates', 'invalid', 'eligible', 'total']));
     }
 
     private function applyCompletedRun(DataTransferRun $run): void
@@ -590,7 +590,8 @@ final class DataManagement extends Component
         $this->selectedHistoryId = $run->id;
         $this->validationResult['import_result'] = [
             'successful' => $run->successful_records, 'skipped' => $run->skipped_records,
-            'failed' => $run->failed_records, 'status' => $run->status,
+            'failed' => $run->failed_records, 'added' => (int) data_get($run->report, 'added', $run->successful_records),
+            'updated' => (int) data_get($run->report, 'updated', 0), 'status' => $run->status,
         ];
     }
 

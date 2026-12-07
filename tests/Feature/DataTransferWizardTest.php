@@ -57,6 +57,27 @@ final class DataTransferWizardTest extends TestCase
         $this->assertDatabaseMissing('mboq_items', ['item_code' => 'SYN-WIZ-1']);
     }
 
+    public function test_mboq_import_dry_run_identifies_existing_rows_as_updates_and_repeated_rows_as_duplicates(): void
+    {
+        $admin = $this->admin();
+        $existing = MboqItem::query()->create(['item_code' => 'SYN-WIZ-EXIST', 'title' => 'Before']);
+        $this->actingAs($admin);
+        $path = tempnam(sys_get_temp_dir(), 'elite-transfer-');
+        file_put_contents($path, "item_code,title\nSYN-WIZ-EXIST,After\nSYN-WIZ-EXIST,Repeated\n");
+
+        try {
+            $result = app(DataTransferWizardService::class)->validateImport('mboq_items', $path, 1, [0 => 'item_code', 1 => 'title']);
+        } finally {
+            @unlink($path);
+        }
+
+        $this->assertSame(1, $result['updates']);
+        $this->assertSame(1, $result['duplicates']);
+        $this->assertSame('update', $result['preview'][0]['status']);
+        $this->assertSame('duplicate', $result['preview'][1]['status']);
+        $this->assertSame('Before', $existing->fresh()->title, 'Dry run must not change database records.');
+    }
+
     public function test_confirmed_wizard_import_creates_new_pending_rate_item(): void
     {
         $this->actingAs($this->admin());

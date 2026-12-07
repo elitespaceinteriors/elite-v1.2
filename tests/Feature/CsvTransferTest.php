@@ -74,23 +74,31 @@ class CsvTransferTest extends TestCase
         }
     }
 
-    public function test_item_import_validates_rows_skips_duplicates_and_keeps_new_items_unapproved(): void
+    public function test_item_import_updates_matching_items_and_keeps_rates_pending_review(): void
     {
         $this->actingAs($this->admin());
         MboqItem::query()->create(['item_code' => 'SYN-DUP-1', 'title' => 'Existing synthetic item']);
+        $category = MboqCategory::query()->firstOrFail();
         $csv = "item_code,legacy_identifier,title,description,category_slug,unit_code,internal_notes,proposed_rate\n"
             .'SYN-NEW-1,,Synthetic new item,Imported description,,,Imported note,84.25' . "\n"
-            .'SYN-DUP-1,,Duplicate item,,,,,' . "\n"
+            .'SYN-DUP-1,LEGACY-UPDATED,Updated existing item,Changed description,'.$category->slug.',,Changed note,99.5000' . "\n"
             ."SYN-BAD-1,,,,,,,\n";
         $response = $this->from(route('mboq.items'))->post(route('mboq.items.csv-import'), ['file' => UploadedFile::fake()->createWithContent('items.csv', $csv)]);
         $response->assertRedirect(route('mboq.items'));
-        $response->assertSessionHas('csv_summary', fn (array $summary): bool => $summary['imported'] === 1 && $summary['failed'] === 1 && $summary['skipped'] === 1);
+        $response->assertSessionHas('csv_summary', fn (array $summary): bool => $summary['imported'] === 2 && $summary['added'] === 1 && $summary['updated'] === 1 && $summary['failed'] === 1 && $summary['skipped'] === 0);
         $this->assertDatabaseHas('mboq_items', ['item_code' => 'SYN-NEW-1', 'approval_status' => 'pending', 'historical_rate' => null, 'reviewed_rate' => null]);
         $importedItem = MboqItem::query()->where('item_code', 'SYN-NEW-1')->firstOrFail();
         $this->assertDatabaseHas('item_rate_history', [
             'mboq_item_id' => $importedItem->id, 'rate_type' => 'reviewed', 'new_rate' => '84.2500', 'review_status' => 'pending',
         ]);
         $this->assertNull($importedItem->reviewed_rate);
+        $updatedItem = MboqItem::query()->where('item_code', 'SYN-DUP-1')->firstOrFail();
+        $this->assertSame('Updated existing item', $updatedItem->title);
+        $this->assertSame('Changed description', $updatedItem->description);
+        $this->assertDatabaseHas('item_rate_history', [
+            'mboq_item_id' => $updatedItem->id, 'rate_type' => 'reviewed', 'new_rate' => '99.5000', 'review_status' => 'pending',
+        ]);
+        $this->assertNull($updatedItem->reviewed_rate);
 
         $this->from(route('mboq.items'))->post(route('mboq.items.csv-import'), ['file' => UploadedFile::fake()->createWithContent('bad-header.csv', "item_code,title\nSYN-X,Short file\n")])->assertRedirect(route('mboq.items'))->assertSessionHasErrors('file');
     }

@@ -28,7 +28,7 @@ final class DataTransferWizardService
     public function definitions(User $user): array
     {
         $modules = [
-            'mboq_items' => $this->module('MBOQ Items', 'inventory_2', 'Catalog items with their category and unit references. Optional proposed rates are submitted to rate review and never auto-approved.', 'mboq.items.view', 'mboq.items.create', [
+            'mboq_items' => $this->module('MBOQ Items', 'inventory_2', 'New items are added; matching item codes update non-empty catalog fields. Proposed rates enter review and are never auto-approved.', 'mboq.items.view', 'mboq.items.create', [
                 'item_code' => $this->field('Item code', true), 'legacy_identifier' => $this->field('Legacy identifier'),
                 'title' => $this->field('Title', true), 'description' => $this->field('Description'),
                 'category_slug' => $this->field('Category slug'), 'unit_code' => $this->field('Billing unit code'),
@@ -198,7 +198,7 @@ final class DataTransferWizardService
 
         $existing = $this->existingKeys($module, array_column($mappedRows, 'data'));
         $seen = [];
-        $valid = $warnings = $duplicates = $invalid = 0;
+        $valid = $warnings = $duplicates = $updates = $invalid = 0;
         $preview = [];
         $errorRows = [];
         $hasUnmappedColumns = count(array_filter($mapping, static fn ($value): bool => $value === 'skip')) > 0;
@@ -213,7 +213,16 @@ final class DataTransferWizardService
             } else {
                 $valid++;
                 $duplicateKeys = $this->rowDuplicateKeys($module, $data);
-                if (array_intersect(array_keys($existing + $seen), $duplicateKeys) !== []) {
+                $alreadyInFile = array_intersect(array_keys($seen), $duplicateKeys) !== [];
+                $matchesExisting = array_intersect(array_keys($existing), $duplicateKeys) !== [];
+                if ($alreadyInFile) {
+                    $duplicates++;
+                    $rowStatus = 'duplicate';
+                } elseif ($module === 'mboq_items' && $matchesExisting && auth()->user()?->hasPermission('mboq.items.update')) {
+                    $updates++;
+                    $rowStatus = 'update';
+                    foreach ($duplicateKeys as $duplicateKey) $seen[$duplicateKey] = true;
+                } elseif ($matchesExisting) {
                     $duplicates++;
                     $rowStatus = 'duplicate';
                 } else {
@@ -228,7 +237,7 @@ final class DataTransferWizardService
 
         return [
             'headers' => $parsed['headers'], 'total' => $parsed['total'], 'valid' => $valid, 'warnings' => $warnings,
-            'duplicates' => $duplicates, 'invalid' => $invalid, 'eligible' => max(0, $valid - $duplicates),
+            'duplicates' => $duplicates, 'updates' => $updates, 'invalid' => $invalid, 'eligible' => max(0, $valid - $duplicates),
             'preview' => $preview, 'errors' => $errorRows,
         ];
     }
@@ -403,6 +412,7 @@ final class DataTransferWizardService
         if ($module === 'clients' && filled($row['gstin'] ?? null)) $row['gstin'] = mb_strtoupper(trim($row['gstin']));
         if ($module === 'users' && filled($row['email'] ?? null)) $row['email'] = mb_strtolower(trim($row['email']));
         if ($module === 'catalog_categories' && filled($row['code'] ?? null)) $row['code'] = mb_strtoupper(trim($row['code']));
+        if ($module === 'mboq_items' && filled($row['item_code'] ?? null)) $row['item_code'] = mb_strtoupper(trim($row['item_code']));
         if ($module === 'catalog_categories' && array_key_exists('is_active', $row)) $row['is_active'] = $this->normalizeBoolean($row['is_active']);
         if ($module === 'catalog_units' && array_key_exists('is_active', $row)) $row['is_active'] = $this->normalizeBoolean($row['is_active']);
         return $row;

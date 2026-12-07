@@ -5,9 +5,10 @@
     </div>
     <form wire:submit="save" class="panel-content">
         <div class="grid-2">
+            <label class="field"><span class="field-label">Item code</span><input class="input" value="{{ $this->itemCodePreview }}" readonly aria-readonly="true"><span class="help-text">Automatically updated when the category changes. The sequence is finalized when you save.</span></label>
             @foreach($formFields as $fieldId => $field)
                 @if($fieldId === 'legacy_identifier')
-                    <label class="field"><span class="field-label">{{ $field['label'] }}@if($field['required']) *@endif</span><input class="input" wire:model="legacy_identifier" maxlength="180" @required($field['required'])>@error('legacy_identifier')<span class="field-error">{{ $message }}</span>@enderror</label>
+                    @continue
                 @elseif($fieldId === 'title')
                     <label class="field"><span class="field-label">{{ $field['label'] }}@if($field['required']) *@endif</span><input class="input" wire:model="title" maxlength="240" @required($field['required'])>@error('title')<span class="field-error">{{ $message }}</span>@enderror</label>
                 @elseif($fieldId === 'category_id')

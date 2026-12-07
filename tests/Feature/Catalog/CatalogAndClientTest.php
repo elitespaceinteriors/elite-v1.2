@@ -144,6 +144,9 @@ class CatalogAndClientTest extends TestCase
         Livewire::test(CatalogManager::class, ['itemId' => $item->id])
             ->call('startEdit', $item->id)
             ->assertSee('Edit catalog item')
+            ->assertSee('Item code')
+            ->assertSee('SYN-EDIT')
+            ->assertDontSee('Legacy identifier')
             ->assertDontSee('wire:model="item_code"', false)
             ->set('legacy_identifier', 'LEGACY-EDITED')
             ->set('title', 'After edit')
@@ -156,7 +159,7 @@ class CatalogAndClientTest extends TestCase
             ->assertSee('After edit');
 
         $this->assertDatabaseHas('mboq_items', [
-            'id' => $item->id, 'item_code' => 'CW-001', 'legacy_identifier' => 'LEGACY-EDITED', 'title' => 'After edit',
+            'id' => $item->id, 'item_code' => 'CW-001', 'legacy_identifier' => null, 'title' => 'After edit',
             'category_id' => $category->id, 'unit_id' => $unit->id,
             'description' => 'Updated synthetic specification', 'internal_notes' => 'Updated synthetic note',
         ]);

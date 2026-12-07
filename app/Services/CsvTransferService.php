@@ -57,7 +57,7 @@ final class CsvTransferService
         }, $row);
     }
 
-    /** @param list<string> $expectedHeaders @param callable(array<string,string|null>):bool $saveRow @return array{imported:int,failed:int,skipped:int,errors:list<array{row:int,message:string}>} */
+    /** @param list<string> $expectedHeaders @param callable(array<string,string|null>):bool|string $saveRow @return array{imported:int,added:int,updated:int,failed:int,skipped:int,errors:list<array{row:int,message:string}>} */
     public function import(UploadedFile $file, array $expectedHeaders, callable $saveRow): array
     {
         $stream = fopen($file->getRealPath(), 'rb');
@@ -80,7 +80,7 @@ final class CsvTransferService
                 throw ValidationException::withMessages(['file' => 'CSV headers must match the downloaded sample template: '.implode(', ', $expectedHeaders).'.']);
             }
 
-            $summary = ['imported' => 0, 'failed' => 0, 'skipped' => 0, 'errors' => []];
+            $summary = ['imported' => 0, 'added' => 0, 'updated' => 0, 'failed' => 0, 'skipped' => 0, 'errors' => []];
             $recordNumber = 1;
             while (($cells = fgetcsv($stream, 0, ',', '"', '\\')) !== false) {
                 $recordNumber++;
@@ -98,8 +98,13 @@ final class CsvTransferService
                 }
                 $row = array_combine($headers, array_map(static fn ($cell): ?string => trim((string) $cell) === '' ? null : trim((string) $cell), $cells));
                 try {
-                    if ($saveRow($row)) {
+                    $result = $saveRow($row);
+                    if ($result === 'updated') {
+                        $summary['updated']++;
                         $summary['imported']++;
+                    } elseif ($result) {
+                        $summary['imported']++;
+                        $summary['added']++;
                     } else {
                         $summary['skipped']++;
                     }

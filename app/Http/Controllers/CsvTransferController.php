@@ -67,7 +67,8 @@ final class CsvTransferController extends Controller
         $headers = self::ITEM_IMPORT_HEADERS;
         $canProposeRate = auth()->user()->hasPermission('mboq.rates.edit');
         if ($canProposeRate) $headers[] = 'proposed_rate';
-        $summary = $this->runImport($request, $csv, $headers, function (array $row) use ($csv, $catalog, $canProposeRate): bool {
+        $processedItemCodes = [];
+        $summary = $this->runImport($request, $csv, $headers, function (array $row) use ($csv, $catalog, $canProposeRate, &$processedItemCodes): bool {
             if (filled($row['unit_code'] ?? null)) $row['unit_code'] = mb_strtoupper($row['unit_code']);
             $data = $csv->validateRow($row, [
                 'item_code' => ['required', 'string', 'max:80'],
@@ -79,20 +80,43 @@ final class CsvTransferController extends Controller
                 'internal_notes' => ['nullable', 'string', 'max:5000'],
                 'proposed_rate' => ['nullable', 'numeric', 'min:0', 'decimal:0,4', 'max:99999999999999.9999'],
             ]);
-            if (MboqItem::query()->where('item_code', $data['item_code'])->exists()) return false;
-            $categoryId = filled($data['category_slug'] ?? null) ? MboqCategory::query()->where('slug', $data['category_slug'])->value('id') : null;
-            $unitId = filled($data['unit_code'] ?? null) ? BillingUnit::query()->where('code', mb_strtoupper($data['unit_code']))->value('id') : null;
-            DB::transaction(function () use ($catalog, $data, $categoryId, $unitId, $canProposeRate): void {
-                $item = $catalog->saveItem([
-                'item_code' => $data['item_code'], 'legacy_identifier' => $data['legacy_identifier'] ?? null,
-                'title' => $data['title'], 'description' => $data['description'] ?? null,
-                'category_id' => $categoryId, 'unit_id' => $unitId, 'internal_notes' => $data['internal_notes'] ?? null,
-                ]);
+            $sourceCode = trim($data['item_code']);
+            if (isset($processedItemCodes[$sourceCode])) return false;
+            $existing = MboqItem::query()->where('item_code', $sourceCode)->first();
+            if ($existing && ! auth()->user()?->hasPermission('mboq.items.update')) return false;
+            $categoryId = filled($data['category_slug'] ?? null) ? MboqCategory::query()->where('slug', $data['category_slug'])->value('id') : $existing?->category_id;
+            $unitId = filled($data['unit_code'] ?? null) ? BillingUnit::query()->where('code', mb_strtoupper($data['unit_code']))->value('id') : $existing?->unit_id;
+            $attributes = ['title' => $data['title']];
+            foreach (['legacy_identifier', 'description', 'internal_notes'] as $field) {
+                if (! $existing || ($data[$field] ?? null) !== null) $attributes[$field] = $data[$field] ?? null;
+            }
+            if (! $existing || filled($data['category_slug'] ?? null)) $attributes['category_id'] = $categoryId;
+            if (! $existing || filled($data['unit_code'] ?? null)) $attributes['unit_id'] = $unitId;
+            $fieldsChanged = ! $existing || collect($attributes)->contains(fn ($value, $field) => (string) ($existing->getAttribute($field) ?? '') !== (string) ($value ?? ''));
+            $proposedRate = filled($data['proposed_rate'] ?? null) ? $this->normalizeRate((string) $data['proposed_rate']) : null;
+            $rateChanged = $canProposeRate && $proposedRate !== null
+                && $this->normalizeRate((string) ($existing?->reviewed_rate ?? '')) !== $proposedRate
+                && ! ($existing?->rates()->where('rate_type', 'reviewed')->where('review_status', 'pending')->get()->contains(fn ($history): bool => $this->normalizeRate((string) $history->new_rate) === $proposedRate) ?? false);
+            if ($existing && ! $fieldsChanged && ! $rateChanged) return false;
+            if ($existing?->rate_locked && $rateChanged) throw ValidationException::withMessages(['proposed_rate' => 'The item rate is manually locked. Unlock it before importing a rate change.']);
+            DB::transaction(function () use ($catalog, $data, $categoryId, $unitId, $canProposeRate, $existing): void {
+                $attributes = ['title' => $data['title']];
+                foreach (['legacy_identifier', 'description', 'internal_notes'] as $field) {
+                    if (! $existing || ($data[$field] ?? null) !== null) $attributes[$field] = $data[$field] ?? null;
+                }
+                if (! $existing || filled($data['category_slug'] ?? null)) $attributes['category_id'] = $categoryId;
+                if (! $existing || filled($data['unit_code'] ?? null)) $attributes['unit_id'] = $unitId;
+                if (! $existing) $attributes['item_code'] = $data['item_code'];
+                $item = $existing && ! $this->itemAttributesChanged($existing, $attributes) ? $existing : $catalog->saveItem($attributes, $existing);
                 if ($canProposeRate && filled($data['proposed_rate'] ?? null)) {
-                    $catalog->proposeReviewedRate($item, (string) $data['proposed_rate'], null, null, 'Rate proposed during MBOQ CSV import. Pending rate review.');
+                    $rate = $this->normalizeRate((string) $data['proposed_rate']);
+                    $sameAsReviewed = $this->normalizeRate((string) ($item->reviewed_rate ?? '')) === $rate;
+                    $pendingExists = $item->rates()->where('rate_type', 'reviewed')->where('review_status', 'pending')->get()->contains(fn ($history): bool => $this->normalizeRate((string) $history->new_rate) === $rate);
+                    if (! $sameAsReviewed && ! $pendingExists) $catalog->proposeReviewedRate($item, $rate, null, null, 'Rate proposed during MBOQ CSV import. Pending rate review.');
                 }
             });
-            return true;
+            $processedItemCodes[$sourceCode] = true;
+            return $existing ? 'updated' : true;
         });
         return back()->with('csv_summary', $summary)->with('csv_module', 'mboq_items');
     }
@@ -245,5 +269,20 @@ final class CsvTransferController extends Controller
     {
         if ($value === null || trim($value) === '') return null;
         return filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? $value;
+    }
+
+    private function itemAttributesChanged(MboqItem $item, array $attributes): bool
+    {
+        foreach ($attributes as $key => $value) {
+            if ((string) ($item->getAttribute($key) ?? '') !== (string) ($value ?? '')) return true;
+        }
+        return false;
+    }
+
+    private function normalizeRate(string $rate): string
+    {
+        if (! is_numeric($rate)) return '';
+        [$whole, $fraction] = array_pad(explode('.', $rate, 2), 2, '');
+        return ltrim($whole, '0') . '.' . str_pad(substr($fraction, 0, 4), 4, '0');
     }
 }
