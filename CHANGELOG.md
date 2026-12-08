@@ -29,7 +29,7 @@
 - Quotation lines are grouped by category, can be reordered with a drag handle, and use icon-only copy/remove controls.
 - Added category descriptions and snapshots. PDF, DOC and XLSX exports group line items by category, show the category description, hide item codes and place item descriptions below titles.
 - Moved feedback toasts to bottom-center and changed their duration to 3 seconds.
-- **No production build generated; no deployment performed.**
+- Production package: `build/elite-v1.3.0.zip`. No deployment performed.
 
 ## v1.2.9-d — 2026-12-07
 
