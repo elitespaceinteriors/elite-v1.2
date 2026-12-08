@@ -5,7 +5,7 @@
             <div class="panel-heading"><h2>Role list</h2><span class="badge">{{ $roles->count() }} roles</span></div>
             <div class="panel-content" style="padding:8px">
                 @foreach($roles as $role)
-                    <button class="list-choice {{ $selectedRole?->id === $role->id ? 'is-selected' : '' }}" type="button" wire:click="selectRole({{ $role->id }})">
+                    <button class="ui-button list-choice {{ $selectedRole?->id === $role->id ? 'is-selected' : '' }}" type="button" wire:click="selectRole({{ $role->id }})">
                         <span style="display:flex;justify-content:space-between;gap:8px"><strong>{{ $role->name }}</strong><span class="muted">{{ $role->users_count }}</span></span>
                         @if($role->is_super_admin)<span class="badge badge-info" style="margin-top:5px">Protected role</span>@endif
                     </button>

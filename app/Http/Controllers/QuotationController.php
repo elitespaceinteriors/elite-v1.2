@@ -130,7 +130,8 @@ class QuotationController extends Controller
             'canManageMembers' => $canManageMembers,
             'canEditRevision' => $access->mayEditRevision($user, $revision),
             'hasViewOnlyShare' => $revision->family->members->contains(fn ($member) => (int) $member->user_id === (int) $user->id && $member->access_level === 'view'),
-            'teamMembers' => $canManageMembers ? User::query()->where('status', 'active')->where('id', '!=', $user->id)
+            'teamMembers' => $canManageMembers ? User::query()->where('status', 'active')
+                ->whereNotIn('id', array_values(array_unique([$user->id, (int) $revision->family->created_by])))
                 ->where(fn ($query) => $query->where('local_admin', true)->orWhere(fn ($entra) => $entra->whereNotNull('entra_tenant_id')->whereNotNull('entra_object_id')))
                 ->orderBy('name')->get(['id', 'name', 'email']) : collect(),
         ]);
@@ -157,13 +158,17 @@ class QuotationController extends Controller
         $member = User::query()->where('status', 'active')
             ->where(fn ($query) => $query->where('local_admin', true)->orWhere(fn ($entra) => $entra->whereNotNull('entra_tenant_id')->whereNotNull('entra_object_id')))
             ->findOrFail($data['user_id']);
-        abort_if((int) $member->id === (int) $revision->family->created_by, 422, 'The quotation creator already has access.');
-        $share = QuotationFamilyMember::query()->updateOrCreate(
+        abort_if((int) $member->id === (int) $revision->family->created_by || (int) $member->id === (int) auth()->id(), 422, 'The quotation creator and current user cannot be added as members.');
+        $share = QuotationFamilyMember::query()->firstOrNew(
             ['quotation_family_id' => $revision->quotation_family_id, 'user_id' => $member->id],
-            ['access_level' => $data['access_level'], 'granted_by' => auth()->id()],
         );
-        app(\App\Services\AuditLogger::class)->record('quotation.member_access_granted', $share, [], ['access_level' => $share->access_level], ['family_id' => $revision->quotation_family_id, 'member_id' => $member->id]);
-        return back()->with('status', 'Quotation access granted to '.$member->name.'.');
+        $previousLevel = $share->exists ? $share->access_level : null;
+        $share->fill(['access_level' => $data['access_level'], 'granted_by' => auth()->id()]);
+        $share->save();
+        $event = $previousLevel === null ? 'quotation.member_access_granted' : 'quotation.member_access_updated';
+        app(\App\Services\AuditLogger::class)->record($event, $share, $previousLevel === null ? [] : ['access_level' => $previousLevel], ['access_level' => $share->access_level], ['family_id' => $revision->quotation_family_id, 'member_id' => $member->id]);
+        $message = $previousLevel === null ? 'Quotation access granted to ' : 'Quotation access updated for ';
+        return back()->with('status', $message.$member->name.'.');
     }
 
     public function removeMember(QuotationRevision $revision, User $member, QuotationAccessService $access): RedirectResponse

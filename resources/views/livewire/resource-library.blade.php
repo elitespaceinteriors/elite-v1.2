@@ -14,8 +14,8 @@
             <table class="data-table fit-workspace-table w-full"><thead><tr><th>Resource</th><th>Category</th><th>Type</th><th>Updated</th><th class="text-right">Actions</th></tr></thead><tbody>
                 @forelse($resources as $resource)
                     <tr><td><strong>{{ $resource->name }}</strong><div class="text-sm text-muted">{{ $resource->description }}</div></td><td>{{ $resource->category }}</td><td>{{ $resource->file_path ? strtoupper(pathinfo($resource->original_filename, PATHINFO_EXTENSION)) : 'External link' }}</td><td>{{ $resource->updated_at?->format('d M Y') }}</td><td class="text-right">
-                        @if($resource->file_path) <button class="button button-quiet button-sm" wire:click="download({{ $resource->id }})">Download</button> @elseif($resource->external_url) <a class="button button-quiet button-sm" href="{{ $resource->external_url }}" target="_blank" rel="noopener noreferrer">Open link</a> @endif
-                        @can('resources.manage') <button class="button button-quiet button-sm" wire:click="editResource({{ $resource->id }})">Edit</button><button class="button button-quiet button-sm" wire:click="toggleActive({{ $resource->id }})">Archive</button> @endcan
+                        @if($resource->file_path) <button class="ui-button button button-quiet button-sm" wire:click="download({{ $resource->id }})">Download</button> @elseif($resource->external_url) <a class="ui-button button button-quiet button-sm" href="{{ $resource->external_url }}" target="_blank" rel="noopener noreferrer">Open link</a> @endif
+                        @can('resources.manage') <button class="ui-button button button-quiet button-sm" wire:click="editResource({{ $resource->id }})">Edit</button><button class="ui-button button button-quiet button-sm" wire:click="toggleActive({{ $resource->id }})">Archive</button> @endcan
                     </td></tr>
                 @empty <tr><td colspan="5" class="empty-cell">No resources match these filters.</td></tr> @endforelse
             </tbody></table>
@@ -32,7 +32,7 @@
                 <label class="field-label">Description <textarea class="form-input mt-1 w-full" wire:model="description" rows="3"></textarea>@error('description')<span class="field-error">{{ $message }}</span>@enderror</label>
                 <label class="field-label">External reference URL <input class="form-input mt-1 w-full" wire:model="externalUrl" type="url" placeholder="https://">@error('externalUrl')<span class="field-error">{{ $message }}</span>@enderror</label>
                 <label class="field-label">Private file <input class="form-input mt-1 w-full" wire:model="upload" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.png,.jpg,.jpeg">@error('upload')<span class="field-error">{{ $message }}</span>@enderror</label>
-                <div class="flex justify-end gap-2"><button class="button button-secondary" wire:click="$set('showForm', false)">Cancel</button><x-ui-button wire:click="save">Save resource</x-ui-button></div>
+                <div class="flex justify-end gap-2"><button class="ui-button button button-secondary" wire:click="$set('showForm', false)">Cancel</button><x-ui-button wire:click="save">Save resource</x-ui-button></div>
             </section>
         </div>
     @endif

@@ -1,7 +1,7 @@
 <section class="panel mboq-item-editor" style="margin:12px 0" aria-labelledby="mboq-item-editor-title">
     <div class="panel-heading">
         <h2 id="mboq-item-editor-title">{{ $editingId ? 'Edit catalog item' : 'New catalog item' }}</h2>
-        <button type="button" class="button button-quiet button-sm" wire:click="$set('editing', false)">Close</button>
+        <button type="button" class="ui-button button button-quiet button-sm" wire:click="$set('editing', false)">Close</button>
     </div>
     <form wire:submit="save" class="panel-content">
         <div class="grid-2">
@@ -40,6 +40,6 @@
                 <label class="field"><span class="field-label">Initial selling rate</span><input class="input" type="number" min="0" max="99999999999999.9999" step="0.0001" wire:model="initial_rate" inputmode="decimal" placeholder="Optional">@error('initial_rate')<span class="field-error">{{ $message }}</span>@enderror<span class="help-text">Submitted for rate review; it will not be approved automatically.</span></label>
             @endif
         </div>
-        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px"><button type="button" class="button button-quiet" wire:click="$set('editing', false)">Cancel</button><button class="button button-primary" type="submit">Save item</button></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px"><button type="button" class="ui-button button button-quiet" wire:click="$set('editing', false)">Cancel</button><button class="ui-button button button-primary" type="submit">Save item</button></div>
     </form>
 </section>

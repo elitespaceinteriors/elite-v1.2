@@ -10,10 +10,10 @@
             <p class="page-description">Transfer workspace records with guided field mapping, a server-side dry run, and a permission-scoped audit trail.</p>
         </div>
         <div class="transfer-mode-switch" role="tablist" aria-label="Transfer mode">
-            <button type="button" role="tab" aria-selected="{{ $mode === 'import' ? 'true' : 'false' }}" class="transfer-mode-tab {{ $mode === 'import' ? 'is-active' : '' }}" wire:click="changeMode('import')" wire:confirm="Switching transfer mode clears the current wizard. Continue?">
+            <button type="button" role="tab" aria-selected="{{ $mode === 'import' ? 'true' : 'false' }}" class="ui-button transfer-mode-tab {{ $mode === 'import' ? 'is-active' : '' }}" wire:click="changeMode('import')" wire:confirm="Switching transfer mode clears the current wizard. Continue?">
                 <span aria-hidden="true">↑</span> Import Data
             </button>
-            <button type="button" role="tab" aria-selected="{{ $mode === 'export' ? 'true' : 'false' }}" class="transfer-mode-tab {{ $mode === 'export' ? 'is-active' : '' }}" wire:click="changeMode('export')" wire:confirm="Switching transfer mode clears the current wizard. Continue?">
+            <button type="button" role="tab" aria-selected="{{ $mode === 'export' ? 'true' : 'false' }}" class="ui-button transfer-mode-tab {{ $mode === 'export' ? 'is-active' : '' }}" wire:click="changeMode('export')" wire:confirm="Switching transfer mode clears the current wizard. Continue?">
                 <span aria-hidden="true">↓</span> Export Data
             </button>
         </div>
@@ -24,7 +24,7 @@
         <section class="transfer-card transfer-migration" aria-labelledby="transfer-migration-title">
             <div class="transfer-inline-icon" aria-hidden="true">↻</div>
             <div><h2 id="transfer-migration-title">Transfer history setup required</h2><p>Apply the additive data-transfer history migration before running an import or export. Existing workspace records are not changed by this migration.</p></div>
-            @can('administration.system.manage')<button type="button" class="button button-primary" wire:click="applyPendingMigrations" wire:loading.attr="disabled" wire:confirm="Apply pending application migrations to the configured database?">Apply pending migration</button>@else<span class="help-text">Ask an administrator with system-management permission to complete setup.</span>@endcan
+            @can('administration.system.manage')<button type="button" class="ui-button button button-primary" wire:click="applyPendingMigrations" wire:loading.attr="disabled" wire:confirm="Apply pending application migrations to the configured database?">Apply pending migration</button>@else<span class="help-text">Ask an administrator with system-management permission to complete setup.</span>@endcan
             @error('migration')<p class="field-error" role="alert">{{ $message }}</p>@enderror
         </section>
     @endif
@@ -75,7 +75,7 @@
                     @foreach($visibleModules as $key => $option)
                         @php($isSelected = $moduleKey === $key)
                         @php($fieldKeys = $option['importFields'])
-                        <button type="button" wire:key="import-module-{{ $key }}" wire:click="selectModule('{{ $key }}')" class="transfer-module-card {{ $isSelected ? 'is-selected' : '' }}" aria-pressed="{{ $isSelected ? 'true' : 'false' }}">
+                        <button type="button" wire:key="import-module-{{ $key }}" wire:click="selectModule('{{ $key }}')" class="ui-button transfer-module-card {{ $isSelected ? 'is-selected' : '' }}" aria-pressed="{{ $isSelected ? 'true' : 'false' }}">
                             <div class="transfer-module-top"><span class="transfer-module-icon"><x-data-module-icon :name="$option['icon']" /></span><span class="transfer-module-count">{{ number_format($option['count']) }} records</span></div>
                             <span class="transfer-module-name">{{ $option['name'] }}</span>
                             <span class="transfer-module-description">{{ $option['description'] }}</span>
@@ -89,7 +89,7 @@
             <section class="transfer-section" aria-labelledby="upload-title">
                 <div class="transfer-section-title transfer-section-title-row">
                     <div><h3 id="upload-title">Upload a source file</h3><p>CSV, XLS, XLSX, or XLSB · maximum 10 MB · up to 5,000 rows and 80 columns. Excel files are converted in your browser; the first worksheet is used, with the first row as headers by default.</p></div>
-                    @if($module['sample'])<a class="button button-secondary" href="{{ route($module['sample']) }}"><span aria-hidden="true">↓</span> Download sample template</a>@endif
+                    @if($module['sample'])<a class="ui-button button button-secondary" href="{{ route($module['sample']) }}"><span aria-hidden="true">↓</span> Download sample template</a>@endif
                 </div>
 
                 <div class="transfer-dropzone" x-data="dataTransferUpload($wire)" x-on:dragover.prevent="dragging = true" x-on:dragleave.prevent="dragging = false" x-on:drop.prevent="dragging = false; if ($event.dataTransfer.files.length) { $refs.csv.files = $event.dataTransfer.files; $refs.csv.dispatchEvent(new Event('change', { bubbles: true })); }" :class="dragging ? 'is-dragging' : ''">
@@ -98,14 +98,14 @@
                         <span class="transfer-upload-icon" aria-hidden="true">↑</span>
                         <strong>Drag and drop your {{ $module['name'] }} file here</strong>
                         <span class="help-text">Use a header row. Choose its row number below if the file has a title or notes above it.</span>
-                        <button type="button" class="button button-primary" x-on:click="$refs.csv.click()">Browse computer</button>
+                        <button type="button" class="ui-button button button-primary" x-on:click="$refs.csv.click()">Browse computer</button>
                     @else
                         <div class="transfer-file-ready">
                             <span class="transfer-file-icon" aria-hidden="true">▤</span>
                             <div><strong class="transfer-file-name">{{ $sourceFileName ?: $upload->getClientOriginalName() }}</strong><span>{{ number_format(($sourceFileSize ?: $upload->getSize()) / 1024, 1) }} KB · {{ number_format($fileRowCount) }} non-empty data rows detected</span></div>
                             <span class="transfer-status transfer-status-complete">Ready to map</span>
-                            <button type="button" class="button button-quiet button-sm" wire:click="removeUpload">Remove file</button>
-                            <button type="button" class="button button-secondary button-sm" x-on:click="$refs.csv.click()">Replace</button>
+                            <button type="button" class="ui-button button button-quiet button-sm" wire:click="removeUpload">Remove file</button>
+                            <button type="button" class="ui-button button button-secondary button-sm" x-on:click="$refs.csv.click()">Replace</button>
                         </div>
                     @endif
                     <div x-show="loading" class="transfer-loading" role="status" x-text="progress > 0 ? `Preparing and uploading file… ${progress}%` : 'Reading spreadsheet…'"></div>
@@ -127,7 +127,7 @@
             <section class="transfer-section">
                 <div class="transfer-section-title transfer-section-title-row">
                     <div><h3>Match source columns to supported fields</h3><p>Automatic matches are suggestions. You can change any destination or ignore a column.</p></div>
-                    <button type="button" class="button button-secondary" wire:click="autoMatch">Auto-match fields</button>
+                    <button type="button" class="ui-button button button-secondary" wire:click="autoMatch">Auto-match fields</button>
                 </div>
                 <div class="transfer-header-offset"><label class="field"><span class="field-label">Header row</span><input class="input" type="number" min="1" max="20" wire:model.blur="headerRow"></label><span class="help-text">File: <strong>{{ $sourceFileName ?: $upload?->getClientOriginalName() }}</strong> · {{ number_format($fileRowCount) }} data rows</span></div>
                 @error('mapping')<div class="notice notice-warning" role="alert">{{ $message }}</div>@enderror
@@ -178,11 +178,11 @@
                     <div><h3>{{ $result['failed'] ? 'Import completed with issues' : 'Import complete' }}</h3><p>{{ $upload?->getClientOriginalName() }} · {{ number_format($result['added'] ?? $result['successful']) }} added · {{ number_format($result['updated'] ?? 0) }} updated · {{ number_format($result['skipped']) }} skipped · {{ number_format($result['failed']) }} failed</p></div>
                     <span class="transfer-status {{ $result['failed'] || $result['skipped'] ? 'transfer-status-warning' : 'transfer-status-complete' }}">{{ str_replace('_', ' ', ucfirst($result['status'])) }}</span>
                 </section>
-                @if($currentRunId)<div class="transfer-report-actions"><button type="button" class="button button-secondary" wire:click="downloadHistoryReport({{ $currentRunId }})">Download import report</button><button type="button" class="button button-primary" wire:click="startAnother">Start another import</button><a class="button button-quiet" href="{{ route('admin.data-management') }}">Return to Data Management</a></div>@endif
+                @if($currentRunId)<div class="transfer-report-actions"><button type="button" class="ui-button button button-secondary" wire:click="downloadHistoryReport({{ $currentRunId }})">Download import report</button><button type="button" class="ui-button button button-primary" wire:click="startAnother">Start another import</button><a class="ui-button button button-quiet" href="{{ route('admin.data-management') }}">Return to Data Management</a></div>@endif
             @else
                 @php($summary = $validationResult)
                 <section class="transfer-section">
-                    <div class="transfer-section-title transfer-section-title-row"><div><h3>Dry-run validation results</h3><p>{{ $upload?->getClientOriginalName() }} · no database records have been modified.</p></div><button type="button" class="button button-secondary" wire:click="downloadValidationReport">Download validation error report</button></div>
+                    <div class="transfer-section-title transfer-section-title-row"><div><h3>Dry-run validation results</h3><p>{{ $upload?->getClientOriginalName() }} · no database records have been modified.</p></div><button type="button" class="ui-button button button-secondary" wire:click="downloadValidationReport">Download validation error report</button></div>
                     <div class="transfer-stat-grid">
                         <article><span>Total rows</span><strong>{{ number_format($summary['total'] ?? 0) }}</strong></article>
                         <article class="is-success"><span>Valid</span><strong>{{ number_format($summary['valid'] ?? 0) }}</strong></article>
@@ -207,7 +207,7 @@
                     @error('import')<p class="field-error" role="alert">{{ $message }}</p>@enderror
                     <div class="transfer-export-confirm">
                         <div><strong>{{ number_format($summary['eligible'] ?? 0) }} records are eligible</strong><p>New items are added. Existing MBOQ items update from non-empty mapped values; rate changes are recorded as pending review proposals. Repeated rows in the same file are skipped.</p></div>
-                        <button type="button" class="button button-primary" wire:click="importValidated" wire:loading.attr="disabled" @disabled(($summary['eligible'] ?? 0) === 0) wire:confirm="Apply the validated additions and permitted MBOQ updates now? Rate changes remain pending review.">
+                        <button type="button" class="ui-button button button-primary" wire:click="importValidated" wire:loading.attr="disabled" @disabled(($summary['eligible'] ?? 0) === 0) wire:confirm="Apply the validated additions and permitted MBOQ updates now? Rate changes remain pending review.">
                             <span wire:loading.remove wire:target="importValidated">Confirm import</span><span wire:loading wire:target="importValidated">Importing records…</span>
                         </button>
                     </div>
@@ -221,7 +221,7 @@
                 <div class="transfer-module-grid">
                     @foreach($visibleModules as $key => $option)
                         @php($isSelected = $moduleKey === $key)
-                        <button type="button" wire:key="export-module-{{ $key }}" wire:click="selectModule('{{ $key }}')" class="transfer-module-card {{ $isSelected ? 'is-selected' : '' }}" aria-pressed="{{ $isSelected ? 'true' : 'false' }}">
+                        <button type="button" wire:key="export-module-{{ $key }}" wire:click="selectModule('{{ $key }}')" class="ui-button transfer-module-card {{ $isSelected ? 'is-selected' : '' }}" aria-pressed="{{ $isSelected ? 'true' : 'false' }}">
                             <div class="transfer-module-top"><span class="transfer-module-icon"><x-data-module-icon :name="$option['icon']" /></span><span class="transfer-module-count">{{ number_format($option['count']) }} records</span></div>
                             <span class="transfer-module-name">{{ $option['name'] }}</span><span class="transfer-module-description">{{ $option['description'] }}</span>
                             <span class="transfer-module-fields"><span>Available export fields</span><strong>{{ collect(array_keys($option['fields']))->take(4)->join(', ') }}</strong></span>
@@ -243,7 +243,7 @@
 
         @if($mode === 'export' && $step === 2)
             <section class="transfer-section">
-                <div class="transfer-section-title transfer-section-title-row"><div><h3>Select the fields to export</h3><p>Identifier fields stay selected so rows can be traced back to the workspace.</p></div><div class="transfer-actions"><button type="button" class="button button-quiet button-sm" wire:click="selectAllFields">Select all</button><button type="button" class="button button-quiet button-sm" wire:click="deselectOptionalFields">Deselect optional</button><button type="button" class="button button-secondary button-sm" wire:click="restoreDefaultFields">Restore defaults</button></div></div>
+                <div class="transfer-section-title transfer-section-title-row"><div><h3>Select the fields to export</h3><p>Identifier fields stay selected so rows can be traced back to the workspace.</p></div><div class="transfer-actions"><button type="button" class="ui-button button button-quiet button-sm" wire:click="selectAllFields">Select all</button><button type="button" class="ui-button button button-quiet button-sm" wire:click="deselectOptionalFields">Deselect optional</button><button type="button" class="ui-button button button-secondary button-sm" wire:click="restoreDefaultFields">Restore defaults</button></div></div>
                 <div class="transfer-field-list">
                     @foreach($exportFields as $fieldKey)
                         @php($field = $moduleFields[$fieldKey])
@@ -251,7 +251,7 @@
                         <div class="transfer-field-option" wire:key="export-field-{{ $fieldKey }}">
                             <input id="export-field-{{ $fieldKey }}" type="checkbox" value="{{ $fieldKey }}" wire:model.live="selectedFields" @disabled($isRequired)>
                             <label for="export-field-{{ $fieldKey }}"><strong>{{ $field['label'] }}</strong><small>{{ $fieldKey }}{{ $isRequired ? ' · identifier' : '' }}</small></label>
-                            @if(in_array($fieldKey, $selectedFields, true))<span class="transfer-field-order"><button type="button" aria-label="Move {{ $field['label'] }} up" wire:click.prevent="reorderField('{{ $fieldKey }}','up')">↑</button><button type="button" aria-label="Move {{ $field['label'] }} down" wire:click.prevent="reorderField('{{ $fieldKey }}','down')">↓</button></span>@endif
+                            @if(in_array($fieldKey, $selectedFields, true))<span class="transfer-field-order"><button type="button" aria-label="Move {{ $field['label'] }} up" wire:click.prevent="reorderField('{{ $fieldKey }}','up')" class="ui-button">↑</button><button type="button" aria-label="Move {{ $field['label'] }} down" wire:click.prevent="reorderField('{{ $fieldKey }}','down')" class="ui-button">↓</button></span>@endif
                         </div>
                     @endforeach
                 </div>
@@ -277,12 +277,12 @@
             @if($currentRunId && $selectedHistoryId === $currentRunId)
                 @php($completedExport = \App\Models\DataTransferRun::query()->find($currentRunId))
                 <section class="transfer-completion" aria-live="polite"><span class="transfer-completion-icon" aria-hidden="true">✓</span><div><h3>Export complete</h3><p>{{ number_format($completedExport?->successful_records ?? 0) }} rows · {{ $completedExport?->file_name }}</p></div><span class="transfer-status transfer-status-complete">Completed</span></section>
-                <div class="transfer-report-actions"><button type="button" class="button button-primary" wire:click="downloadExport({{ $currentRunId }})">Download CSV</button><button type="button" class="button button-secondary" wire:click="startAnother">Start another export</button><a class="button button-quiet" href="{{ route('admin.data-management') }}">Return to Data Management</a></div>
+                <div class="transfer-report-actions"><button type="button" class="ui-button button button-primary" wire:click="downloadExport({{ $currentRunId }})">Download CSV</button><button type="button" class="ui-button button button-secondary" wire:click="startAnother">Start another export</button><a class="ui-button button button-quiet" href="{{ route('admin.data-management') }}">Return to Data Management</a></div>
             @else
                 <section class="transfer-section">
                     <div class="transfer-section-title"><div><h3>Preview filtered records</h3><p>Previewing {{ min(5, $validationResult['export_count'] ?? 0) }} of {{ number_format($validationResult['export_count'] ?? 0) }} matching records.</p></div><span class="transfer-format-pill">CSV export</span></div>
                     <div class="transfer-table-wrap transfer-preview-wrap"><table class="transfer-table"><thead><tr>@foreach($selectedFields as $field)<th scope="col">{{ $moduleFields[$field]['label'] ?? $field }}</th>@endforeach</tr></thead><tbody>@forelse($validationResult['export_preview'] ?? [] as $row)<tr wire:key="export-preview-{{ $loop->index }}">@foreach($selectedFields as $field)<td>{{ $row[$field] ?? '—' }}</td>@endforeach</tr>@empty<tr><td colspan="{{ max(count($selectedFields), 1) }}" class="empty-state">No records match these filters. A header-only CSV can still be exported.</td></tr>@endforelse</tbody></table></div>
-                    <div class="transfer-export-confirm"><div><strong>Ready to create {{ $exportFileName }}</strong><p>The export contains only selected fields and records you are authorized to view.</p></div><button type="button" class="button button-primary" wire:click="exportData" wire:loading.attr="disabled"><span wire:loading.remove wire:target="exportData">Generate export</span><span wire:loading wire:target="exportData">Creating secure CSV…</span></button></div>
+                    <div class="transfer-export-confirm"><div><strong>Ready to create {{ $exportFileName }}</strong><p>The export contains only selected fields and records you are authorized to view.</p></div><button type="button" class="ui-button button button-primary" wire:click="exportData" wire:loading.attr="disabled"><span wire:loading.remove wire:target="exportData">Generate export</span><span wire:loading wire:target="exportData">Creating secure CSV…</span></button></div>
                     @error('export')<p class="field-error" role="alert">{{ $message }}</p>@enderror
                 </section>
             @endif
@@ -291,10 +291,10 @@
         <footer class="transfer-workspace-footer">
             <span class="transfer-safe-note"><span aria-hidden="true">✓</span>@if($mode === 'import')Dry-run validation happens before any workspace records are written. @else Exports are generated from permission-scoped queries and stored in private application storage. @endif</span>
             <div class="transfer-actions">
-                @if($step > 1 && !isset($validationResult['import_result']) && !($mode === 'export' && $currentRunId && $selectedHistoryId === $currentRunId))<button type="button" class="button button-secondary" wire:click="backStep">Back</button>@endif
+                @if($step > 1 && !isset($validationResult['import_result']) && !($mode === 'export' && $currentRunId && $selectedHistoryId === $currentRunId))<button type="button" class="ui-button button button-secondary" wire:click="backStep">Back</button>@endif
                 @if(!isset($validationResult['import_result']) && !($mode === 'export' && $currentRunId && $selectedHistoryId === $currentRunId))
-                    <button type="button" class="button button-quiet" wire:click="cancelWizard" wire:confirm="Discard the current transfer and its uploaded file?">Cancel</button>
-                    @if($step < 4)<button type="button" class="button button-primary" wire:click="continueStep" wire:loading.attr="disabled" wire:target="continueStep,upload"><span wire:loading.remove wire:target="continueStep">{{ $step === 3 && $mode === 'import' ? 'Validate all rows' : 'Continue' }}</span><span wire:loading wire:target="continueStep">{{ $mode === 'import' && $step === 3 ? 'Validating rows…' : 'Loading…' }}</span><span aria-hidden="true">→</span></button>@endif
+                    <button type="button" class="ui-button button button-quiet" wire:click="cancelWizard" wire:confirm="Discard the current transfer and its uploaded file?">Cancel</button>
+                    @if($step < 4)<button type="button" class="ui-button button button-primary" wire:click="continueStep" wire:loading.attr="disabled" wire:target="continueStep,upload"><span wire:loading.remove wire:target="continueStep">{{ $step === 3 && $mode === 'import' ? 'Validate all rows' : 'Continue' }}</span><span wire:loading wire:target="continueStep">{{ $mode === 'import' && $step === 3 ? 'Validating rows…' : 'Loading…' }}</span><span aria-hidden="true">→</span></button>@endif
                 @endif
             </div>
         </footer>
@@ -311,7 +311,7 @@
             <div class="transfer-table-wrap"><table class="transfer-table transfer-history-table"><thead><tr><th>File name</th><th>Direction</th><th>Module</th><th class="text-right">Total</th><th class="text-right">Succeeded</th><th>Skipped / failed</th><th>Status</th><th>Performed by</th><th>Date &amp; time</th><th>Actions</th></tr></thead><tbody>
                 @forelse($history as $run)
                     @php($statusTone = $run->status === 'completed' ? 'complete' : (in_array($run->status, ['completed_with_warnings','processing','validated'], true) ? 'warning' : 'danger'))
-                    <tr wire:key="transfer-run-{{ $run->id }}"><td class="transfer-filename-cell">{{ $run->file_name }}</td><td>{{ ucfirst($run->direction) }}</td><td>{{ $modules[$run->module_key]['name'] ?? $run->module_key }}</td><td class="text-right">{{ number_format($run->total_records) }}</td><td class="text-right">{{ number_format($run->successful_records) }}</td><td>{{ number_format($run->skipped_records) }} skipped · {{ number_format($run->failed_records) }} failed</td><td><span class="transfer-status transfer-status-{{ $statusTone }}">{{ str_replace('_', ' ', ucfirst($run->status)) }}</span></td><td>{{ $run->performer?->name ?? '—' }}</td><td>{{ $run->created_at?->timezone(config('app.timezone'))->format('d M Y, h:i A') }}</td><td><div class="transfer-row-actions"><button type="button" class="button button-quiet button-sm" wire:click="viewTransfer({{ $run->id }})">Details</button>@if($run->direction === 'export')<button type="button" class="button button-quiet button-sm" wire:click="downloadExport({{ $run->id }})">Download</button>@elseif(($run->report['errors'] ?? []) !== [])<button type="button" class="button button-quiet button-sm" wire:click="downloadHistoryReport({{ $run->id }})">Report</button>@endif</div></td></tr>
+                    <tr wire:key="transfer-run-{{ $run->id }}"><td class="transfer-filename-cell">{{ $run->file_name }}</td><td>{{ ucfirst($run->direction) }}</td><td>{{ $modules[$run->module_key]['name'] ?? $run->module_key }}</td><td class="text-right">{{ number_format($run->total_records) }}</td><td class="text-right">{{ number_format($run->successful_records) }}</td><td>{{ number_format($run->skipped_records) }} skipped · {{ number_format($run->failed_records) }} failed</td><td><span class="transfer-status transfer-status-{{ $statusTone }}">{{ str_replace('_', ' ', ucfirst($run->status)) }}</span></td><td>{{ $run->performer?->name ?? '—' }}</td><td>{{ $run->created_at?->timezone(config('app.timezone'))->format('d M Y, h:i A') }}</td><td><div class="transfer-row-actions"><button type="button" class="ui-button button button-quiet button-sm" wire:click="viewTransfer({{ $run->id }})">Details</button>@if($run->direction === 'export')<button type="button" class="ui-button button button-quiet button-sm" wire:click="downloadExport({{ $run->id }})">Download</button>@elseif(($run->report['errors'] ?? []) !== [])<button type="button" class="ui-button button button-quiet button-sm" wire:click="downloadHistoryReport({{ $run->id }})">Report</button>@endif</div></td></tr>
                 @empty<tr><td colspan="10" class="empty-state">No transfers have been recorded yet. Completed and failed imports and exports will appear here.</td></tr>@endforelse
             </tbody></table></div>
             @if($history instanceof \Illuminate\Pagination\LengthAwarePaginator && $history->hasPages())<div class="transfer-pagination">{{ $history->links() }}</div>@endif
@@ -323,10 +323,10 @@
     @if($selectedRun)
         <div class="transfer-modal-backdrop" wire:click.self="closeTransferDetails">
             <section class="transfer-modal" role="dialog" aria-modal="true" aria-labelledby="transfer-detail-title">
-                <header><div><div class="eyebrow">Transfer detail</div><h2 id="transfer-detail-title">{{ $selectedRun->file_name }}</h2></div><button type="button" class="transfer-modal-close" wire:click="closeTransferDetails" aria-label="Close transfer details">×</button></header>
+                <header><div><div class="eyebrow">Transfer detail</div><h2 id="transfer-detail-title">{{ $selectedRun->file_name }}</h2></div><button type="button" class="ui-button transfer-modal-close" wire:click="closeTransferDetails" aria-label="Close transfer details">×</button></header>
                 <dl><div><dt>Direction</dt><dd>{{ ucfirst($selectedRun->direction) }}</dd></div><div><dt>Module</dt><dd>{{ $modules[$selectedRun->module_key]['name'] ?? $selectedRun->module_key }}</dd></div><div><dt>Status</dt><dd>{{ str_replace('_', ' ', ucfirst($selectedRun->status)) }}</dd></div><div><dt>Records</dt><dd>{{ number_format($selectedRun->total_records) }} total · {{ number_format($selectedRun->successful_records) }} succeeded · {{ number_format($selectedRun->skipped_records) }} skipped · {{ number_format($selectedRun->failed_records) }} failed</dd></div><div><dt>Performed by</dt><dd>{{ $selectedRun->performer?->name ?? '—' }}</dd></div><div><dt>Completed</dt><dd>{{ $selectedRun->completed_at?->timezone(config('app.timezone'))->format('d M Y, h:i A') ?? '—' }}</dd></div></dl>
                 @if(($selectedRun->report['errors'] ?? []) !== [])<div class="transfer-detail-errors"><strong>Result details</strong><ul>@foreach($selectedRun->report['errors'] as $error)<li>Row {{ $error['row'] ?? '—' }}: {{ implode(' ', $error['errors'] ?? [$error['message'] ?? 'Transfer issue.']) }}</li>@endforeach</ul></div>@endif
-                @if($selectedRun->direction === 'export')<button type="button" class="button button-primary" wire:click="downloadExport({{ $selectedRun->id }})">Download CSV</button>@elseif(($selectedRun->report['errors'] ?? []) !== [])<button type="button" class="button button-secondary" wire:click="downloadHistoryReport({{ $selectedRun->id }})">Download report</button>@endif
+                @if($selectedRun->direction === 'export')<button type="button" class="ui-button button button-primary" wire:click="downloadExport({{ $selectedRun->id }})">Download CSV</button>@elseif(($selectedRun->report['errors'] ?? []) !== [])<button type="button" class="ui-button button button-secondary" wire:click="downloadHistoryReport({{ $selectedRun->id }})">Download report</button>@endif
             </section>
         </div>
     @endif

@@ -45,6 +45,7 @@
   --font-body: 'DM Sans', sans-serif;
   --font-label: 'DM Sans', sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
+  --elite-button-text-size: 13px;
 
   /* Radii */
   --radius-input: 7px;

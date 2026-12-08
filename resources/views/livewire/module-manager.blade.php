@@ -8,7 +8,7 @@
             <div class="panel-heading"><h2>Application modules</h2><span class="badge">{{ count($modules) }}</span></div>
             <div class="panel-content module-list">
                 @foreach($modules as $key => $module)
-                    <button type="button" class="list-choice {{ $selectedModuleKey === $key ? 'is-selected' : '' }}" wire:key="module-choice-{{ $key }}" wire:click="selectModule('{{ $key }}')">
+                    <button type="button" class="ui-button list-choice {{ $selectedModuleKey === $key ? 'is-selected' : '' }}" wire:key="module-choice-{{ $key }}" wire:click="selectModule('{{ $key }}')">
                         <span class="module-choice-heading"><strong>{{ $module['label'] }}</strong><span class="badge {{ $module['is_enabled'] ? 'badge-success' : 'badge-warning' }}">{{ $module['is_enabled'] ? 'Enabled' : 'Disabled' }}</span></span>
                         <span class="help-text">{{ $module['description'] }}</span>
                     </button>
@@ -50,7 +50,7 @@
                             <label class="module-required-toggle"><input type="checkbox" wire:model="form.custom_fields.{{ $index }}.visible"> Visible</label>
                             <label class="module-required-toggle"><input type="checkbox" wire:model="form.custom_fields.{{ $index }}.required"> Required</label>
                             <label class="field module-order-field"><span class="field-label">Order</span><input class="input" type="number" min="0" max="999" wire:model="form.custom_fields.{{ $index }}.order"></label>
-                            <button type="button" class="button button-quiet button-sm" wire:click="removeField({{ $index }})" wire:confirm="Remove this field from future edits? Existing saved values are retained.">Remove</button>
+                            <button type="button" class="ui-button button button-quiet button-sm" wire:click="removeField({{ $index }})" wire:confirm="Remove this field from future edits? Existing saved values are retained.">Remove</button>
                         </div>
                     @empty
                         <p class="empty-state">No custom fields are configured for this form.</p>
@@ -61,11 +61,11 @@
                         <label class="field"><span class="field-label">Type</span><select class="select" wire:model="newFieldType"><option value="text">Text</option><option value="textarea">Long text</option><option value="number">Number</option><option value="date">Date</option><option value="select">Dropdown</option><option value="checkbox">Checkbox</option></select></label>
                         <label class="field"><span class="field-label">Options (one per line)</span><textarea class="textarea" wire:model="newFieldOptions" rows="2" placeholder="Required for dropdown"></textarea></label>
                         <label class="module-required-toggle"><input type="checkbox" wire:model="newFieldRequired"> Required</label>
-                        <button type="button" class="button button-secondary" wire:click="addField">Add field</button>
+                        <button type="button" class="ui-button button button-secondary" wire:click="addField">Add field</button>
                     </div>
                     @error('newFieldLabel')<span class="field-error">{{ $message }}</span>@enderror @error('newFieldType')<span class="field-error">{{ $message }}</span>@enderror @error('newFieldOptions')<span class="field-error">{{ $message }}</span>@enderror
                     @endif
-                    <div class="module-editor-footer"><button class="button button-primary" type="submit">Save module and form</button></div>
+                    <div class="module-editor-footer"><button class="ui-button button button-primary" type="submit">Save module and form</button></div>
                 </form>
             </section>
         @endif

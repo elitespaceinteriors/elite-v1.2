@@ -6,7 +6,7 @@
             <div class="panel-heading"><h2>Settings groups</h2></div>
             <div class="panel-content" style="padding:7px;display:grid;gap:3px">
                 @foreach($sections as $item)
-                    <button type="button" wire:click="selectSection('{{ $item }}')" class="list-choice {{ $section === $item ? 'is-selected' : '' }}">{{ $item }}</button>
+                    <button type="button" wire:click="selectSection('{{ $item }}')" class="ui-button list-choice {{ $section === $item ? 'is-selected' : '' }}">{{ $item }}</button>
                 @endforeach
                 @can('administration.users-or-permissions.manage')<a class="list-choice" href="{{ route('admin.users') }}">User management</a>@endcan
                 @can('administration.roles.manage')<a class="list-choice" href="{{ route('admin.roles') }}">Roles and permissions</a>@endcan
@@ -42,7 +42,7 @@
                                 </select>
                             @elseif($definition['type'] === 'secret')
                                 <input id="setting-{{ $property }}" type="password" autocomplete="new-password" wire:model="form.{{ $property }}" class="input" style="max-width:520px" placeholder="{{ $secretConfigured[$key] ?? false ? 'Configured — leave blank to keep' : 'Not configured' }}">
-                                @if($secretConfigured[$key] ?? false)<button class="button button-quiet button-sm" type="button" wire:click="clearSecret('{{ $key }}')" wire:confirm="Clear this stored credential?">Clear stored credential</button>@endif
+                                @if($secretConfigured[$key] ?? false)<button class="ui-button button button-quiet button-sm" type="button" wire:click="clearSecret('{{ $key }}')" wire:confirm="Clear this stored credential?">Clear stored credential</button>@endif
                             @else
                                 <input id="setting-{{ $property }}" type="{{ $definition['type'] === 'email' ? 'email' : ($definition['type'] === 'integer' || $definition['type'] === 'decimal' ? 'number' : 'text') }}" @if(in_array($definition['type'], ['integer','decimal'], true)) min="{{ $definition['minimum'] ?? 0 }}" max="{{ $definition['maximum'] ?? 100 }}" step="{{ $definition['type'] === 'decimal' ? '0.01' : '1' }}" @endif wire:model="form.{{ $property }}" class="input" style="max-width:520px">
                             @endif
@@ -63,7 +63,7 @@
             @endif
 
             @if($section === 'Backup and maintenance')
-                <div class="panel-content" style="border-top:1px solid var(--color-border);display:flex;justify-content:flex-end"><a class="button button-primary" href="{{ route('admin.backups') }}">Open backup management</a></div>
+                <div class="panel-content" style="border-top:1px solid var(--color-border);display:flex;justify-content:flex-end"><a class="ui-button button button-primary" href="{{ route('admin.backups') }}">Open backup management</a></div>
             @endif
             @if($section === 'Email / SMTP')
                 <div class="panel-content" style="border-top:1px solid var(--color-border);display:grid;gap:12px">

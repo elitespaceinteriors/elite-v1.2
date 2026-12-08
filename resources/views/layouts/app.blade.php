@@ -18,7 +18,7 @@
         <a class="brand" href="{{ route('dashboard') }}" aria-label="Elite MBOQ dashboard">
             <span class="brand-mark">E</span><span class="brand-name">ELITE <small>MBOQ WORKSPACE</small></span>
         </a>
-        <button class="sidebar-toggle" type="button" @click="compact = !compact; localStorage.setItem('elite.sidebar.compact', compact)" :aria-label="compact ? 'Expand navigation' : 'Collapse navigation'" :title="compact ? 'Expand navigation' : 'Collapse navigation'"><span class="material-symbols-outlined" aria-hidden="true" x-text="compact ? 'left_panel_open' : 'left_panel_close'">left_panel_close</span></button>
+        <button class="ui-button sidebar-toggle" type="button" @click="compact = !compact; localStorage.setItem('elite.sidebar.compact', compact)" :aria-label="compact ? 'Expand navigation' : 'Collapse navigation'" :title="compact ? 'Expand navigation' : 'Collapse navigation'"><span class="material-symbols-outlined" aria-hidden="true" x-text="compact ? 'left_panel_open' : 'left_panel_close'">left_panel_close</span></button>
         <nav class="nav-list" x-ref="menuItems">
             <label class="nav-search-box" @click="if (compact) { compact = false; localStorage.setItem('elite.sidebar.compact', compact); $nextTick(() => $refs.menuSearch.focus()) }"><span class="material-symbols-outlined" aria-hidden="true">search</span><input id="sidebar-menu-search" x-ref="menuSearch" type="search" x-model="menuSearch" placeholder="Search menu items" aria-label="Search menu items" @keydown.escape.stop="menuSearch = ''; $refs.menuSearch.blur()"></label>
             @can('dashboard.view')
@@ -52,12 +52,12 @@
     </aside>
     <div class="app-main">
         <header class="topbar">
-            <button class="mobile-menu" type="button" @click="mobileNav = !mobileNav" aria-label="Open navigation"><span class="material-symbols-outlined" aria-hidden="true">menu</span></button>
+            <button class="ui-button mobile-menu" type="button" @click="mobileNav = !mobileNav" aria-label="Open navigation"><span class="material-symbols-outlined" aria-hidden="true">menu</span></button>
             <div class="topbar-context">Elite Space Interiors <span>/</span> <strong>@yield('crumb', 'Workspace')</strong></div>
             <div class="topbar-actions">
                 <span class="user-name">{{ auth()->user()->name }}</span>
                 <span class="avatar" aria-hidden="true">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</span>
-                <form method="POST" action="{{ route('logout') }}">@csrf<button class="button button-quiet button-sm" type="submit">Sign out</button></form>
+                <form method="POST" action="{{ route('logout') }}">@csrf<button class="ui-button button button-quiet button-sm" type="submit">Sign out</button></form>
             </div>
         </header>
         <main class="workspace-main" id="main-content">

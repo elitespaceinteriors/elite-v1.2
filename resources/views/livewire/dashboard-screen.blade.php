@@ -1,7 +1,7 @@
 <div class="space-y-5">
     <header class="page-header">
         <div><h1 class="page-title">Dashboard</h1><p class="page-description">Resume work and see what needs attention.</p></div>
-        @can('quotations.create') <a class="button button-primary" href="{{ route('quotations.create') }}">Prepare quotation</a> @endcan
+        @can('quotations.create') <a class="ui-button button button-primary" href="{{ route('quotations.create') }}">Prepare quotation</a> @endcan
     </header>
 
     <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Workspace summaries">
@@ -43,7 +43,7 @@
             </section>
         @endif
         @if($recentQuotes->isEmpty() && $recentActivity->isEmpty())
-            <section class="panel panel-padded"><h2 class="section-title">Your workspace is ready</h2><p class="mt-2 text-sm text-muted">Start by adding a client or reviewing the item catalog.</p><div class="mt-4 flex flex-wrap gap-2">@can('clients.view')<a class="button button-secondary" href="{{ route('clients') }}">View clients</a>@endcan @can('mboq.items.view')<a class="button button-secondary" href="{{ route('mboq.items') }}">Browse MBOQ</a>@endcan</div></section>
+            <section class="panel panel-padded"><h2 class="section-title">Your workspace is ready</h2><p class="mt-2 text-sm text-muted">Start by adding a client or reviewing the item catalog.</p><div class="mt-4 flex flex-wrap gap-2">@can('clients.view')<a class="ui-button button button-secondary" href="{{ route('clients') }}">View clients</a>@endcan @can('mboq.items.view')<a class="ui-button button button-secondary" href="{{ route('mboq.items') }}">Browse MBOQ</a>@endcan</div></section>
         @endif
     </div>
 </div>

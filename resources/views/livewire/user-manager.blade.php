@@ -5,7 +5,7 @@
             <div class="panel-heading"><h2>Workspace accounts</h2><span class="badge">{{ $users->count() }}</span></div>
             <div class="panel-content" style="padding:7px">
                 @forelse($users as $user)
-                    <button type="button" class="list-choice {{ $selectedUser?->id === $user->id ? 'is-selected' : '' }}" wire:click="selectUser({{ $user->id }})">
+                    <button type="button" class="ui-button list-choice {{ $selectedUser?->id === $user->id ? 'is-selected' : '' }}" wire:click="selectUser({{ $user->id }})">
                         <span style="display:flex;justify-content:space-between;gap:7px"><strong>{{ $user->name }}</strong><x-ui-badge :tone="$user->status === 'active' ? 'success' : ($user->status === 'pending' ? 'warning' : 'danger')">{{ ucfirst($user->status) }}</x-ui-badge></span>
                         <span class="help-text">{{ $user->email ?: 'No email claim' }}</span>
                         <span class="help-text" style="display:block;margin-top:3px">{{ $user->roles->pluck('name')->join(', ') ?: 'No roles assigned' }}</span>
@@ -42,7 +42,7 @@
                         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
                             @forelse($selectedUser->roles as $role)
                                 <span class="badge {{ $role->is_super_admin ? 'badge-info' : '' }}" style="min-height:28px;gap:5px">{{ $role->name }}
-                                    @if($selectedUser->roles->count() > 1 || ! $role->is_super_admin)<button type="button" wire:click="removeRole({{ $role->id }})" aria-label="Remove {{ $role->name }} role" style="border:0;background:transparent;color:inherit;padding:0 2px">×</button>@endif
+                                    @if($selectedUser->roles->count() > 1 || ! $role->is_super_admin)<button type="button" wire:click="removeRole({{ $role->id }})" aria-label="Remove {{ $role->name }} role" class="ui-button" style="border:0;background:transparent;color:inherit;padding:0 2px">×</button>@endif
                                 </span>
                             @empty<span class="muted" style="font-size:12px">No roles assigned. Access is denied unless a direct permission is explicitly allowed.</span>@endforelse
                         </div>
@@ -82,7 +82,7 @@
                                         <span>
                                             @can('administration.permissions.manage')
                                                 @php($protectedPermission = $selectedUser->isSuperAdministrator() && in_array($permission->key, \App\Auth\PermissionCatalog::protectedSuperAdminPermissions(), true))
-                                                <button type="button" class="permission-access-toggle {{ $state['effective'] ? 'is-enabled' : '' }}" role="switch" aria-checked="{{ $state['effective'] ? 'true' : 'false' }}" aria-label="{{ $state['effective'] ? 'Disable' : 'Allow' }} {{ $permission->label }} for {{ $selectedUser->name }}" title="{{ $state['effective'] ? 'Disable permission' : 'Allow permission' }}" wire:click="openPermissionToggle('{{ $permission->key }}')" @disabled(! $selectedUser->isApproved() || ($protectedPermission && $state['effective']))>
+                                                <button type="button" class="ui-button permission-access-toggle {{ $state['effective'] ? 'is-enabled' : '' }}" role="switch" aria-checked="{{ $state['effective'] ? 'true' : 'false' }}" aria-label="{{ $state['effective'] ? 'Disable' : 'Allow' }} {{ $permission->label }} for {{ $selectedUser->name }}" title="{{ $state['effective'] ? 'Disable permission' : 'Allow permission' }}" wire:click="openPermissionToggle('{{ $permission->key }}')" @disabled(! $selectedUser->isApproved() || ($protectedPermission && $state['effective']))>
                                                     <span class="permission-access-track" aria-hidden="true"><span></span></span>
                                                     <span class="permission-access-label">{{ $state['effective'] ? 'Allow' : 'Deny' }}</span>
                                                 </button>
@@ -108,7 +108,7 @@
                     <p class="help-text">This change writes a direct user override and changes access immediately after confirmation. A reason is recorded in the audit trail.</p>
                     <label class="field"><span class="field-label">Reason for this change *</span><textarea class="textarea" wire:model="toggleReason" rows="3" maxlength="500" required placeholder="Explain why this permission should change"></textarea></label>
                     @error('toggleReason')<span class="field-error">{{ $message }}</span>@enderror
-                    <div class="permission-confirm-actions"><button type="button" class="button" wire:click="cancelPermissionToggle">Cancel</button><button type="submit" class="button {{ $pendingToggleDecision === 'allow' ? 'button-primary' : 'button-danger' }}">Confirm {{ $pendingToggleDecision === 'allow' ? 'allow' : 'disable' }}</button></div>
+                    <div class="permission-confirm-actions"><button type="button" class="ui-button button" wire:click="cancelPermissionToggle">Cancel</button><button type="submit" class="ui-button button {{ $pendingToggleDecision === 'allow' ? 'button-primary' : 'button-danger' }}">Confirm {{ $pendingToggleDecision === 'allow' ? 'allow' : 'disable' }}</button></div>
                 </form>
             </section>
         </div>

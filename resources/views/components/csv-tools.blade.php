@@ -3,14 +3,14 @@
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div><h2 class="font-semibold">{{ $heading }}</h2><p class="help-text">{{ $help }}</p></div>
         <div class="flex flex-wrap items-center gap-2">
-            <a class="button button-quiet button-sm" href="{{ route($sampleRoute) }}">Download sample CSV</a>
-            <a class="button button-quiet button-sm" href="{{ route($exportRoute) }}">Export CSV</a>
+            <a class="ui-button button button-quiet button-sm" href="{{ route($sampleRoute) }}">Download sample CSV</a>
+            <a class="ui-button button button-quiet button-sm" href="{{ route($exportRoute) }}">Export CSV</a>
             @if ($canImport)
                 <form method="POST" action="{{ route($importRoute) }}" enctype="multipart/form-data" class="flex flex-wrap items-center gap-2">
                     @csrf
                     <label class="sr-only" for="csv-upload-{{ str_replace('.', '-', $importRoute) }}">Choose CSV file</label>
                     <input id="csv-upload-{{ str_replace('.', '-', $importRoute) }}" type="file" name="file" accept=".csv,text/csv" required class="max-w-64 text-sm">
-                    <button class="button button-primary button-sm" type="submit">Import CSV</button>
+                    <button class="ui-button button button-primary button-sm" type="submit">Import CSV</button>
                 </form>
             @endif
         </div>

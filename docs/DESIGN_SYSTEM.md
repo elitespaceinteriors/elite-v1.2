@@ -31,12 +31,13 @@ Warm, restrained enterprise workspace. Use burgundy as the primary action and se
 - Base text 14px/20px. Keep table metadata compact but readable; use tabular numerals for rates and totals.
 - Shared spacing steps: 4, 8, 16, 24, 32 and 40px, with 12px for compact grouping.
 - Radius: 7px inputs, 10px standard controls, 12px grouped controls, 16px cards/dialogs, fully rounded badges.
+- Text button labels use the shared `--elite-button-text-size` token (13px); icon-only controls retain their symbol sizing.
 - Panels use a subtle raised shadow; keep row separators and borders low contrast.
 - Motion is limited to short state feedback. Respect `prefers-reduced-motion`.
 
 ## Components and behavior
 
-Buttons, form controls, panels, tables, badges, wizard cards, drawers, dialogs, empty states, skeletons, toasts and responsive shell inherit tokens from `resources/css/elite-burgundy.css`. Legacy view classes are mapped to this shared layer so page-specific behavior does not need a duplicate design implementation.
+Buttons, form controls, panels, tables, badges, wizard cards, drawers, dialogs, empty states, skeletons, toasts and responsive shell inherit tokens from `resources/css/elite-burgundy.css`. The `ui-button` class and shared button selector apply one label size across native and link-style actions. Legacy view classes are mapped to this shared layer so page-specific behavior does not need a duplicate design implementation.
 
 - Preserve explicit text labels for all semantic states; color is never the only signal.
 - Maintain a visible burgundy `:focus-visible` ring and keyboard operability.

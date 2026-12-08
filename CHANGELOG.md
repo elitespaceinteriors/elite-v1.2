@@ -1,3 +1,10 @@
+## v1.3.4 — 2026-12-08
+
+- Standardized application text buttons and button-style links with the shared `ui-button` class and 13px label token; icon-only controls retain symbol sizing.
+- Improved quotation permissions management with editable View/Edit access, icon removal, and creator/current-user exclusion in the picker and server validation.
+- Repaired Blade templates affected by the class insertion so quotation creation and other Livewire screens render correctly.
+- Production package prepared locally; deployment was not performed.
+
 ## v1.3.3 — 2026-12-08
 
 - Working draft lists and the Prepare Quotation default now show the logged-in user's drafts; users with `quotations.edit_all` can explicitly select the all-owners filter.
@@ -5,6 +12,9 @@
 - Added audited View/Edit member access at quotation-family level. Only the family creator or a user with `quotations.members.manage` can grant or revoke access; view-only members are blocked from quotation mutation and edit members can prepare revisions.
 - Added Download Draft PDF with a translucent diagonal DRAFT watermark repeated on every page.
 - Added the `quotations.members.manage` permission and an additive quotation-family access migration.
+- Renamed the quotation sharing control to **Permissions**, added per-member View/Edit access editing, and replaced the remove text action with an accessible icon.
+- Excluded the quotation creator and current user from the member picker and rejected self/creator grants on the server.
+- Standardized text button labels to a shared 13px token and applied the `ui-button` class to native buttons and link-style actions.
 - Prepared the production package at `build/elite-v1.3.3.zip`; no deployment performed.
 
 ## v1.3.2 — 2026-12-08
