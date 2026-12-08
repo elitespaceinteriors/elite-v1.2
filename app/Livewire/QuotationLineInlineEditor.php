@@ -8,10 +8,12 @@ use App\Services\QuotationAccessService;
 use App\Services\QuotationDraftService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 class QuotationLineInlineEditor extends Component
 {
+    #[Locked]
     public int $revisionId;
     public bool $editing = false;
     public array $lines = [];
@@ -82,9 +84,11 @@ class QuotationLineInlineEditor extends Component
 
     public function render(): mixed
     {
+        $revision = QuotationRevision::query()->with('lines')->findOrFail($this->revisionId);
+        app(QuotationAccessService::class)->assertMayView(auth()->user(), $revision);
         return view('livewire.quotation-line-inline-editor', [
-            'revision' => QuotationRevision::query()->with('lines')->findOrFail($this->revisionId),
-            'canEdit' => app(QuotationAccessService::class)->mayEditRevision(auth()->user(), QuotationRevision::query()->findOrFail($this->revisionId)),
+            'revision' => $revision,
+            'canEdit' => app(QuotationAccessService::class)->mayEditRevision(auth()->user(), $revision),
         ]);
     }
 

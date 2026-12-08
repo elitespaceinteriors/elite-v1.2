@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\PurchaseOrder;
 use App\Models\QuotationRevision;
 use App\Services\PurchaseOrderService;
+use App\Services\QuotationAccessService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,8 +31,10 @@ class PurchaseOrderController extends Controller
         return response()->view('purchase-orders.index', ['purchaseOrders' => $query->latest('received_date')->paginate(25)->withQueryString()]);
     }
 
-    public function store(Request $request, QuotationRevision $revision, PurchaseOrderService $orders): RedirectResponse
+    public function store(Request $request, QuotationRevision $revision, PurchaseOrderService $orders, QuotationAccessService $access): RedirectResponse
     {
+        $access->assertMayView(auth()->user(), $revision);
+        $access->assertMayModifyRevision(auth()->user(), $revision);
         $data = $request->validate([
             'po_number' => ['required', 'string', 'max:100'],
             'received_date' => ['required', 'date'],

@@ -1,3 +1,12 @@
+## v1.3.3 — 2026-12-08
+
+- Working draft lists and the Prepare Quotation default now show the logged-in user's drafts; users with `quotations.edit_all` can explicitly select the all-owners filter.
+- Saved quotations are scoped to their family creator by default. `quotations.view_all` grants register-wide visibility; explicit quotation-family shares also grant access to the shared family.
+- Added audited View/Edit member access at quotation-family level. Only the family creator or a user with `quotations.members.manage` can grant or revoke access; view-only members are blocked from quotation mutation and edit members can prepare revisions.
+- Added Download Draft PDF with a translucent diagonal DRAFT watermark repeated on every page.
+- Added the `quotations.members.manage` permission and an additive quotation-family access migration.
+- Prepared the production package at `build/elite-v1.3.3.zip`; no deployment performed.
+
 ## v1.3.2 — 2026-12-08
 
 - Pinned the MBOQ catalog's Add to quotation column so it remains visible while horizontally scrolling.

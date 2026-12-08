@@ -14,6 +14,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -23,12 +24,17 @@ class QuotationController extends Controller
     {
         $request->validate(['status' => ['nullable', 'in:Prepared,Submitted,Negotiating,PO Received,Other'], 'q' => ['nullable', 'string', 'max:200']]);
         $user = auth()->user();
-        abort_unless($user->hasPermission('quotations.view_all') || $user->hasPermission('quotations.view_own') || QuotationFamilyMember::query()->where('user_id', $user->id)->exists(), 403);
+        $hasShareTable = Schema::hasTable('quotation_family_members');
+        abort_unless($user->hasPermission('quotations.view_all') || $user->hasPermission('quotations.view_own') || ($hasShareTable && QuotationFamilyMember::query()->where('user_id', $user->id)->exists()), 403);
         $query = QuotationRevision::query()->with(['family', 'client', 'preparer'])->whereNotNull('committed_at');
         if (! $user->hasPermission('quotations.view_all')) {
-            $sharedFamilyIds = QuotationFamilyMember::query()->select('quotation_family_id')->where('user_id', $user->id);
-            $query->where(fn ($scope) => $scope->where(fn ($own) => $user->hasPermission('quotations.view_own') ? $own->where('prepared_by', $user->id) : $own->whereRaw('1 = 0'))
-                ->orWhereIn('quotation_family_id', $sharedFamilyIds));
+            $query->where(function ($scope) use ($user, $hasShareTable): void {
+                if ($user->hasPermission('quotations.view_own')) $scope->whereHas('family', fn ($family) => $family->where('created_by', $user->id));
+                if ($hasShareTable) {
+                    $sharedFamilyIds = QuotationFamilyMember::query()->select('quotation_family_id')->where('user_id', $user->id);
+                    $scope->orWhereIn('quotation_family_id', $sharedFamilyIds);
+                }
+            });
         }
         if ($request->filled('q')) {
             $term = trim((string) $request->query('q'));
@@ -114,14 +120,19 @@ class QuotationController extends Controller
     {
         $access->assertMayView(auth()->user(), $revision);
         abort_if($revision->committed_at === null, 404);
-        $revision->load(['family', 'family.members.user', 'client', 'preparer', 'reviewer', 'lines.customValues.column', 'customColumns', 'history.actor']);
+        $revision->load(['family', 'client', 'preparer', 'reviewer', 'lines.customValues.column', 'customColumns', 'history.actor']);
+        if (Schema::hasTable('quotation_family_members')) $revision->family->setRelation('members', $revision->family->members()->with('user')->get());
+        else $revision->family->setRelation('members', collect());
         $user = auth()->user();
         $canManageMembers = $access->mayManageMembers($user, (int) $revision->quotation_family_id);
         return response()->view('quotations.show', [
             'revision' => $revision,
             'canManageMembers' => $canManageMembers,
             'canEditRevision' => $access->mayEditRevision($user, $revision),
-            'teamMembers' => $canManageMembers ? User::query()->where('status', 'active')->whereKeyNot($user->id)->orderBy('name')->get(['id', 'name', 'email']) : collect(),
+            'hasViewOnlyShare' => $revision->family->members->contains(fn ($member) => (int) $member->user_id === (int) $user->id && $member->access_level === 'view'),
+            'teamMembers' => $canManageMembers ? User::query()->where('status', 'active')->where('id', '!=', $user->id)
+                ->where(fn ($query) => $query->where('local_admin', true)->orWhere(fn ($entra) => $entra->whereNotNull('entra_tenant_id')->whereNotNull('entra_object_id')))
+                ->orderBy('name')->get(['id', 'name', 'email']) : collect(),
         ]);
     }
 
@@ -143,7 +154,9 @@ class QuotationController extends Controller
     {
         $access->assertMayManageMembers(auth()->user(), (int) $revision->quotation_family_id);
         $data = $request->validate(['user_id' => ['required', 'integer', 'exists:users,id'], 'access_level' => ['required', 'in:view,edit']]);
-        $member = User::query()->where('status', 'active')->findOrFail($data['user_id']);
+        $member = User::query()->where('status', 'active')
+            ->where(fn ($query) => $query->where('local_admin', true)->orWhere(fn ($entra) => $entra->whereNotNull('entra_tenant_id')->whereNotNull('entra_object_id')))
+            ->findOrFail($data['user_id']);
         abort_if((int) $member->id === (int) $revision->family->created_by, 422, 'The quotation creator already has access.');
         $share = QuotationFamilyMember::query()->updateOrCreate(
             ['quotation_family_id' => $revision->quotation_family_id, 'user_id' => $member->id],

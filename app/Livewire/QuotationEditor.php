@@ -49,15 +49,14 @@ class QuotationEditor extends Component
             $draft = null;
             $lastOpenedId = session('quotation.last_opened_draft_id');
             if (is_numeric($lastOpenedId)) {
-                $candidate = QuotationDraft::query()->whereNull('committed_revision_id')->find((int) $lastOpenedId);
+                $candidate = QuotationDraft::query()->whereNull('committed_revision_id')->where('created_by', $user->id)->find((int) $lastOpenedId);
                 if ($candidate) {
                     try { $access->assertMayEditDraft($user, $candidate); $draft = $candidate; }
                     catch (AuthorizationException) { /* Ignore drafts no longer accessible. */ }
                 }
             }
             if (! $draft) {
-                $query = QuotationDraft::query()->whereNull('committed_revision_id');
-                $query->where('created_by', $user->id);
+                $query = QuotationDraft::query()->whereNull('committed_revision_id')->where('created_by', $user->id);
                 $draft = $query->latest('updated_at')->first();
             }
             $draft ??= app(QuotationDraftService::class)->create($user);

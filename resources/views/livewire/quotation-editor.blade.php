@@ -7,7 +7,7 @@
         </div>
         <div class="flex items-center gap-3">
             <p role="status" aria-live="polite" class="text-sm {{ $saveState === 'Saved' ? 'text-emerald-700' : 'text-amber-700' }}"><strong>{{ $saveState }}</strong> <span>{{ $saveMessage }}</span></p>
-            <div class="flex gap-2"><button type="button" wire:click="createNewDraft" wire:loading.attr="disabled" class="h-9 rounded border border-slate-300 px-3 text-sm font-medium hover:bg-slate-50">Create new</button><x-ui-button wire:click="saveQuotation" wire:loading.attr="disabled">Save quotation</x-ui-button></div>
+            <div class="flex gap-2">@if(auth()->user()->hasPermission('quotations.create'))<button type="button" wire:click="createNewDraft" wire:loading.attr="disabled" class="h-9 rounded border border-slate-300 px-3 text-sm font-medium hover:bg-slate-50">Create new</button>@endif<x-ui-button wire:click="saveQuotation" wire:loading.attr="disabled">Save quotation</x-ui-button></div>
         </div>
     </header>
 

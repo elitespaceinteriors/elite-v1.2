@@ -1,5 +1,5 @@
 param(
-    [string] $VendorSourceArchive = 'build/elite-v1.3.0.zip'
+    [string] $VendorSourceArchive = 'build/elite-v1.3.2.zip'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -40,7 +40,7 @@ function Copy-ZipEntry {
 }
 
 try {
-    if ($version -ne 'v1.3.2') { throw "Expected VERSION.txt to be v1.3.2; found $version" }
+    if ($version -ne 'v1.3.3') { throw "Expected VERSION.txt to be v1.3.3; found $version" }
     if (Test-Path -LiteralPath $archivePath) { throw "Refusing to overwrite an existing release archive: $archivePath" }
     if (-not (Test-Path -LiteralPath $vendorArchivePath -PathType Leaf)) { throw "Production dependency source archive is missing: $vendorArchivePath" }
     if (-not (Test-Path -LiteralPath (Join-Path $root 'public/build/manifest.json') -PathType Leaf)) { throw 'Vite assets are missing; run npm run build first.' }
@@ -99,15 +99,19 @@ try {
     }
 
     # The locked production dependencies are reused only when composer.lock matches.
-    # Ensure the v1.3.0 Livewire editor is present in both generated optimized class maps.
+    # Ensure new application classes are present in both generated optimized class maps.
     $classMapPath = Join-Path $stage 'vendor/composer/autoload_classmap.php'
     $staticMapPath = Join-Path $stage 'vendor/composer/autoload_static.php'
     $classMapText = [IO.File]::ReadAllText($classMapPath)
     $staticMapText = [IO.File]::ReadAllText($staticMapPath)
     $classMapAnchor = "    'App\\Livewire\\QuotationEditor' => `$baseDir . '/app/Livewire/QuotationEditor.php',"
     $classMapLine = "    'App\\Livewire\\QuotationLineInlineEditor' => `$baseDir . '/app/Livewire/QuotationLineInlineEditor.php',"
+    $classMapModelAnchor = "    'App\\Models\\QuotationFamily' => `$baseDir . '/app/Models/QuotationFamily.php',"
+    $classMapModelLine = "    'App\\Models\\QuotationFamilyMember' => `$baseDir . '/app/Models/QuotationFamilyMember.php',"
     $staticMapAnchor = "        'App\\Livewire\\QuotationEditor' => __DIR__ . '/../..' . '/app/Livewire/QuotationEditor.php',"
     $staticMapLine = "        'App\\Livewire\\QuotationLineInlineEditor' => __DIR__ . '/../..' . '/app/Livewire/QuotationLineInlineEditor.php',"
+    $staticMapModelAnchor = "        'App\\Models\\QuotationFamily' => __DIR__ . '/../..' . '/app/Models/QuotationFamily.php',"
+    $staticMapModelLine = "        'App\\Models\\QuotationFamilyMember' => __DIR__ . '/../..' . '/app/Models/QuotationFamilyMember.php',"
 
     if (-not $classMapText.Contains("'App\\Livewire\\QuotationLineInlineEditor'")) {
         if (-not $classMapText.Contains($classMapAnchor)) { throw 'Cannot locate the production Composer class-map insertion point.' }
@@ -117,6 +121,16 @@ try {
     if (-not $staticMapText.Contains("'App\\Livewire\\QuotationLineInlineEditor'")) {
         if (-not $staticMapText.Contains($staticMapAnchor)) { throw 'Cannot locate the production Composer static class-map insertion point.' }
         $staticMapText = $staticMapText.Replace($staticMapAnchor, $staticMapAnchor + "`n" + $staticMapLine)
+        [IO.File]::WriteAllText($staticMapPath, $staticMapText, [Text.UTF8Encoding]::new($false))
+    }
+    if (-not $classMapText.Contains("'App\\Models\\QuotationFamilyMember'")) {
+        if (-not $classMapText.Contains($classMapModelAnchor)) { throw 'Cannot locate the production model class-map insertion point.' }
+        $classMapText = $classMapText.Replace($classMapModelAnchor, $classMapModelAnchor + "`n" + $classMapModelLine)
+        [IO.File]::WriteAllText($classMapPath, $classMapText, [Text.UTF8Encoding]::new($false))
+    }
+    if (-not $staticMapText.Contains("'App\\Models\\QuotationFamilyMember'")) {
+        if (-not $staticMapText.Contains($staticMapModelAnchor)) { throw 'Cannot locate the production static model class-map insertion point.' }
+        $staticMapText = $staticMapText.Replace($staticMapModelAnchor, $staticMapModelAnchor + "`n" + $staticMapModelLine)
         [IO.File]::WriteAllText($staticMapPath, $staticMapText, [Text.UTF8Encoding]::new($false))
     }
 
@@ -138,7 +152,7 @@ Created locally: 2026-12-08
 Includes current Laravel source, installer files, production Vite assets, and Composer dependencies.
 Composer lock SHA-256: $localLockHash
 Production dependency source: $([IO.Path]::GetFileName($vendorArchivePath)); its composer.lock SHA-256 was verified identical.
-The optimized Composer class map includes App\Livewire\QuotationLineInlineEditor.
+The optimized Composer class map includes App\Livewire\QuotationLineInlineEditor and App\Models\QuotationFamilyMember.
 Deployment: not performed.
 Excluded: local environment files, installation locks, database files and exports, runtime storage data, tests, Git metadata, node_modules, and Composer development packages.
 "@
@@ -152,7 +166,7 @@ Excluded: local environment files, installation locks, database files and export
         $names = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
         foreach ($entry in $package.Entries) { [void] $names.Add($entry.FullName) }
         $entryCount = $package.Entries.Count
-        foreach ($required in @('artisan', 'VERSION.txt', '.env.example', '.htaccess', 'INSTALLATION.txt', 'bootstrap/prepare-installer-environment.php', 'database/migrations/2026_12_07_000001_add_quotation_category_descriptions_and_permissions.php', 'database/migrations/2026_12_08_000001_add_family_to_quotation_drafts.php', 'app/Livewire/QuotationLineInlineEditor.php', 'vendor/autoload.php', 'public/index.php', 'public/build/manifest.json', 'public/images/elite-space-interiors-logo.jpeg', 'BUILD_MANIFEST.txt')) {
+        foreach ($required in @('artisan', 'VERSION.txt', '.env.example', '.htaccess', 'INSTALLATION.txt', 'bootstrap/prepare-installer-environment.php', 'database/migrations/2026_12_07_000001_add_quotation_category_descriptions_and_permissions.php', 'database/migrations/2026_12_08_000001_add_family_to_quotation_drafts.php', 'database/migrations/2026_12_08_000001_add_quotation_family_member_access.php', 'app/Livewire/QuotationLineInlineEditor.php', 'app/Models/QuotationFamilyMember.php', 'vendor/autoload.php', 'public/index.php', 'public/build/manifest.json', 'public/images/elite-space-interiors-logo.jpeg', 'BUILD_MANIFEST.txt')) {
             if (-not $names.Contains($required)) { throw "Required release file is missing: $required" }
         }
         foreach ($name in $names) {
@@ -174,7 +188,7 @@ Excluded: local environment files, installation locks, database files and export
     }
 
     $php = 'C:\wamp64\bin\php\php8.3.37\php.exe'
-    $autoloadCheck = "require 'vendor/autoload.php'; if (!class_exists('App\\Livewire\\QuotationLineInlineEditor')) { fwrite(STDERR, 'New editor class failed Composer autoload.'); exit(1); } echo 'PRODUCTION_AUTOLOAD_VERIFIED';"
+    $autoloadCheck = "require 'vendor/autoload.php'; if (!class_exists('App\\Livewire\\QuotationLineInlineEditor') || !class_exists('App\\Models\\QuotationFamilyMember')) { fwrite(STDERR, 'A new quotation class failed Composer autoload.'); exit(1); } echo 'PRODUCTION_AUTOLOAD_VERIFIED';"
     Push-Location $stage
     try {
         & $php -c (Join-Path $root '.tmp-php83.ini') -r $autoloadCheck

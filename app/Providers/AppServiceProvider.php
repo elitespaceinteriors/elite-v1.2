@@ -13,6 +13,7 @@ use Illuminate\Cache\Events\CacheFailedOver;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -47,7 +48,7 @@ class AppServiceProvider extends ServiceProvider
         }
         Gate::define('quotations.access-register', fn (User $user): bool => $user->hasPermission('quotations.view_all')
             || $user->hasPermission('quotations.view_own')
-            || \App\Models\QuotationFamilyMember::query()->where('user_id', $user->id)->exists());
+            || (Schema::hasTable('quotation_family_members') && \App\Models\QuotationFamilyMember::query()->where('user_id', $user->id)->exists()));
         Gate::define('administration.users-or-permissions.manage', fn (User $user): bool => $user->hasPermission('administration.users.manage') || $user->hasPermission('administration.permissions.manage'));
     }
 }

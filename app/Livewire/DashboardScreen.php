@@ -43,7 +43,7 @@ class DashboardScreen extends Component
             ? QuotationRevision::query()
             : null;
         if ($revisionQuery && $quotePermission === 'own') {
-            $revisionQuery->where('prepared_by', $user->id);
+            $revisionQuery->whereHas('family', fn ($family) => $family->where('created_by', $user->id));
         }
         $commercial = [];
         if ($revisionQuery) {

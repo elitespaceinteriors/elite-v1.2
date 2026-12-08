@@ -7,6 +7,7 @@ use App\Models\QuotationFamilyMember;
 use App\Models\QuotationRevision;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\Schema;
 
 final class QuotationAccessService
 {
@@ -14,7 +15,7 @@ final class QuotationAccessService
     {
         if ($user->hasPermission('quotations.view_all')) return;
         if ($user->hasPermission('quotations.members.manage')) return;
-        if ($user->hasPermission('quotations.view_own') && (int) $revision->prepared_by === (int) $user->id) return;
+        if ($user->hasPermission('quotations.view_own') && $this->isFamilyOwner($user, $revision->quotation_family_id)) return;
         if ($this->familyAccess($user, $revision->quotation_family_id) !== null) return;
         throw new AuthorizationException('You may not view this quotation.');
     }
@@ -23,10 +24,9 @@ final class QuotationAccessService
     {
         $familyAccess = $this->familyAccess($user, $revision->quotation_family_id);
         if ($familyAccess !== null) return $familyAccess === 'edit';
-        if ($user->hasPermission('quotations.edit_all')) return true;
-        if ($user->hasPermission('quotations.revise') && $user->hasPermission('quotations.view_own')
-            && (int) $revision->prepared_by === (int) $user->id) return true;
-        return false;
+        return $user->hasPermission('quotations.revise')
+            && ($user->hasPermission('quotations.view_all')
+                || ($user->hasPermission('quotations.view_own') && $this->isFamilyOwner($user, $revision->quotation_family_id)));
     }
 
     public function assertMayEditRevision(User $user, QuotationRevision $revision): void
@@ -52,7 +52,8 @@ final class QuotationAccessService
             if ($familyAccess === 'edit') return;
             throw new AuthorizationException('You have view-only access to this quotation.');
         }
-        if ((int) $draft->created_by === (int) $user->id && $user->hasPermission('quotations.edit_own')) return;
+        if ($user->hasPermission('quotations.edit_own') && ((int) $draft->created_by === (int) $user->id
+            || ($draft->quotation_family_id && $this->isFamilyOwner($user, $draft->quotation_family_id)))) return;
         if ($user->hasPermission('quotations.edit_all')) return;
         throw new AuthorizationException('You may not edit this draft.');
     }
@@ -71,8 +72,14 @@ final class QuotationAccessService
 
     private function familyAccess(User $user, ?int $familyId): ?string
     {
-        if (! $familyId) return null;
+        if (! $familyId || ! Schema::hasTable('quotation_family_members')) return null;
         return QuotationFamilyMember::query()->where('quotation_family_id', $familyId)
             ->where('user_id', $user->id)->value('access_level');
+    }
+
+    private function isFamilyOwner(User $user, ?int $familyId): bool
+    {
+        return $familyId !== null && \App\Models\QuotationFamily::query()
+            ->whereKey($familyId)->where('created_by', $user->id)->exists();
     }
 }

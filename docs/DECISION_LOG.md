@@ -1,5 +1,15 @@
 # Decision log
 
+## D-023 — Quotation ownership and sharing
+
+- **Decision:** Ordinary users see drafts they authored and committed quotation families they created. `quotations.view_all` grants all saved quotations; creator/admin-managed family shares grant scoped view or edit access. An explicit view-only share prevents mutation even when the user has other quotation workflow permissions.
+- **State:** Implemented locally in v1.3.3; the additive member table and permission migration has been applied to the approved synthetic local MariaDB database. Browser and automated verification remain outstanding.
+
+## D-024 — Draft quotation PDF
+
+- **Decision:** The quotation record page can download a PDF marked DRAFT with a diagonal watermark on every page. This is a separate action from approved-only final-document downloads and still requires `quotations.download` plus quotation visibility.
+- **State:** Implemented locally in v1.3.3; visual PDF verification remains outstanding.
+
 ## D-020 — Quotation approval updates catalog rates
 
 - **Decision:** Saving/committing a quotation does not approve MBOQ rates. Approval atomically approves linked catalog lines, updates their current rate and creates traceable rate-history entries. Custom non-catalog lines remain unapproved and retain the quotation warning.
