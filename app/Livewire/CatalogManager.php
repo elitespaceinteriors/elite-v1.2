@@ -310,7 +310,7 @@ class CatalogManager extends Component
     {
         $user = auth()->user();
         return QuotationDraft::query()->whereNull('committed_revision_id')
-            ->when(! $user->hasPermission('quotations.edit_all'), fn ($query) => $query->where('created_by', $user->id))
+            ->where('created_by', $user->id)
             ->with('client')->orderByDesc('updated_at')->limit(100)->get();
     }
 

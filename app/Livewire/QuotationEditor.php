@@ -57,7 +57,7 @@ class QuotationEditor extends Component
             }
             if (! $draft) {
                 $query = QuotationDraft::query()->whereNull('committed_revision_id');
-                if (! $user->hasPermission('quotations.edit_all')) $query->where('created_by', $user->id);
+                $query->where('created_by', $user->id);
                 $draft = $query->latest('updated_at')->first();
             }
             $draft ??= app(QuotationDraftService::class)->create($user);
@@ -161,7 +161,7 @@ class QuotationEditor extends Component
 
     public function addCustomColumn(string $label, string $type = 'text'): void
     {
-        if (! auth()->user()->hasPermission('quotations.edit_own') && ! auth()->user()->hasPermission('quotations.edit_all')) throw new AuthorizationException();
+        $this->authorizeDraftEdit();
         $validated = validator(['label' => $label, 'type' => $type], ['label' => ['required', 'string', 'max:100'], 'type' => ['required', 'in:text,image']])->validate();
         if (count($this->payload['custom_columns']) >= 12) throw ValidationException::withMessages(['custom_columns' => 'A quotation can have up to 12 custom columns.']);
         $this->payload['custom_columns'][] = ['label' => $validated['label'], 'value_type' => $validated['type']];

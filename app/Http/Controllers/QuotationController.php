@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\QuotationCustomValue;
 use App\Models\QuotationDraft;
+use App\Models\QuotationFamilyMember;
 use App\Models\QuotationRevision;
+use App\Models\User;
 use App\Services\QuotationAccessService;
 use App\Services\QuotationDraftService;
 use App\Services\QuotationWorkflowService;
@@ -21,9 +23,13 @@ class QuotationController extends Controller
     {
         $request->validate(['status' => ['nullable', 'in:Prepared,Submitted,Negotiating,PO Received,Other'], 'q' => ['nullable', 'string', 'max:200']]);
         $user = auth()->user();
-        abort_unless($user->hasPermission('quotations.view_all') || $user->hasPermission('quotations.view_own'), 403);
+        abort_unless($user->hasPermission('quotations.view_all') || $user->hasPermission('quotations.view_own') || QuotationFamilyMember::query()->where('user_id', $user->id)->exists(), 403);
         $query = QuotationRevision::query()->with(['family', 'client', 'preparer'])->whereNotNull('committed_at');
-        if (! $user->hasPermission('quotations.view_all')) $query->where('prepared_by', $user->id);
+        if (! $user->hasPermission('quotations.view_all')) {
+            $sharedFamilyIds = QuotationFamilyMember::query()->select('quotation_family_id')->where('user_id', $user->id);
+            $query->where(fn ($scope) => $scope->where(fn ($own) => $user->hasPermission('quotations.view_own') ? $own->where('prepared_by', $user->id) : $own->whereRaw('1 = 0'))
+                ->orWhereIn('quotation_family_id', $sharedFamilyIds));
+        }
         if ($request->filled('q')) {
             $term = trim((string) $request->query('q'));
             $query->where(fn ($q) => $q->where('subject', 'like', '%'.$term.'%')
@@ -46,7 +52,8 @@ class QuotationController extends Controller
             'saved' => ['nullable', 'in:7,30,90,all'],
         ]);
         $query = QuotationDraft::query()->with(['client', 'creator', 'family', 'sourceRevision.family'])->whereNull('committed_revision_id');
-        if (! $user->hasPermission('quotations.edit_all') || ($filters['owner'] ?? null) === 'mine') $query->where('created_by', $user->id);
+        $ownerFilter = $filters['owner'] ?? 'mine';
+        if (! $user->hasPermission('quotations.edit_all') || $ownerFilter !== 'all') $query->where('created_by', $user->id);
         if (filled($filters['q'] ?? null)) {
             $term = trim($filters['q']);
             $query->where(function ($query) use ($term): void {
@@ -107,8 +114,52 @@ class QuotationController extends Controller
     {
         $access->assertMayView(auth()->user(), $revision);
         abort_if($revision->committed_at === null, 404);
-        $revision->load(['family', 'client', 'preparer', 'reviewer', 'lines.customValues.column', 'customColumns', 'history.actor']);
-        return response()->view('quotations.show', ['revision' => $revision]);
+        $revision->load(['family', 'family.members.user', 'client', 'preparer', 'reviewer', 'lines.customValues.column', 'customColumns', 'history.actor']);
+        $user = auth()->user();
+        $canManageMembers = $access->mayManageMembers($user, (int) $revision->quotation_family_id);
+        return response()->view('quotations.show', [
+            'revision' => $revision,
+            'canManageMembers' => $canManageMembers,
+            'canEditRevision' => $access->mayEditRevision($user, $revision),
+            'teamMembers' => $canManageMembers ? User::query()->where('status', 'active')->whereKeyNot($user->id)->orderBy('name')->get(['id', 'name', 'email']) : collect(),
+        ]);
+    }
+
+    public function draftPdf(QuotationRevision $revision, QuotationAccessService $access): Response
+    {
+        abort_unless(auth()->user()->hasPermission('quotations.download'), 403);
+        $access->assertMayView(auth()->user(), $revision);
+        abort_if($revision->committed_at === null, 404);
+        $revision->load(['family', 'lines.customValues.column', 'customColumns']);
+        $this->hydratePdfImages($revision);
+        $pdf = Pdf::loadView('quotations.pdf', ['revision' => $revision, 'isDraftDownload' => true])->setPaper('a4', 'portrait');
+        $pdf->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'defaultFont' => 'DejaVu Sans']);
+        app(\App\Services\AuditLogger::class)->record('quotation.draft_pdf_downloaded', $revision, [], [], ['format' => 'pdf']);
+        $filename = str_replace(['/', '\\'], '-', $revision->family->quotation_number.'-R'.$revision->revision_number).'-DRAFT.pdf';
+        return $pdf->download($filename);
+    }
+
+    public function addMember(Request $request, QuotationRevision $revision, QuotationAccessService $access): RedirectResponse
+    {
+        $access->assertMayManageMembers(auth()->user(), (int) $revision->quotation_family_id);
+        $data = $request->validate(['user_id' => ['required', 'integer', 'exists:users,id'], 'access_level' => ['required', 'in:view,edit']]);
+        $member = User::query()->where('status', 'active')->findOrFail($data['user_id']);
+        abort_if((int) $member->id === (int) $revision->family->created_by, 422, 'The quotation creator already has access.');
+        $share = QuotationFamilyMember::query()->updateOrCreate(
+            ['quotation_family_id' => $revision->quotation_family_id, 'user_id' => $member->id],
+            ['access_level' => $data['access_level'], 'granted_by' => auth()->id()],
+        );
+        app(\App\Services\AuditLogger::class)->record('quotation.member_access_granted', $share, [], ['access_level' => $share->access_level], ['family_id' => $revision->quotation_family_id, 'member_id' => $member->id]);
+        return back()->with('status', 'Quotation access granted to '.$member->name.'.');
+    }
+
+    public function removeMember(QuotationRevision $revision, User $member, QuotationAccessService $access): RedirectResponse
+    {
+        $access->assertMayManageMembers(auth()->user(), (int) $revision->quotation_family_id);
+        $share = QuotationFamilyMember::query()->where('quotation_family_id', $revision->quotation_family_id)->where('user_id', $member->id)->firstOrFail();
+        app(\App\Services\AuditLogger::class)->record('quotation.member_access_revoked', $share, ['access_level' => $share->access_level], [], ['family_id' => $revision->quotation_family_id, 'member_id' => $member->id]);
+        $share->delete();
+        return back()->with('status', 'Quotation access removed.');
     }
 
     public function revise(Request $request, QuotationRevision $revision, QuotationDraftService $drafts): RedirectResponse
@@ -152,15 +203,7 @@ class QuotationController extends Controller
         abort_if($revision->committed_at === null, 404);
         abort_unless($revision->review_status === 'approved', 403, 'Only approved quotations can be downloaded.');
         $revision->load(['family', 'lines.customValues.column', 'customColumns']);
-        foreach ($revision->lines as $line) {
-            foreach ($line->customValues as $value) {
-                if ($value->private_image_path && Storage::disk('local')->exists($value->private_image_path)) {
-                    $extension = strtolower(pathinfo($value->private_image_path, PATHINFO_EXTENSION));
-                    $mime = match ($extension) { 'png' => 'image/png', 'webp' => 'image/webp', default => 'image/jpeg' };
-                    $value->setAttribute('image_data_uri', 'data:'.$mime.';base64,'.base64_encode(Storage::disk('local')->get($value->private_image_path)));
-                }
-            }
-        }
+        $this->hydratePdfImages($revision);
         $pdf = Pdf::loadView('quotations.pdf', ['revision' => $revision])->setPaper('a4', 'portrait');
         $pdf->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'defaultFont' => 'DejaVu Sans']);
         if (class_exists(\App\Services\AuditLogger::class)) app(\App\Services\AuditLogger::class)->record('quotation.pdf_downloaded', $revision, [], [], ['format' => 'pdf']);
@@ -241,5 +284,18 @@ class QuotationController extends Controller
         abort_unless(Storage::disk('local')->exists($value->private_image_path), 404);
         if (class_exists(\App\Services\AuditLogger::class)) app(\App\Services\AuditLogger::class)->record('quotation.custom_image_downloaded', $revision, [], [], ['format' => 'image']);
         return Storage::disk('local')->response($value->private_image_path);
+    }
+
+    private function hydratePdfImages(QuotationRevision $revision): void
+    {
+        foreach ($revision->lines as $line) {
+            foreach ($line->customValues as $value) {
+                if ($value->private_image_path && Storage::disk('local')->exists($value->private_image_path)) {
+                    $extension = strtolower(pathinfo($value->private_image_path, PATHINFO_EXTENSION));
+                    $mime = match ($extension) { 'png' => 'image/png', 'webp' => 'image/webp', default => 'image/jpeg' };
+                    $value->setAttribute('image_data_uri', 'data:'.$mime.';base64,'.base64_encode(Storage::disk('local')->get($value->private_image_path)));
+                }
+            }
+        }
     }
 }

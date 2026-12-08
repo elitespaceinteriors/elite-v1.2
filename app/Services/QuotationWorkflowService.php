@@ -118,8 +118,7 @@ final class QuotationWorkflowService
 
             $source = $locked->sourceRevision;
             if ($source) {
-                $this->access->assertMayView($user, $source);
-                if (! $user->hasPermission('quotations.revise')) throw new AuthorizationException('You may not create a quotation revision.');
+                $this->access->assertMayEditRevision($user, $source);
                 $family = QuotationFamily::query()->lockForUpdate()->findOrFail($source->quotation_family_id);
                 $revisionNumber = ((int) $family->revisions()->max('revision_number')) + 1;
             } elseif ($locked->quotation_family_id !== null) {
@@ -230,6 +229,7 @@ final class QuotationWorkflowService
         return DB::transaction(function () use ($user, $revision): QuotationRevision {
             $locked = QuotationRevision::query()->lockForUpdate()->findOrFail($revision->id);
             $this->access->assertMayView($user, $locked);
+            $this->access->assertMayModifyRevision($user, $locked);
             $isOwner = (int) $locked->prepared_by === (int) $user->id && $user->hasPermission('quotations.edit_own');
             if (! $isOwner && ! $user->hasPermission('quotations.edit_all')) throw new AuthorizationException('You may not submit this quotation.');
             if ($locked->review_status !== 'draft') abort(409, 'Only a draft quotation can be submitted for review.');
@@ -243,6 +243,7 @@ final class QuotationWorkflowService
         return DB::transaction(function () use ($user, $revision, $comment): QuotationRevision {
             $locked = QuotationRevision::query()->with(['lines', 'family'])->lockForUpdate()->findOrFail($revision->id);
             $this->access->assertMayView($user, $locked);
+            $this->access->assertMayModifyRevision($user, $locked);
             $this->approvalPolicy->assertMayApprove($user, $locked);
             if ($locked->review_status !== 'submitted') abort(409, 'Only a submitted quotation can be approved.');
             $locked->review_status = 'approved';
@@ -298,6 +299,7 @@ final class QuotationWorkflowService
         return DB::transaction(function () use ($user, $revision, $comment): QuotationRevision {
             $locked = QuotationRevision::query()->lockForUpdate()->findOrFail($revision->id);
             $this->access->assertMayView($user, $locked);
+            $this->access->assertMayModifyRevision($user, $locked);
             if ($locked->review_status !== 'submitted') abort(409, 'Only a submitted quotation can be returned.');
             $from = $locked->review_status;
             $locked->review_status = 'returned';
@@ -319,6 +321,7 @@ final class QuotationWorkflowService
         return DB::transaction(function () use ($user, $revision, $status, $remark): QuotationRevision {
             $locked = QuotationRevision::query()->lockForUpdate()->findOrFail($revision->id);
             $this->access->assertMayView($user, $locked);
+            $this->access->assertMayModifyRevision($user, $locked);
             $this->assertCommercialTransition($locked, $status, $remark);
             $from = $locked->commercial_status;
             $locked->commercial_status = $status;

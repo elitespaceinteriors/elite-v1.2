@@ -34,7 +34,7 @@ class DashboardScreen extends Component
         $draftQuery = $draftPermission
             ? DB::table('quotation_drafts')
             : null;
-        if ($draftQuery && $draftPermission === 'own') {
+        if ($draftQuery) {
             $draftQuery->where('created_by', $user->id);
         }
         $drafts = $draftQuery?->count();

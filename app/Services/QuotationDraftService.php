@@ -73,8 +73,7 @@ final class QuotationDraftService
 
     public function revise(User $user, QuotationRevision $source, ?string $reason = null): QuotationDraft
     {
-        if (! $user->hasPermission('quotations.revise')) abort(403);
-        $this->access->assertMayView($user, $source);
+        $this->access->assertMayEditRevision($user, $source);
         if ($source->committed_at === null) abort(409, 'Only a committed quotation can be revised.');
 
         $columns = $source->customColumns()->orderBy('display_order')->get();

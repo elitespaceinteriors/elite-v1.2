@@ -17,6 +17,9 @@ Route::middleware(['auth', 'approved'])->group(function (): void {
     Route::post('/quotations/{revision}/return', [QuotationController::class, 'returnForCorrection'])->whereNumber('revision')->name('quotations.return');
     Route::post('/quotations/{revision}/commercial-status', [QuotationController::class, 'commercialStatus'])->whereNumber('revision')->name('quotations.commercial-status');
     Route::post('/quotations/{revision}/revise', [QuotationController::class, 'revise'])->whereNumber('revision')->name('quotations.revise');
+    Route::get('/quotations/{revision}/draft-pdf', [QuotationController::class, 'draftPdf'])->whereNumber('revision')->name('quotations.draft-pdf');
+    Route::post('/quotations/{revision}/members', [QuotationController::class, 'addMember'])->whereNumber('revision')->name('quotations.members.store');
+    Route::delete('/quotations/{revision}/members/{member}', [QuotationController::class, 'removeMember'])->whereNumber('revision')->whereNumber('member')->name('quotations.members.destroy');
     Route::get('/quotations/{revision}/pdf', [QuotationController::class, 'pdf'])->whereNumber('revision')->name('quotations.pdf');
     Route::get('/quotations/{revision}/download/{format}', [QuotationController::class, 'download'])->whereNumber('revision')->whereIn('format', ['doc', 'xlsx', 'pdf'])->name('quotations.download');
     Route::get('/quotations/{revision}/images/{value}', [QuotationController::class, 'image'])->whereNumber('revision')->whereNumber('value')->name('quotations.image');

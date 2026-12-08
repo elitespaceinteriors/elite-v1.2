@@ -7,7 +7,6 @@ use App\Models\QuotationRevision;
 use App\Services\QuotationAccessService;
 use App\Services\QuotationDraftService;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 
@@ -26,15 +25,16 @@ class QuotationLineInlineEditor extends Component
 
     public function startEditing(): void
     {
-        Gate::authorize('quotations.revise');
         $revision = QuotationRevision::query()->with('lines')->findOrFail($this->revisionId);
-        app(QuotationAccessService::class)->assertMayView(auth()->user(), $revision);
+        app(QuotationAccessService::class)->assertMayEditRevision(auth()->user(), $revision);
         $this->loadLines($revision);
         $this->editing = true;
     }
 
     public function cancelEditing(): void
     {
+        $revision = QuotationRevision::query()->findOrFail($this->revisionId);
+        app(QuotationAccessService::class)->assertMayEditRevision(auth()->user(), $revision);
         $this->editing = false;
         $this->resetValidation();
         $this->loadLines(QuotationRevision::query()->with('lines')->findOrFail($this->revisionId));
@@ -42,9 +42,8 @@ class QuotationLineInlineEditor extends Component
 
     public function saveAsRevision(QuotationDraftService $drafts): mixed
     {
-        Gate::authorize('quotations.revise');
         $revision = QuotationRevision::query()->with(['family', 'lines'])->findOrFail($this->revisionId);
-        app(QuotationAccessService::class)->assertMayView(auth()->user(), $revision);
+        app(QuotationAccessService::class)->assertMayEditRevision(auth()->user(), $revision);
         $data = $this->validate([
             'lines' => ['required', 'array', 'min:1', 'max:500'],
             'lines.*.source_line_id' => ['required', 'integer'],
@@ -85,6 +84,7 @@ class QuotationLineInlineEditor extends Component
     {
         return view('livewire.quotation-line-inline-editor', [
             'revision' => QuotationRevision::query()->with('lines')->findOrFail($this->revisionId),
+            'canEdit' => app(QuotationAccessService::class)->mayEditRevision(auth()->user(), QuotationRevision::query()->findOrFail($this->revisionId)),
         ]);
     }
 

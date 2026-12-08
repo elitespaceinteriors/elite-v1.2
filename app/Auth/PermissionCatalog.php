@@ -33,6 +33,7 @@ final class PermissionCatalog
             'quotations.revise' => ['module' => 'Quotations', 'label' => 'Create revisions', 'description' => 'Create a quotation revision.'],
             'quotations.change_status' => ['module' => 'Quotations', 'label' => 'Change quotation status', 'description' => 'Change a quotation commercial status.'],
             'quotations.download' => ['module' => 'Quotations', 'label' => 'Download quotations', 'description' => 'Download permitted quotation documents.'],
+            'quotations.members.manage' => ['module' => 'Quotations', 'label' => 'Manage quotation members', 'description' => 'Grant and revoke quotation access for team members.'],
             'purchase_orders.view' => ['module' => 'Purchase orders', 'label' => 'View purchase orders', 'description' => 'View purchase-order records.'],
             'purchase_orders.create' => ['module' => 'Purchase orders', 'label' => 'Create purchase orders', 'description' => 'Create purchase-order records.'],
             'purchase_orders.amend' => ['module' => 'Purchase orders', 'label' => 'Amend purchase orders', 'description' => 'Amend purchase-order records.'],
