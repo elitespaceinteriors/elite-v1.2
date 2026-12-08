@@ -337,10 +337,15 @@ body, .app-body { background: var(--elite-surface); color: var(--elite-ink); fon
     .fit-workspace-table { width: 100%; table-layout: fixed; }
     .fit-workspace-table th, .fit-workspace-table td { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
     .fit-workspace-table :where(input, select, textarea) { min-width: 0; max-width: 100%; }
+    .mboq-catalog-table .mboq-select-column { width: 5%; }
+    .mboq-catalog-table .mboq-specification-column { width: 40%; }
 }
 @media (max-width: 1023px) {
     .fit-workspace-table { min-width: 720px; }
 }
+.mboq-catalog-table .mboq-quotation-action-column { position: sticky; right: 0; z-index: 2; min-width: 76px; background: var(--elite-surface-lowest, #fff); box-shadow: -5px 0 8px -7px rgb(25 34 48 / .48); }
+.mboq-catalog-table thead .mboq-quotation-action-column { z-index: 4; background: var(--elite-surface-low, #f7f4f2); }
+.mboq-catalog-table tbody tr:hover .mboq-quotation-action-column { background: #fbf8f7; }
 .data-table { color: var(--elite-ink); }
 .data-table th { background: var(--elite-surface-low); color: var(--elite-ink-muted); border-color: var(--elite-border); }
 .data-table td { color: var(--elite-ink); border-color: var(--elite-surface-high); }

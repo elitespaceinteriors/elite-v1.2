@@ -35,12 +35,12 @@
             @if(auth()->user()->hasPermission('mboq.items.archive') || $canAddToQuotation)<div class="toolbar"><button type="button" class="button button-quiet button-sm" wire:click="selectVisiblePage">Select current page</button><span class="help-text">{{ count($selectedItemIds) }} selected</span><button type="button" class="button button-quiet button-sm" wire:click="clearSelection">Clear</button>@can('mboq.items.archive')<button type="button" class="button button-danger button-sm" wire:click="bulkArchive" wire:confirm="Archive {{ count($selectedItemIds) }} selected item(s)? Saved quotation snapshots remain intact." @disabled(count($selectedItemIds) === 0)>Archive selected</button>@endcan @if($canAddToQuotation)<button type="button" class="button button-primary button-sm" wire:click="openBulkAddToQuotation" @disabled(count($selectedItemIds) === 0)>Add to quotation</button>@endif</div>@endif
             @php($tableColumnCount = 4 + ($canViewRates ? 3 : 0) + (auth()->user()->hasPermission('mboq.items.archive') ? 1 : 0) + ($canAddToQuotation ? 1 : 0))
             <div class="table-wrap fit-workspace-scroll">
-                <table class="data-table fit-workspace-table">
+                <table class="data-table fit-workspace-table mboq-catalog-table">
                     <thead>
                         <tr>
-                            @if(auth()->user()->hasPermission('mboq.items.archive') || $canAddToQuotation)<th>Select</th>@endif
+                            @if(auth()->user()->hasPermission('mboq.items.archive') || $canAddToQuotation)<th class="mboq-select-column">Select</th>@endif
                             <th><button type="button" class="sort-button" wire:click="sortBy('item_code')">Code</button></th>
-                            <th><button type="button" class="sort-button" wire:click="sortBy('title')">Item / specification</button></th>
+                            <th class="mboq-specification-column"><button type="button" class="sort-button" wire:click="sortBy('title')">Item / specification</button></th>
                             <th>Category</th>
                             <th>Unit</th>
                             @if($canViewRates)
@@ -48,7 +48,7 @@
                                 <th>State</th>
                                 <th>Source</th>
                             @endif
-                            @if($canAddToQuotation)<th>Add to quotation</th>@endif
+                            @if($canAddToQuotation)<th class="mboq-quotation-action-column">Add to quotation</th>@endif
                         </tr>
                     </thead>
                     <tbody>
@@ -56,10 +56,10 @@
                             @php($detailsUrl = route('mboq.details', ['itemId' => $item->id]))
                             <tr class="mboq-row-clickable">
                                 @if(auth()->user()->hasPermission('mboq.items.archive') || $canAddToQuotation)
-                                    <td><input class="mboq-row-select" aria-label="Select {{ $item->item_code }}" type="checkbox" wire:model.live="selectedItemIds" value="{{ $item->id }}"></td>
+                                    <td class="mboq-select-column"><input class="mboq-row-select" aria-label="Select {{ $item->item_code }}" type="checkbox" wire:model.live="selectedItemIds" value="{{ $item->id }}"></td>
                                 @endif
                                 <td class="mono"><a class="mboq-cell-link" href="{{ $detailsUrl }}" aria-label="Open item {{ $item->item_code }} details from Code">{{ $item->item_code }}</a></td>
-                                <td><a class="mboq-cell-link" href="{{ $detailsUrl }}" aria-label="Open item {{ $item->item_code }} details from Item / specification"><strong>{{ $item->title }}</strong><div class="muted">{{ \Illuminate\Support\Str::limit($item->description, 95) }}</div></a></td>
+                                <td class="mboq-specification-column"><a class="mboq-cell-link" href="{{ $detailsUrl }}" aria-label="Open item {{ $item->item_code }} details from Item / specification"><strong>{{ $item->title }}</strong><div class="muted">{{ \Illuminate\Support\Str::limit($item->description, 95) }}</div></a></td>
                                 <td><a class="mboq-cell-link" href="{{ $detailsUrl }}" aria-label="Open item {{ $item->item_code }} details from Category">{{ $item->category?->name ?? '—' }}@if($item->category?->code)<span class="muted"> · {{ $item->category->code }}</span>@endif</a></td>
                                 <td><a class="mboq-cell-link" href="{{ $detailsUrl }}" aria-label="Open item {{ $item->item_code }} details from Unit">{{ $item->unit?->code ?? '—' }}</a></td>
                                 @if($canViewRates)
@@ -67,7 +67,7 @@
                                     <td><x-ui-badge tone="{{ $item->approval_status === 'approved' ? 'success' : 'warning' }}">{{ ucfirst($item->approval_status) }}</x-ui-badge> @if($item->rate_locked)<span class="badge badge-warning">Locked</span>@endif</td>
                                     <td>{{ $item->source?->name ?? '—' }}</td>
                                 @endif
-                                @if($canAddToQuotation)<td><button type="button" class="button button-quiet button-sm" wire:click="openAddToQuotation({{ $item->id }})">Add</button></td>@endif
+                                @if($canAddToQuotation)<td class="mboq-quotation-action-column"><button type="button" class="button button-quiet button-sm" wire:click="openAddToQuotation({{ $item->id }})">Add</button></td>@endif
                             </tr>
                         @empty
                             <tr><td colspan="{{ $tableColumnCount }}" class="empty-state">No catalog items match these filters.</td></tr>

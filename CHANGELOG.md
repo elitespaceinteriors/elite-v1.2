@@ -1,3 +1,9 @@
+## v1.3.2 — 2026-12-08
+
+- Pinned the MBOQ catalog's Add to quotation column so it remains visible while horizontally scrolling.
+- Set the desktop catalog table's default Select column to 5% and Item / specification column to 40%; remaining columns share the available width.
+- Production ZIP generated and audited; deployment was not performed.
+
 ## v1.3.1 — 2026-12-08
 
 - New working quotation drafts reserve a quotation number immediately and display it in the editor and drafts register; revisions retain their parent quotation number.
