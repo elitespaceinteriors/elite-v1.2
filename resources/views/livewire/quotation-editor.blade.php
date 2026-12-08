@@ -3,7 +3,7 @@
         <div>
             <p class="text-xs uppercase tracking-wide text-slate-500">Quotations / Working draft</p>
             <h1 class="mt-1 text-xl font-semibold text-slate-900">Prepare quotation</h1>
-            <p class="mt-1 text-sm text-slate-600">Build a quote from catalog snapshots, review it, and commit an immutable revision.</p>
+            <p class="mt-1 text-sm text-slate-600">Draft number: <strong class="font-semibold text-slate-800">{{ $draftNumber ?? 'Assigning…' }}</strong> · Build a quote from catalog snapshots, review it, and commit an immutable revision.</p>
         </div>
         <div class="flex items-center gap-3">
             <p role="status" aria-live="polite" class="text-sm {{ $saveState === 'Saved' ? 'text-emerald-700' : 'text-amber-700' }}"><strong>{{ $saveState }}</strong> <span>{{ $saveMessage }}</span></p>
@@ -83,8 +83,8 @@
                     <div><h2 class="text-base font-semibold text-slate-900">Quotation lines</h2><p class="mt-1 text-xs text-slate-500">Rates and amounts are recalculated on the server when saved.</p></div>
                     <div class="flex flex-wrap gap-2"><button type="button" wire:click="addCustomLine" class="h-9 rounded border border-slate-300 px-3 text-sm font-medium text-slate-800 hover:bg-slate-50">Add custom line</button><button type="button" @click="$dispatch('open-custom-column-modal')" class="h-9 rounded border border-slate-300 px-3 text-sm font-medium text-slate-800 hover:bg-slate-50">Add column</button></div>
                 </div>
-                <div class="overflow-x-auto">
-                    <table x-data="{ dragging: null }" class="min-w-[980px] w-full border-collapse text-sm">
+                <div class="overflow-x-auto fit-workspace-scroll">
+                    <table x-data="{ dragging: null }" class="fit-workspace-table w-full border-collapse text-sm">
                         <thead class="sticky top-0 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-600">
                             <tr><th class="w-10 px-2 py-2" aria-label="Reorder"></th><th class="px-3 py-2">Item</th><th class="px-3 py-2">Description</th><th class="px-3 py-2">Unit</th><th class="px-3 py-2">Qty</th><th class="px-3 py-2">Rate</th><th class="px-3 py-2">Amount</th>@foreach ($payload['custom_columns'] as $column)<th class="px-3 py-2">{{ $column['label'] }}</th>@endforeach<th class="px-3 py-2">Actions</th></tr>
                         </thead>
@@ -142,8 +142,8 @@
                     <div><h2 class="text-base font-semibold text-slate-900">Add catalog items</h2><p class="mt-1 text-xs text-slate-500">Only reviewed rates prefill. Historical rates are not treated as approved rates.</p></div>
                     <input wire:model.live.debounce.400ms="catalogSearch" aria-label="Search catalog" placeholder="Search code or description" class="h-9 w-72 rounded border-slate-300 text-sm">
                 </div>
-                <div class="mt-3 overflow-x-auto rounded border border-slate-200">
-                    <table class="w-full min-w-[760px] border-collapse text-sm">
+                <div class="mt-3 overflow-x-auto fit-workspace-scroll rounded border border-slate-200">
+                    <table class="fit-workspace-table w-full border-collapse text-sm">
                         <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-600"><tr><th class="px-3 py-2">Code</th><th class="px-3 py-2">Item / specification</th><th class="px-3 py-2">Category</th><th class="px-3 py-2">Unit</th><th class="px-3 py-2 text-right">Rate</th><th class="px-3 py-2">State</th><th class="sticky right-0 z-20 bg-slate-50 px-3 py-2 text-right">Add</th></tr></thead>
                         <tbody class="divide-y divide-slate-200">
                             @forelse ($catalogItems as $item)

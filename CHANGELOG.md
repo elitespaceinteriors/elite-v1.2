@@ -1,3 +1,10 @@
+## v1.3.1 — 2026-12-08
+
+- New working quotation drafts reserve a quotation number immediately and display it in the editor and drafts register; revisions retain their parent quotation number.
+- Draft register adds filters for owner, client selection, and recent save date, plus a select-all-current-page control for permission-authorized bulk deletion.
+- Targeted desktop tables fit the page width by default; their horizontal overflow appears when users resize columns. Smaller screens retain contained horizontal scrolling where needed.
+- No build generated or deployed.
+
 ## v1.2.7 — 2026-12-05
 
 - Applied the Elite Burgundy design guide across the shared workspace shell and existing Blade/Livewire page components, including navigation, tables, controls, cards, alerts, toasts, dialogs, login, installer and the Data Management wizard.

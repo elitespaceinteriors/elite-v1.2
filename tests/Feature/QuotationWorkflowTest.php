@@ -130,6 +130,33 @@ class QuotationWorkflowTest extends TestCase
         self::assertSame(1, QuotationDraft::query()->whereNull('committed_revision_id')->count());
     }
 
+    public function test_new_working_draft_gets_a_visible_reserved_quotation_number(): void
+    {
+        $draft = $this->drafts->create($this->creator)->load('family');
+
+        self::assertNotNull($draft->family?->quotation_number);
+        self::assertSame(1, QuotationFamily::query()->count());
+        Livewire::actingAs($this->creator)->test(\App\Livewire\QuotationEditor::class, ['draftId' => $draft->id])
+            ->assertSee($draft->family->quotation_number);
+    }
+
+    public function test_draft_register_filters_and_select_all_control_are_available(): void
+    {
+        $selectedClientDraft = $this->drafts->create($this->creator);
+        $payload = $selectedClientDraft->payload;
+        $payload['client_id'] = $this->client->id;
+        $payload['subject'] = 'Client linked filter subject';
+        $this->drafts->save($this->creator, $selectedClientDraft, $selectedClientDraft->lock_version, $payload);
+        $missingClientDraft = $this->drafts->create($this->creator);
+
+        $response = $this->get(route('quotations.drafts', ['client' => 'missing']));
+
+        $response->assertOk()
+            ->assertSee('Select all drafts on this page')
+            ->assertSee($missingClientDraft->family()->value('quotation_number'))
+            ->assertDontSee($selectedClientDraft->family()->value('quotation_number'));
+    }
+
     public function test_create_new_saves_the_current_draft_before_opening_a_new_one(): void
     {
         $draft = $this->drafts->create($this->creator);

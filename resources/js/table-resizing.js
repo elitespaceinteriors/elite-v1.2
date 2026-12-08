@@ -23,13 +23,26 @@ function readWidths(key, count) {
 }
 
 function initializeTable(table, index, userId) {
-    if (table.dataset.columnsReady === 'true') return;
-
     const headerRow = table.querySelector('thead tr:first-child');
     if (!headerRow) return;
 
     const headers = [...headerRow.children].filter((cell) => cell.matches('th'));
     if (!headers.length || headers.some((header) => Number(header.colSpan) > 1)) return;
+
+    if (table.dataset.columnsReady === 'true') {
+        if (Number(table.dataset.resizeColumnCount) === headers.length) return;
+        headers.forEach((header) => {
+            header.querySelectorAll(':scope > .table-column-resize-handle').forEach((handle) => handle.remove());
+            header.classList.remove('is-resizable-column');
+            header.style.width = '';
+            header.style.minWidth = '';
+        });
+        table.previousElementSibling?.classList.contains('table-column-controls') && table.previousElementSibling.remove();
+        table.querySelector(':scope > colgroup[data-resize-columns]')?.remove();
+        table.style.width = '';
+        table.style.tableLayout = '';
+        delete table.dataset.columnsReady;
+    }
 
     const key = storageKey(table, index, userId);
     const savedWidths = readWidths(key, headers.length);
@@ -70,11 +83,11 @@ function initializeTable(table, index, userId) {
             header.style.width = '';
             header.style.minWidth = '';
         });
+        table.querySelectorAll(':scope > colgroup[data-resize-columns] > col').forEach((column) => { column.style.width = ''; });
         table.style.width = '';
         table.style.tableLayout = '';
         requestAnimationFrame(() => {
             widths.splice(0, widths.length, ...headers.map((header) => Math.max(MIN_COLUMN_WIDTH, Math.round(header.getBoundingClientRect().width))));
-            applyWidths();
             controls.hidden = true;
         });
     });
@@ -142,8 +155,9 @@ function initializeTable(table, index, userId) {
         header.append(handle);
     });
 
-    applyWidths();
+    if (savedWidths) applyWidths();
     table.dataset.columnsReady = 'true';
+    table.dataset.resizeColumnCount = String(headers.length);
 }
 
 function initializeResizableTables() {

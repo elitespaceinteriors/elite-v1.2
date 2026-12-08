@@ -66,6 +66,9 @@ class QuotationEditor extends Component
             app(\App\Services\QuotationAccessService::class)->assertMayEditDraft($user, $draft);
             if ($draft->committed_revision_id !== null) abort(409, 'This quotation is committed and read-only.');
         }
+        if ($draft->committed_revision_id === null && $draft->quotation_family_id === null) {
+            $draft = app(QuotationDraftService::class)->ensureNumbered($user, $draft);
+        }
         $this->draftId = $draft->id;
         session(['quotation.last_opened_draft_id' => $draft->id]);
         $this->lockVersion = $draft->lock_version;
@@ -374,6 +377,8 @@ class QuotationEditor extends Component
         $canSearchClients = auth()->user()->hasPermission('clients.view') || auth()->user()->hasPermission('clients.manage');
         $exactClient = $canSearchClients && trim($this->clientSearch) !== '' && Client::query()->where('is_active', true)->whereRaw('LOWER(TRIM(company_name)) = ?', [mb_strtolower(trim($this->clientSearch))])->exists();
         $selectedClientName = $canSearchClients ? Client::query()->whereKey($this->payload['client_id'] ?? null)->value('company_name') : null;
+        $numberedDraft = QuotationDraft::query()->with(['family', 'sourceRevision.family'])->find($this->draftId);
+        $draftNumber = $numberedDraft?->sourceRevision?->family?->quotation_number ?? $numberedDraft?->family?->quotation_number;
 
         return view('livewire.quotation-editor', [
             'clientSuggestions' => $suggestions,
@@ -387,6 +392,7 @@ class QuotationEditor extends Component
             'totals' => $preview,
             'lineAmounts' => $lineAmounts,
             'hasUnapprovedRates' => $hasUnapprovedRates,
+            'draftNumber' => $draftNumber,
         ])->layout('components.layouts.app');
     }
 

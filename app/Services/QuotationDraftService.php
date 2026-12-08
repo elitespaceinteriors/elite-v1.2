@@ -26,7 +26,49 @@ final class QuotationDraftService
         $payload['tax_percent'] = (string) app(SettingsService::class)->get('commercial.default_tax_percent');
         $defaultTemplate = \App\Models\CommercialTemplate::query()->where('is_active', true)->where('is_default', true)->first();
         if ($defaultTemplate) $payload = $this->applyTemplate($payload, $defaultTemplate);
-        return QuotationDraft::query()->create(['created_by' => $user->id, 'payload' => $payload, 'lock_version' => 1, 'last_saved_at' => now()]);
+        return DB::transaction(function () use ($user, $payload): QuotationDraft {
+            $allocation = app(QuotationNumberingService::class)->allocate($payload['series_name']);
+            $family = \App\Models\QuotationFamily::query()->create([
+                'quotation_number' => $allocation['quotation_number'],
+                'quotation_number_series_id' => $allocation['series_id'],
+                'created_by' => $user->id,
+            ]);
+
+            return QuotationDraft::query()->create([
+                'created_by' => $user->id,
+                'quotation_family_id' => $family->id,
+                'payload' => $payload,
+                'lock_version' => 1,
+                'last_saved_at' => now(),
+            ]);
+        });
+    }
+
+    /** Assign numbers to drafts created before draft numbering was introduced. */
+    public function ensureNumbered(User $user, QuotationDraft $draft): QuotationDraft
+    {
+        return DB::transaction(function () use ($user, $draft): QuotationDraft {
+            $locked = QuotationDraft::query()->lockForUpdate()->findOrFail($draft->id);
+            $this->access->assertMayEditDraft($user, $locked);
+            if ($locked->quotation_family_id !== null) return $locked;
+
+            if ($locked->source_revision_id !== null) {
+                $familyId = QuotationRevision::query()->whereKey($locked->source_revision_id)->value('quotation_family_id');
+                $locked->quotation_family_id = $familyId;
+            } else {
+                $seriesName = $locked->payload['series_name'] ?? 'standard';
+                $allocation = app(QuotationNumberingService::class)->allocate($seriesName);
+                $family = \App\Models\QuotationFamily::query()->create([
+                    'quotation_number' => $allocation['quotation_number'],
+                    'quotation_number_series_id' => $allocation['series_id'],
+                    'created_by' => $locked->created_by,
+                ]);
+                $locked->quotation_family_id = $family->id;
+            }
+
+            $locked->save();
+            return $locked->refresh();
+        });
     }
 
     public function revise(User $user, QuotationRevision $source, ?string $reason = null): QuotationDraft
@@ -82,6 +124,7 @@ final class QuotationDraftService
 
         $draft = QuotationDraft::query()->create([
             'created_by' => $user->id,
+            'quotation_family_id' => $source->quotation_family_id,
             'source_revision_id' => $source->id,
             'client_id' => $source->client_id,
             'payload' => $payload,
@@ -137,6 +180,18 @@ final class QuotationDraftService
             if ($locked->committed_revision_id !== null) abort(409, 'Committed quotation drafts are immutable.');
             if ($locked->lock_version !== $expectedVersion) throw new QuotationDraftConflict($locked->lock_version);
 
+            if ($locked->source_revision_id === null && $locked->quotation_family_id !== null) {
+                $currentSeries = $locked->family()->first()?->numberSeries?->series_name;
+                if ($currentSeries !== $validated['series_name']) {
+                    $allocation = app(QuotationNumberingService::class)->allocate($validated['series_name']);
+                    $family = \App\Models\QuotationFamily::query()->create([
+                        'quotation_number' => $allocation['quotation_number'],
+                        'quotation_number_series_id' => $allocation['series_id'],
+                        'created_by' => $user->id,
+                    ]);
+                    $locked->quotation_family_id = $family->id;
+                }
+            }
             $locked->payload = $validated;
             $locked->client_id = $validated['client_id'] ?? null;
             $locked->lock_version++;

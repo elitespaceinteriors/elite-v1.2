@@ -122,6 +122,11 @@ final class QuotationWorkflowService
                 if (! $user->hasPermission('quotations.revise')) throw new AuthorizationException('You may not create a quotation revision.');
                 $family = QuotationFamily::query()->lockForUpdate()->findOrFail($source->quotation_family_id);
                 $revisionNumber = ((int) $family->revisions()->max('revision_number')) + 1;
+            } elseif ($locked->quotation_family_id !== null) {
+                $family = QuotationFamily::query()->lockForUpdate()->findOrFail($locked->quotation_family_id);
+                $family->client_id = $client->id;
+                $family->save();
+                $revisionNumber = 0;
             } else {
                 $this->access->assertMayCreate($user);
                 $allocation = $this->numbering->allocate($payload['series_name'] ?? 'standard');

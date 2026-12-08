@@ -34,18 +34,37 @@ class QuotationController extends Controller
         return response()->view('quotations.index', ['mode' => 'saved', 'records' => $query->orderByDesc('committed_at')->paginate(25)->withQueryString()]);
     }
 
-    public function drafts(): Response
+    public function drafts(Request $request): Response
     {
         if (! auth()->user()->hasPermission('quotations.view_own') && ! auth()->user()->hasPermission('quotations.view_all')
             && ! auth()->user()->hasPermission('quotations.edit_own') && ! auth()->user()->hasPermission('quotations.edit_all')) abort(403);
         $user = auth()->user();
-        $query = QuotationDraft::query()->with(['client', 'creator', 'sourceRevision.family'])->whereNull('committed_revision_id');
-        if (! $user->hasPermission('quotations.edit_all')) $query->where('created_by', $user->id);
-        if (request()->filled('q')) {
-            $term = trim((string) request()->query('q'));
-            $query->whereHas('client', fn ($client) => $client->where('company_name', 'like', '%'.$term.'%'));
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:200'],
+            'owner' => ['nullable', 'in:mine,all'],
+            'client' => ['nullable', 'in:selected,missing'],
+            'saved' => ['nullable', 'in:7,30,90,all'],
+        ]);
+        $query = QuotationDraft::query()->with(['client', 'creator', 'family', 'sourceRevision.family'])->whereNull('committed_revision_id');
+        if (! $user->hasPermission('quotations.edit_all') || ($filters['owner'] ?? null) === 'mine') $query->where('created_by', $user->id);
+        if (filled($filters['q'] ?? null)) {
+            $term = trim($filters['q']);
+            $query->where(function ($query) use ($term): void {
+                $query->whereHas('family', fn ($family) => $family->where('quotation_number', 'like', '%'.$term.'%'))
+                    ->orWhereHas('sourceRevision.family', fn ($family) => $family->where('quotation_number', 'like', '%'.$term.'%'))
+                    ->orWhereHas('client', fn ($client) => $client->where('company_name', 'like', '%'.$term.'%'))
+                    ->orWhere('payload->subject', 'like', '%'.$term.'%')
+                    ->orWhere('payload->project_name', 'like', '%'.$term.'%');
+            });
         }
-        return response()->view('quotations.index', ['mode' => 'drafts', 'records' => $query->latest('updated_at')->paginate(25)->withQueryString()]);
+        if (($filters['client'] ?? null) === 'selected') $query->whereNotNull('client_id');
+        if (($filters['client'] ?? null) === 'missing') $query->whereNull('client_id');
+        if (in_array($filters['saved'] ?? null, ['7', '30', '90'], true)) $query->where('updated_at', '>=', now()->subDays((int) $filters['saved']));
+
+        $records = $query->latest('updated_at')->paginate(25)->withQueryString();
+        $records->load(['family', 'sourceRevision.family']);
+
+        return response()->view('quotations.index', ['mode' => 'drafts', 'records' => $records]);
     }
 
     public function deleteDraft(int $draftId, QuotationAccessService $access): RedirectResponse

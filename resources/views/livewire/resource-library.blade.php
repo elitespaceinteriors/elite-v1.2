@@ -10,8 +10,8 @@
             <label class="field-label">Search resources <input class="form-input mt-1 w-full" type="search" wire:model.live.debounce.300ms="search" placeholder="Name, category or description"></label>
             <label class="field-label">Category <select class="form-input mt-1 w-full" wire:model.live="categoryFilter"><option value="">All categories</option>@foreach($categories as $category)<option value="{{ $category }}">{{ $category }}</option>@endforeach</select></label>
         </div>
-        <div class="overflow-x-auto">
-            <table class="data-table w-full"><thead><tr><th>Resource</th><th>Category</th><th>Type</th><th>Updated</th><th class="text-right">Actions</th></tr></thead><tbody>
+        <div class="overflow-x-auto fit-workspace-scroll">
+            <table class="data-table fit-workspace-table w-full"><thead><tr><th>Resource</th><th>Category</th><th>Type</th><th>Updated</th><th class="text-right">Actions</th></tr></thead><tbody>
                 @forelse($resources as $resource)
                     <tr><td><strong>{{ $resource->name }}</strong><div class="text-sm text-muted">{{ $resource->description }}</div></td><td>{{ $resource->category }}</td><td>{{ $resource->file_path ? strtoupper(pathinfo($resource->original_filename, PATHINFO_EXTENSION)) : 'External link' }}</td><td>{{ $resource->updated_at?->format('d M Y') }}</td><td class="text-right">
                         @if($resource->file_path) <button class="button button-quiet button-sm" wire:click="download({{ $resource->id }})">Download</button> @elseif($resource->external_url) <a class="button button-quiet button-sm" href="{{ $resource->external_url }}" target="_blank" rel="noopener noreferrer">Open link</a> @endif

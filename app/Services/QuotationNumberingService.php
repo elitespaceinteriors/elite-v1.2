@@ -13,7 +13,7 @@ use Illuminate\Validation\ValidationException;
 
 final class QuotationNumberingService
 {
-    /** Allocate only within the transaction that creates the first committed revision. */
+    /** Reserve a unique quotation number for a new working draft or committed quotation. */
     public function allocate(string $seriesName = 'standard'): array
     {
         $today = now();
