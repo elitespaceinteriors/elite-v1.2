@@ -127,8 +127,8 @@
 - **State:** Implemented locally. A focused WAMP PHP 8.3.37 runtime check confirmed Windows-1252 parsing and JSON serialization. Automated tests cover legacy CSV and XLS/XLSX; Node tests cover XLS/XLSX/XLSB browser conversion and formula rejection. PHPUnit could not bootstrap under the current WAMP CLI because PHP reports the existing Composer autoloader as unreadable.
 - **Decision:** Enable CSV, XLS, XLSX, and XLSB. XLS and XLSX are parsed by pinned PhpSpreadsheet 5.x when passed to the service directly. The browser converts XLS, XLSX, and XLSB to UTF-8 CSV with pinned SheetJS 0.20.3 before Livewire upload; the backend still validates all mapped rows and enforces existing permissions and import rules. Formula cells are rejected. XLSB is browser-side only because PhpSpreadsheet has no XLSB reader.
 
-## D-022 — Quotation numbers reserved by working drafts
+## D-023 — Quotation numbers reserved by working drafts
 
 - **Decision:** Reserve a unique quotation number when a new working draft is created; keep it through commit. A revision draft retains its source quotation family number. Deleting a draft or changing its number series does not reuse a reserved number.
 - **Reason:** Drafts need stable, visible quotation identifiers for day-to-day tracking without changing revision-family semantics.
-- **State:** Implemented in v1.3.1 with an additive nullable family-link migration; verification pending.
+- **State:** Implemented in v1.3.1. The additive nullable family-link migration applied successfully to the approved synthetic local database; browser verification confirmed the number appears on an existing draft. Automated PHP tests remain blocked by the local WAMP `is_readable()` issue described in development progress.

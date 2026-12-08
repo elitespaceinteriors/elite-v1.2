@@ -1,5 +1,5 @@
 param(
-    [string] $VendorSourceArchive = 'build/elite-v1.2.9-d.zip'
+    [string] $VendorSourceArchive = 'build/elite-v1.3.0.zip'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -12,6 +12,7 @@ $lockPath = Join-Path $root 'composer.lock'
 $stage = Join-Path $buildDirectory ('.staging-' + $version + '-' + [guid]::NewGuid().ToString('N'))
 $stageCreated = $false
 $archiveCreated = $false
+$buildVerified = $false
 
 function Copy-ZipEntry {
     param([System.IO.Compression.ZipArchiveEntry] $Entry, [string] $DestinationRoot)
@@ -39,7 +40,7 @@ function Copy-ZipEntry {
 }
 
 try {
-    if ($version -ne 'v1.3.0') { throw "Expected VERSION.txt to be v1.3.0; found $version" }
+    if ($version -ne 'v1.3.1') { throw "Expected VERSION.txt to be v1.3.1; found $version" }
     if (Test-Path -LiteralPath $archivePath) { throw "Refusing to overwrite an existing release archive: $archivePath" }
     if (-not (Test-Path -LiteralPath $vendorArchivePath -PathType Leaf)) { throw "Production dependency source archive is missing: $vendorArchivePath" }
     if (-not (Test-Path -LiteralPath (Join-Path $root 'public/build/manifest.json') -PathType Leaf)) { throw 'Vite assets are missing; run npm run build first.' }
@@ -89,7 +90,7 @@ try {
         }
 
         foreach ($entry in $sourceArchive.Entries) {
-            if ($entry.FullName.StartsWith('vendor/', [StringComparison]::Ordinal)) {
+            if ($entry.FullName.StartsWith('vendor/', [StringComparison]::Ordinal) -and $entry.FullName -notmatch '(^|/)(\.git|tests?)(/|$)') {
                 Copy-ZipEntry -Entry $entry -DestinationRoot $stage
             }
         }
@@ -98,7 +99,7 @@ try {
     }
 
     # The locked production dependencies are reused only when composer.lock matches.
-    # Add the v1.3.0 Livewire editor to both generated optimized class maps.
+    # Ensure the v1.3.0 Livewire editor is present in both generated optimized class maps.
     $classMapPath = Join-Path $stage 'vendor/composer/autoload_classmap.php'
     $staticMapPath = Join-Path $stage 'vendor/composer/autoload_static.php'
     $classMapText = [IO.File]::ReadAllText($classMapPath)
@@ -151,11 +152,11 @@ Excluded: local environment files, installation locks, database files and export
         $names = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
         foreach ($entry in $package.Entries) { [void] $names.Add($entry.FullName) }
         $entryCount = $package.Entries.Count
-        foreach ($required in @('artisan', 'VERSION.txt', '.env.example', '.htaccess', 'INSTALLATION.txt', 'bootstrap/prepare-installer-environment.php', 'database/migrations/2026_12_07_000001_add_quotation_category_descriptions_and_permissions.php', 'app/Livewire/QuotationLineInlineEditor.php', 'vendor/autoload.php', 'public/index.php', 'public/build/manifest.json', 'public/images/elite-space-interiors-logo.jpeg', 'BUILD_MANIFEST.txt')) {
+        foreach ($required in @('artisan', 'VERSION.txt', '.env.example', '.htaccess', 'INSTALLATION.txt', 'bootstrap/prepare-installer-environment.php', 'database/migrations/2026_12_07_000001_add_quotation_category_descriptions_and_permissions.php', 'database/migrations/2026_12_08_000001_add_family_to_quotation_drafts.php', 'app/Livewire/QuotationLineInlineEditor.php', 'vendor/autoload.php', 'public/index.php', 'public/build/manifest.json', 'public/images/elite-space-interiors-logo.jpeg', 'BUILD_MANIFEST.txt')) {
             if (-not $names.Contains($required)) { throw "Required release file is missing: $required" }
         }
         foreach ($name in $names) {
-            if ($name -eq '.env' -or $name -eq '.env.testing' -or $name -eq 'AGENTS.md' -or $name -eq '.tmp-php83.ini' -or $name -eq 'phpunit.xml' -or $name -match '(^|/)(\.git|node_modules|tests)/' -or $name -match '(^|/)installed\.lock$' -or $name -match '(^|/)export-data\.(xlsx|sql)$' -or $name -match '\.(sqlite|sqlite3|db|log)$' -or ($name -match '^storage/' -and $name -notmatch '^storage/.+\.gitignore$')) {
+            if ($name -eq '.env' -or $name -eq '.env.testing' -or $name -eq 'AGENTS.md' -or $name -eq '.tmp-php83.ini' -or $name -eq 'phpunit.xml' -or $name -match '(^|/)(\.git|node_modules|tests)/' -or $name -match '(^|/)installed\.lock$' -or $name -match '(^|/)export-data\.(xlsx|sql)$' -or $name -match '\.(sqlite|sqlite3|db|log)$' -or ($name -match '^storage/' -and -not $name.EndsWith('/') -and $name -notmatch '^storage/.+\.gitignore$')) {
                 throw "A forbidden or runtime file is present in the release archive: $name"
             }
         }
@@ -165,8 +166,8 @@ Excluded: local environment files, installation locks, database files and export
         $installedEntry = $package.GetEntry('vendor/composer/installed.json')
         if (-not $installedEntry) { throw 'Production Composer package metadata is missing.' }
         $reader = [IO.StreamReader]::new($installedEntry.Open())
-        try { $installed = $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
-        if ($installed.dev -ne $false) { throw 'Composer metadata is not marked as a production install.' }
+        try { $installed = $reader.ReadToEnd() | ConvertFrom-Json -AsHashtable } finally { $reader.Dispose() }
+        if ($installed['dev'] -ne $false) { throw 'Composer metadata is not marked as a production install.' }
         if ($entryCount -lt 1000) { throw 'The archive entry count is too low for the expected complete application package.' }
     } finally {
         $package.Dispose()
@@ -189,6 +190,7 @@ Excluded: local environment files, installation locks, database files and export
     Write-Output "SIZE_BYTES $($fileInfo.Length)"
     Write-Output "ENTRY_COUNT $entryCount"
     Write-Output "SHA256 $archiveHash"
+    $buildVerified = $true
 } finally {
     if ($stageCreated -and (Test-Path -LiteralPath $stage)) {
         $resolvedStage = (Resolve-Path -LiteralPath $stage).Path
@@ -197,5 +199,13 @@ Excluded: local environment files, installation locks, database files and export
             throw "Refusing to remove a staging path outside build/: $resolvedStage"
         }
         Remove-Item -LiteralPath $resolvedStage -Recurse -Force
+    }
+    if ($archiveCreated -and -not $buildVerified -and (Test-Path -LiteralPath $archivePath)) {
+        $resolvedArchive = (Resolve-Path -LiteralPath $archivePath).Path
+        $buildPrefix = [IO.Path]::GetFullPath($buildDirectory).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
+        if (-not $resolvedArchive.StartsWith($buildPrefix, [StringComparison]::OrdinalIgnoreCase)) {
+            throw "Refusing to remove a failed archive outside build/: $resolvedArchive"
+        }
+        Remove-Item -LiteralPath $resolvedArchive -Force
     }
 }
