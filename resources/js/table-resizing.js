@@ -22,6 +22,17 @@ function readWidths(key, count) {
     }
 }
 
+function readDefaultWidths(table, count) {
+    const values = (table.dataset.defaultColumnWidths || '').split(',').map((value) => Number(value.trim()));
+    if (values.length !== count || values.some((value) => !Number.isFinite(value) || value <= 0)) return null;
+    const total = values.reduce((sum, value) => sum + value, 0);
+    if (Math.abs(total - 100) > 0.01) return null;
+    const availableWidth = table.parentElement?.clientWidth || 0;
+    if (!availableWidth) return null;
+
+    return values.map((percentage) => Math.max(MIN_COLUMN_WIDTH, Math.round(availableWidth * percentage / 100)));
+}
+
 function initializeTable(table, index, userId) {
     const headerRow = table.querySelector('thead tr:first-child');
     if (!headerRow) return;
@@ -46,8 +57,9 @@ function initializeTable(table, index, userId) {
 
     const key = storageKey(table, index, userId);
     const savedWidths = readWidths(key, headers.length);
+    const defaultWidths = savedWidths ? null : readDefaultWidths(table, headers.length);
     const initialWidths = headers.map((header) => Math.max(MIN_COLUMN_WIDTH, Math.round(header.getBoundingClientRect().width)));
-    const widths = savedWidths || initialWidths;
+    const widths = savedWidths || defaultWidths || initialWidths;
     let colgroup = table.querySelector(':scope > colgroup[data-resize-columns]');
 
     if (!colgroup) {
@@ -155,7 +167,7 @@ function initializeTable(table, index, userId) {
         header.append(handle);
     });
 
-    if (savedWidths) applyWidths();
+    if (savedWidths || defaultWidths) applyWidths();
     table.dataset.columnsReady = 'true';
     table.dataset.resizeColumnCount = String(headers.length);
 }

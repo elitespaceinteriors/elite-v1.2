@@ -71,12 +71,12 @@
     </div>
 
     @if($showCatalogModal)
-        <div class="fixed inset-0 z-50 grid place-items-center bg-slate-900/50 p-4" role="presentation" wire:keydown.escape="showCatalogModal = false">
-            <section class="flex max-h-[88vh] w-full max-w-5xl flex-col rounded-lg border border-slate-200 bg-white shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="revision-catalog-title">
+        <div class="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-slate-900/50 p-4" role="presentation" wire:keydown.escape="showCatalogModal = false" style="overflow-y: auto">
+            <section class="flex w-full max-w-5xl flex-col rounded-lg border border-slate-200 bg-white shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="revision-catalog-title" style="height: min(76vh, 760px); max-height: 76vh; min-height: 0">
                 <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4"><div><h3 id="revision-catalog-title" class="font-semibold">Add catalog items</h3><p class="mt-1 text-xs text-slate-500">Select an item to add it to this revision draft.</p></div><button type="button" wire:click="$set('showCatalogModal', false)" aria-label="Close item list" class="ui-button rounded px-2 py-1 text-xl">×</button></div>
                 <label class="p-4 pb-0"><span class="sr-only">Search catalog items</span><input wire:model.live.debounce.300ms="catalogSearch" type="search" placeholder="Search code, item, or specification" class="h-10 w-full rounded border-slate-300 text-sm"></label>
-                <div class="m-4 min-h-0 overflow-auto rounded border border-slate-200">
-                    <table class="fit-workspace-table quotation-catalog-table w-full min-w-[700px] border-collapse text-sm">
+                <div class="m-4 rounded border border-slate-200" style="flex: 1 1 0%; min-height: 0; overflow: auto">
+                    <table data-default-column-widths="12,40,13,9,10,9,7" class="fit-workspace-table quotation-catalog-table w-full min-w-[700px] border-collapse text-sm">
                         <thead class="sticky top-0 z-10 bg-slate-50 text-left text-xs uppercase text-slate-600"><tr><th class="px-3 py-2">Code</th><th class="quotation-catalog-specification px-3 py-2">Item / specification</th><th class="px-3 py-2">Category</th><th class="px-3 py-2">Unit</th><th class="px-3 py-2 text-right">Rate</th><th class="px-3 py-2">State</th><th class="revision-catalog-add-column z-20 bg-slate-50 px-3 py-2 text-right">Add</th></tr></thead>
                         <tbody class="divide-y divide-slate-200">
                             @forelse($catalogItems as $item)
@@ -92,7 +92,7 @@
                         </tbody>
                     </table>
                 </div>
-                <div class="flex items-center justify-between border-t border-slate-200 px-4 py-3 text-sm"><span>Page {{ $catalogItems->currentPage() }} of {{ max(1, $catalogItems->lastPage()) }}</span><div class="flex gap-2"><button type="button" wire:click="goToCatalogPage({{ max(1, $catalogItems->currentPage() - 1) }})" @disabled($catalogItems->onFirstPage()) class="ui-button rounded border border-slate-300 px-3 py-1.5 disabled:opacity-40">Previous</button><button type="button" wire:click="goToCatalogPage({{ min(max(1, $catalogItems->lastPage()), $catalogItems->currentPage() + 1) }})" @disabled(! $catalogItems->hasMorePages()) class="ui-button rounded border border-slate-300 px-3 py-1.5 disabled:opacity-40">Next</button></div></div>
+                <div class="flex shrink-0 items-center justify-between border-t border-slate-200 px-4 py-3 text-sm"><span>Page {{ $catalogItems->currentPage() }} of {{ max(1, $catalogItems->lastPage()) }}</span><div class="flex gap-2"><button type="button" wire:click="goToCatalogPage({{ max(1, $catalogItems->currentPage() - 1) }})" @disabled($catalogItems->onFirstPage()) class="ui-button rounded border border-slate-300 px-3 py-1.5 disabled:opacity-40">Previous</button><button type="button" wire:click="goToCatalogPage({{ min(max(1, $catalogItems->lastPage()), $catalogItems->currentPage() + 1) }})" @disabled(! $catalogItems->hasMorePages()) class="ui-button rounded border border-slate-300 px-3 py-1.5 disabled:opacity-40">Next</button></div></div>
             </section>
         </div>
     @endif

@@ -1,3 +1,15 @@
+## v1.3.7 — 2026-12-09
+
+- Fixed the production Composer class maps to include `App\\Support\\TablePagination`, which is used by paginated quotation and workspace screens.
+- Extended the release archive checks and production autoload verification to require this helper, preventing another package from shipping without it.
+- Production package prepared locally; deployment was not performed.
+
+## v1.3.6 — 2026-12-09
+
+- Reduced the saved quotation Add catalog items modal to 76vh and made the results area scroll independently so the title, search, and pagination remain accessible.
+- Set the revision catalog Item / specification column to 40% by default while retaining each user's saved column widths.
+- Production package created locally at `build/elite-v1.3.6.zip`; no deployment performed.
+
 ## v1.3.5 — 2026-12-09
 
 - Added permission-controlled Categories & units access and data import/export access; removed Categories & units from the sidebar while retaining the catalog shortcut.
