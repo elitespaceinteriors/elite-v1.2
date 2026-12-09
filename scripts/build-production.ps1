@@ -40,7 +40,7 @@ function Copy-ZipEntry {
 }
 
 try {
-    if ($version -ne 'v1.3.4') { throw "Expected VERSION.txt to be v1.3.4; found $version" }
+    if ($version -ne 'v1.3.5') { throw "Expected VERSION.txt to be v1.3.5; found $version" }
     if (Test-Path -LiteralPath $archivePath) { throw "Refusing to overwrite an existing release archive: $archivePath" }
     if (-not (Test-Path -LiteralPath $vendorArchivePath -PathType Leaf)) { throw "Production dependency source archive is missing: $vendorArchivePath" }
     if (-not (Test-Path -LiteralPath (Join-Path $root 'public/build/manifest.json') -PathType Leaf)) { throw 'Vite assets are missing; run npm run build first.' }
@@ -148,7 +148,7 @@ try {
 
     $manifest = @"
 Elite MBOQ production package $version
-Created locally: 2026-12-08
+Created locally: $((Get-Date).ToString('yyyy-MM-dd'))
 Includes current Laravel source, installer files, production Vite assets, and Composer dependencies.
 Composer lock SHA-256: $localLockHash
 Production dependency source: $([IO.Path]::GetFileName($vendorArchivePath)); its composer.lock SHA-256 was verified identical.

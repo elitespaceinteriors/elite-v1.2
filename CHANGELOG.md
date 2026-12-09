@@ -5,7 +5,7 @@
 - Added quotation duplication for saved revisions and working drafts, draggable/renamable custom columns, direct image upload previews and removal, expanded item specifications, and a reviewable rate update modal.
 - Limited default quantity, rate, tax, and quotation document display precision to two decimals without rewriting existing approved rate-history records.
 - Fixed collapsed sidebar logo/toggle spacing.
-- No build generated; local-only changes.
+- Production package created locally at `build/elite-v1.3.5.zip`; no deployment performed.
 
 ## v1.3.4 — 2026-12-08
 
