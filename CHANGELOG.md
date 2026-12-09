@@ -2,7 +2,7 @@
 
 - Fixed the production Composer class maps to include `App\\Support\\TablePagination`, which is used by paginated quotation and workspace screens.
 - Extended the release archive checks and production autoload verification to require this helper, preventing another package from shipping without it.
-- Production package prepared locally; deployment was not performed.
+- Created `build/elite-v1.3.7.zip` (8,951 entries; SHA-256 `FBDCF970F2BFEDFB250F5B09E2F6FC6C61F1659655A9FB7195449860D6BBF549`) after package-level Composer autoload verification; deployment was not performed.
 
 ## v1.3.6 — 2026-12-09
 
