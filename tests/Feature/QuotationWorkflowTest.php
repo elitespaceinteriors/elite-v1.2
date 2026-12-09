@@ -93,7 +93,7 @@ class QuotationWorkflowTest extends TestCase
         self::assertSame($revision->id, $this->workflow->commitDraft($this->creator, $draft, $draft->lock_version)->id);
     }
 
-    public function test_quotation_editor_save_action_commits_the_draft_and_redirects_to_its_revision(): void
+    public function test_pending_save_keeps_a_draft_and_completed_save_submits_for_review(): void
     {
         $component = Livewire::actingAs($this->creator)->test(\App\Livewire\QuotationEditor::class)
             ->set('payload.client_id', $this->client->id)
@@ -113,10 +113,14 @@ class QuotationWorkflowTest extends TestCase
             ]]);
 
         $draftId = $component->get('draftId');
-        $component->call('saveQuotation')->assertRedirect();
+        $component->call('saveQuotation')->assertHasNoErrors();
+        self::assertNull(QuotationDraft::query()->findOrFail($draftId)->committed_revision_id);
+
+        $component->set('completionMode', 'completed')->call('saveQuotation')->assertRedirect();
         $revision = QuotationRevision::query()->whereHas('family', fn ($query) => $query->where('client_id', $this->client->id))->firstOrFail();
         $component->assertRedirect(route('quotations.show', $revision));
         self::assertSame($revision->id, QuotationDraft::query()->findOrFail($draftId)->committed_revision_id);
+        self::assertSame('submitted', $revision->review_status);
     }
 
     public function test_quotation_create_reopens_the_last_accessible_draft_without_creating_another(): void
@@ -140,21 +144,18 @@ class QuotationWorkflowTest extends TestCase
             ->assertSee($draft->family->quotation_number);
     }
 
-    public function test_draft_register_filters_and_select_all_control_are_available(): void
+    public function test_all_quotations_register_includes_drafts_and_working_drafts_listing_is_removed(): void
     {
         $selectedClientDraft = $this->drafts->create($this->creator);
         $payload = $selectedClientDraft->payload;
         $payload['client_id'] = $this->client->id;
         $payload['subject'] = 'Client linked filter subject';
         $this->drafts->save($this->creator, $selectedClientDraft, $selectedClientDraft->lock_version, $payload);
-        $missingClientDraft = $this->drafts->create($this->creator);
-
-        $response = $this->get(route('quotations.drafts', ['client' => 'missing']));
-
+        $response = $this->get(route('quotations.saved', ['status' => 'draft']));
         $response->assertOk()
-            ->assertSee('Select all drafts on this page')
-            ->assertSee($missingClientDraft->family()->value('quotation_number'))
-            ->assertDontSee($selectedClientDraft->family()->value('quotation_number'));
+            ->assertSee('All Quotations')
+            ->assertSee($selectedClientDraft->family()->value('quotation_number'));
+        $this->get('/quotations/drafts')->assertNotFound();
     }
 
     public function test_create_new_saves_the_current_draft_before_opening_a_new_one(): void
@@ -378,6 +379,34 @@ class QuotationWorkflowTest extends TestCase
         app(SettingsService::class)->set('commercial.require_approved_rates_for_issue', true);
         $issued = $this->workflow->changeCommercialStatus($reviewer, $approved, 'Submitted', null);
         self::assertSame('Submitted', $issued->commercial_status);
+    }
+
+    public function test_returned_quotation_can_be_corrected_resubmitted_and_marked_po_received_after_approval(): void
+    {
+        [, $revision] = $this->commitDraft();
+        $this->workflow->submitForReview($this->creator, $revision);
+        $reviewer = $this->makeUser(Role::query()->where('slug', 'super-administrator')->firstOrFail());
+        $returned = $this->workflow->returnForCorrection($reviewer, $revision, 'Please correct the subject.');
+        self::assertSame('returned', $returned->review_status);
+
+        $correction = $this->drafts->revise($this->creator, $returned, 'Correcting reviewer feedback.');
+        $payload = $correction->payload;
+        $payload['subject'] = 'Corrected synthetic subject';
+        $correction = $this->drafts->save($this->creator, $correction, $correction->lock_version, $payload);
+        $resubmitted = $this->workflow->commitDraft($this->creator, $correction, $correction->lock_version);
+        self::assertSame('draft', $resubmitted->review_status);
+        $this->workflow->submitForReview($this->creator, $resubmitted);
+        self::assertSame('submitted', $resubmitted->fresh()->review_status);
+
+        $this->actingAs($this->creator)->get(route('quotations.show', $resubmitted->fresh()))
+            ->assertOk()->assertSee('Submitted');
+        $this->actingAs($reviewer)->get(route('quotations.saved'))
+            ->assertOk()->assertSee('Waiting for Approval');
+
+        $approved = $this->workflow->approve($reviewer, $resubmitted->fresh(), 'Corrected and approved.');
+        $this->actingAs($this->creator);
+        $this->workflow->markPoReceived($this->creator, $approved);
+        self::assertSame('po_received', $approved->fresh()->review_status);
     }
 
     public function test_self_approval_can_be_enabled_and_number_series_locks_after_allocation(): void

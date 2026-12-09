@@ -35,7 +35,8 @@ class DashboardScreen extends Component
             ? DB::table('quotation_drafts')
             : null;
         if ($draftQuery) {
-            $draftQuery->where('created_by', $user->id);
+            $draftQuery->whereNull('committed_revision_id');
+            if ($draftPermission === 'own') $draftQuery->where('created_by', $user->id);
         }
         $drafts = $draftQuery?->count();
 
@@ -48,9 +49,9 @@ class DashboardScreen extends Component
         $commercial = [];
         if ($revisionQuery) {
             $counts = (clone $revisionQuery)->whereNotNull('committed_at')
-                ->selectRaw('commercial_status, COUNT(*) AS total')->groupBy('commercial_status')
-                ->pluck('total', 'commercial_status');
-            foreach (['Prepared', 'Submitted', 'Negotiating', 'PO Received', 'Other'] as $status) {
+                ->selectRaw('review_status, COUNT(*) AS total')->groupBy('review_status')
+                ->pluck('total', 'review_status');
+            foreach (['draft', 'submitted', 'approved', 'returned', 'po_received'] as $status) {
                 $commercial[$status] = (int) ($counts[$status] ?? 0);
             }
         }

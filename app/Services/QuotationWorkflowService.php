@@ -252,10 +252,11 @@ final class QuotationWorkflowService
     {
         return DB::transaction(function () use ($user, $revision): QuotationRevision {
             $locked = QuotationRevision::query()->lockForUpdate()->findOrFail($revision->id);
-            $this->access->assertMayView($user, $locked);
             $this->access->assertMayModifyRevision($user, $locked);
-            $isOwner = (int) $locked->prepared_by === (int) $user->id && $user->hasPermission('quotations.edit_own');
-            if (! $isOwner && ! $user->hasPermission('quotations.edit_all')) throw new AuthorizationException('You may not submit this quotation.');
+            $isOwner = (int) $locked->prepared_by === (int) $user->id
+                && ($user->hasPermission('quotations.edit_own') || $user->hasPermission('quotations.edit_all'));
+            $isSharedEditor = $this->access->mayEditRevision($user, $locked);
+            if (! $isOwner && ! $isSharedEditor) throw new AuthorizationException('You may not submit this quotation.');
             if ($locked->review_status !== 'draft') abort(409, 'Only a draft quotation can be submitted for review.');
             $this->changeReviewStatus($user, $locked, 'submitted');
             return $locked->refresh();
@@ -337,6 +338,29 @@ final class QuotationWorkflowService
         });
     }
 
+    public function markPoReceived(User $user, QuotationRevision $revision): QuotationRevision
+    {
+        return DB::transaction(function () use ($user, $revision): QuotationRevision {
+            $locked = QuotationRevision::query()->lockForUpdate()->findOrFail($revision->id);
+            $this->access->assertMayView($user, $locked);
+            $this->access->assertMayModifyRevision($user, $locked);
+            $isOwner = (int) $locked->family()->value('created_by') === (int) $user->id;
+            $isReviewer = ($user->hasPermission('quotations.review') || $user->hasPermission('quotations.approve'))
+                && ((int) $locked->reviewed_by === (int) $user->id || $user->hasPermission('quotations.view_all'));
+            if (! $isOwner && ! $isReviewer) throw new AuthorizationException('Only the quotation creator or an authorized reviewer can mark PO received.');
+            if ($locked->review_status !== 'approved') abort(409, 'Only an approved quotation can be marked PO Received.');
+            $locked->review_status = 'po_received';
+            $locked->save();
+            $locked->history()->create(['status_type' => 'review', 'from_status' => 'approved', 'to_status' => 'po_received', 'changed_by' => $user->id]);
+            $this->audit('quotation.po_received', $locked, ['review_status' => 'approved'], ['review_status' => 'po_received']);
+            return $locked->refresh();
+        });
+    }
+
+    /**
+     * Legacy commercial lifecycle support for the dormant Purchase Orders module.
+     * The quotation workflow no longer exposes or invokes this action.
+     */
     public function changeCommercialStatus(User $user, QuotationRevision $revision, string $status, ?string $remark): QuotationRevision
     {
         $allowed = ['Prepared', 'Submitted', 'Negotiating', 'Other'];

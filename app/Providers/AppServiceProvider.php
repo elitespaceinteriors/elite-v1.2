@@ -50,6 +50,8 @@ class AppServiceProvider extends ServiceProvider
         }
         Gate::define('quotations.access-register', fn (User $user): bool => $user->hasPermission('quotations.view_all')
             || $user->hasPermission('quotations.view_own')
+            || $user->hasPermission('quotations.review')
+            || $user->hasPermission('quotations.approve')
             || (Schema::hasTable('quotation_family_members') && \App\Models\QuotationFamilyMember::query()->where('user_id', $user->id)->exists()));
         Gate::define('administration.users-or-permissions.manage', fn (User $user): bool => $user->hasPermission('administration.users.manage') || $user->hasPermission('administration.permissions.manage'));
         Gate::define('administration.data.manage', fn (User $user): bool => $user->hasPermission('data.import') || $user->hasPermission('data.export'));

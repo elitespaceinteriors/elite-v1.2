@@ -16,6 +16,8 @@ final class QuotationAccessService
         if ($user->hasPermission('quotations.view_all')) return;
         if ($user->hasPermission('quotations.members.manage')) return;
         if ($user->hasPermission('quotations.view_own') && $this->isFamilyOwner($user, $revision->quotation_family_id)) return;
+        if (($user->hasPermission('quotations.review') || $user->hasPermission('quotations.approve'))
+            && ($revision->review_status === 'submitted' || (int) $revision->reviewed_by === (int) $user->id)) return;
         if ($this->familyAccess($user, $revision->quotation_family_id) !== null) return;
         throw new AuthorizationException('You may not view this quotation.');
     }
@@ -24,6 +26,8 @@ final class QuotationAccessService
     {
         $familyAccess = $this->familyAccess($user, $revision->quotation_family_id);
         if ($familyAccess !== null) return $familyAccess === 'edit';
+        if ($revision->review_status === 'returned' && $user->hasPermission('quotations.edit_own')
+            && $this->isFamilyOwner($user, $revision->quotation_family_id)) return true;
         return $user->hasPermission('quotations.revise')
             && ($user->hasPermission('quotations.view_all')
                 || ($user->hasPermission('quotations.view_own') && $this->isFamilyOwner($user, $revision->quotation_family_id)));

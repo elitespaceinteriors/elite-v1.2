@@ -43,6 +43,7 @@ class QuotationEditor extends Component
     public string $clientSearch = '';
     public string $saveState = 'Saved';
     public string $saveMessage = '';
+    public string $completionMode = 'pending';
     public ?int $selectedTemplateId = null;
     public $customImage;
 
@@ -404,27 +405,66 @@ class QuotationEditor extends Component
         }
     }
 
+    private function persistCurrentDraft(): QuotationDraft
+    {
+        if (empty($this->payload['client_id']) && filled($this->clientSearch)) {
+            $this->resolveClientName($this->clientSearch, true);
+            if (empty($this->payload['client_id'])) {
+                throw ValidationException::withMessages(['client_id' => 'Choose or create a client before saving.']);
+            }
+        }
+        $this->payload['custom_fields'] = $this->activeCustomValues();
+        $draft = app(QuotationDraftService::class)->save(
+            auth()->user(), QuotationDraft::query()->findOrFail($this->draftId), $this->lockVersion, $this->payload,
+        );
+        $this->lockVersion = $draft->lock_version;
+        return $draft;
+    }
+
     public function saveQuotation(): mixed
+    {
+        return $this->completionMode === 'completed' ? $this->submitQuotation() : $this->saveAsDraft();
+    }
+
+    public function saveAsDraft(): mixed
     {
         $this->authorizeDraftEdit();
         try {
-            if (empty($this->payload['client_id']) && filled($this->clientSearch)) {
-                $this->resolveClientName($this->clientSearch, true);
-                if (empty($this->payload['client_id'])) return null;
-            }
-            $this->payload['custom_fields'] = $this->activeCustomValues();
-            $draft = app(QuotationDraftService::class)->save(auth()->user(), QuotationDraft::query()->findOrFail($this->draftId), $this->lockVersion, $this->payload);
-            $this->lockVersion = $draft->lock_version;
-            $revision = app(\App\Services\QuotationWorkflowService::class)->commitDraft(auth()->user(), $draft, $this->lockVersion);
-            return $this->redirect(route('quotations.show', $revision), navigate: true);
+            $this->persistCurrentDraft();
+            $this->saveState = 'Saved';
+            $this->saveMessage = 'Draft saved. It has not been submitted for review.';
+            $this->dispatch('application-toast', message: 'Quotation saved as draft.', tone: 'success');
         } catch (QuotationDraftConflict $conflict) {
             $this->saveState = 'Conflict';
-            $this->saveMessage = 'Another session saved a newer draft. Reload before committing.';
+            $this->saveMessage = 'Another session saved a newer draft. Reload before continuing.';
             $this->dispatch('application-toast', message: $this->saveMessage, tone: 'error');
         } catch (ValidationException $exception) {
             $this->setErrorBag($exception->errors());
             $this->saveState = 'Needs attention';
-            $this->saveMessage = 'Complete the required fields before saving the quotation.';
+            $this->saveMessage = 'Correct the highlighted fields and retry.';
+            $this->dispatch('application-toast', message: collect($exception->errors())->flatten()->first() ?: $this->saveMessage, tone: 'error');
+        }
+        return null;
+    }
+
+    public function submitQuotation(): mixed
+    {
+        $this->authorizeDraftEdit();
+        try {
+            $draft = $this->persistCurrentDraft();
+            $workflow = app(QuotationWorkflowService::class);
+            $revision = $workflow->commitDraft(auth()->user(), $draft, $this->lockVersion);
+            $revision = $workflow->submitForReview(auth()->user(), $revision);
+            session()->forget('quotation.last_opened_draft_id');
+            return $this->redirect(route('quotations.show', $revision), navigate: true);
+        } catch (QuotationDraftConflict $conflict) {
+            $this->saveState = 'Conflict';
+            $this->saveMessage = 'Another session saved a newer draft. Reload before submitting.';
+            $this->dispatch('application-toast', message: $this->saveMessage, tone: 'error');
+        } catch (ValidationException $exception) {
+            $this->setErrorBag($exception->errors());
+            $this->saveState = 'Needs attention';
+            $this->saveMessage = 'Complete the required fields before submitting for review.';
             $this->dispatch('application-toast', message: collect($exception->errors())->flatten()->first() ?: $this->saveMessage, tone: 'error');
         }
         return null;

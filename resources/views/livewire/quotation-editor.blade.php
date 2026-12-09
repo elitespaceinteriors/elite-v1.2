@@ -1,13 +1,13 @@
 <div x-data @focusout.debounce.800ms="if ($event.target.type !== 'file') $wire.autosave()" class="min-w-0 space-y-5">
     <header class="flex flex-wrap items-start justify-between gap-4">
         <div>
-            <p class="text-xs uppercase tracking-wide text-slate-500">Quotations / Working draft</p>
+            <p class="text-xs uppercase tracking-wide text-slate-500">Quotations / Draft</p>
             <h1 class="mt-1 text-xl font-semibold text-slate-900">Prepare quotation</h1>
-            <p class="mt-1 text-sm text-slate-600">Draft number: <strong class="font-semibold text-slate-800">{{ $draftNumber ?? 'Assigning…' }}</strong> · Changes save after you leave a field.</p>
+            <p class="mt-1 text-sm text-slate-600">Quotation number: <strong class="font-semibold text-slate-800">{{ $draftNumber ?? 'Assigning…' }}</strong> · Changes save after you leave a field.</p>
         </div>
         <div class="flex items-center gap-3">
             <p role="status" aria-live="polite" class="text-sm {{ $saveState === 'Saved' ? 'text-emerald-700' : 'text-amber-700' }}"><strong>{{ $saveState }}</strong> <span>{{ $saveMessage }}</span></p>
-            <div class="flex gap-2">@if(auth()->user()->hasPermission('quotations.create'))<button type="button" wire:click="createNewDraft" wire:loading.attr="disabled" class="ui-button h-9 rounded border border-slate-300 px-3 text-sm font-medium hover:bg-slate-50">Create new</button>@endif<x-ui-button wire:click="saveQuotation" wire:loading.attr="disabled">Save quotation</x-ui-button></div>
+            <div class="flex gap-2">@if(auth()->user()->hasPermission('quotations.create'))<button type="button" wire:click="createNewDraft" wire:loading.attr="disabled" class="ui-button h-9 rounded border border-slate-300 px-3 text-sm font-medium hover:bg-slate-50">Create new</button>@endif<x-ui-button wire:click="saveQuotation" wire:loading.attr="disabled">{{ $completionMode === 'completed' ? 'Submit for Review' : 'Save Draft' }}</x-ui-button></div>
         </div>
     </header>
 
@@ -166,8 +166,13 @@
         <aside class="min-w-0 self-start rounded-md border border-slate-200 bg-white p-4 xl:sticky xl:top-4">
             <h2 class="text-base font-semibold text-slate-900">Live summary</h2>
             <dl class="mt-4 space-y-3 text-sm"><div class="flex justify-between gap-2"><dt class="text-slate-600">Subtotal</dt><dd class="font-medium tabular-nums">{{ $totals['subtotal'] ?? '—' }}</dd></div><div class="flex justify-between gap-2"><dt class="text-slate-600">Tax amount</dt><dd class="font-medium tabular-nums">{{ $totals['tax_amount'] ?? '—' }}</dd></div><div class="flex justify-between gap-2 border-t border-slate-200 pt-3"><dt class="font-semibold text-slate-900">Grand total</dt><dd class="font-semibold tabular-nums text-slate-900">{{ $totals['grand_total'] ?? '—' }}</dd></div></dl>
-            <p class="mt-4 text-xs text-slate-500">This preview is recalculated on the server. Committing the quotation stores a separate immutable revision.</p>
-            <button type="button" wire:click="saveQuotation" wire:loading.attr="disabled" class="ui-button mt-5 h-10 w-full rounded bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-60">Save quotation</button>
+            <label for="quotation-completion-mode" class="mt-5 block text-sm font-medium text-slate-700">Quotation state</label>
+            <select id="quotation-completion-mode" wire:model.change="completionMode" class="mt-1 block h-10 w-full rounded border-slate-300 text-sm">
+                <option value="pending">Pending</option>
+                <option value="completed">Completed</option>
+            </select>
+            <p class="mt-3 text-xs text-slate-500">Pending saves a Draft for later editing. Completed submits the quotation to the reviewer.</p>
+            <button type="button" wire:click="saveQuotation" wire:loading.attr="disabled" class="ui-button mt-4 h-10 w-full rounded bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-60">{{ $completionMode === 'completed' ? 'Submit for Review' : 'Save Draft' }}</button>
         </aside>
     </div>
 </div>
