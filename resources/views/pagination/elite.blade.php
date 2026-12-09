@@ -24,7 +24,7 @@
                 @endif
             @endforeach
             <span>Page</span>
-            <input class="table-pagination-page-input" type="number" name="{{ $pageName }}" value="{{ $current }}" min="1" max="{{ $last }}" aria-label="Current page" onfocus="this.select()" style="width:56px;height:32px;padding:0 5px;border:1px solid #ded9d6;border-radius:7px;background:#fff;color:#202124;text-align:center;font:inherit;box-sizing:border-box">
+            <input class="table-pagination-page-input" type="number" name="{{ $pageName }}" value="{{ $current }}" min="1" max="{{ $last }}" aria-label="Current page" onfocus="this.select()" style="width:72px;height:32px;padding:0 7px;border:1px solid #ded9d6;border-radius:7px;background:#fff;color:#202124;text-align:center;font:inherit;box-sizing:border-box">
             <span>of {{ $last }}</span>
             <button type="submit" class="sr-only">Go to page</button>
         </form>

@@ -75,6 +75,11 @@ final class QuotationDraftService
     {
         $this->access->assertMayEditRevision($user, $source);
         if ($source->committed_at === null) abort(409, 'Only a committed quotation can be revised.');
+        $existingDraft = QuotationDraft::query()->where('source_revision_id', $source->id)->whereNull('committed_revision_id')->first();
+        if ($existingDraft) {
+            $this->access->assertMayEditDraft($user, $existingDraft);
+            return $existingDraft;
+        }
 
         $columns = $source->customColumns()->orderBy('display_order')->get();
         $payload = [

@@ -17,6 +17,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -94,6 +95,49 @@ class QuotationController extends Controller
                 ->where(fn ($query) => $query->where('local_admin', true)->orWhere(fn ($entra) => $entra->whereNotNull('entra_tenant_id')->whereNotNull('entra_object_id')))
                 ->orderBy('name')->get(['id', 'name', 'email']) : collect(),
         ]);
+    }
+
+    public function correctReturned(QuotationRevision $revision, QuotationAccessService $access, QuotationDraftService $drafts): RedirectResponse
+    {
+        abort_unless($revision->review_status === 'returned', 404);
+        $access->assertMayEditRevision(auth()->user(), $revision);
+        $draft = $drafts->revise(auth()->user(), $revision, null);
+
+        return redirect()->route('quotations.draft', $draft)->with('status', 'Returned quotation opened for correction.');
+    }
+
+    public function deleteDrafts(Request $request, QuotationAccessService $access): RedirectResponse
+    {
+        abort_unless(auth()->user()->hasPermission('quotations.drafts.delete'), 403);
+        $data = $request->validate([
+            'draft_ids' => ['required', 'array', 'min:1', 'max:100'],
+            'draft_ids.*' => ['required', 'integer', 'distinct', 'exists:quotation_drafts,id'],
+        ]);
+
+        $imagePaths = DB::transaction(function () use ($data, $access): array {
+            $drafts = QuotationDraft::query()->whereIn('id', $data['draft_ids'])->lockForUpdate()->get();
+            if ($drafts->count() !== count($data['draft_ids'])) abort(404);
+            $images = [];
+            foreach ($drafts as $draft) {
+                if ($draft->committed_revision_id !== null) abort(409, 'Committed quotations cannot be deleted as drafts.');
+                if ($draft->sourceRevision?->review_status === 'returned') abort(409, 'Returned quotations must be corrected or retained, not deleted as drafts.');
+                $access->assertMayEditDraft(auth()->user(), $draft);
+                foreach (($draft->payload['lines'] ?? []) as $line) {
+                    foreach (($line['custom_images'] ?? []) as $path) {
+                        $prefix = 'private/quotation-drafts/'.$draft->id.'/';
+                        if (is_string($path) && str_starts_with($path, $prefix)) $images[] = $path;
+                    }
+                }
+                app(\App\Services\AuditLogger::class)->record('quotation.draft.deleted', $draft, [], [], ['draft_id' => $draft->id, 'family_id' => $draft->quotation_family_id]);
+            }
+            QuotationDraft::query()->whereIn('id', $drafts->modelKeys())->delete();
+
+            return $images;
+        });
+
+        if ($imagePaths !== []) Storage::disk('local')->delete($imagePaths);
+
+        return back()->with('status', count($data['draft_ids']) === 1 ? 'Draft quotation deleted.' : 'Selected draft quotations deleted.');
     }
 
     public function draftPdf(QuotationRevision $revision, QuotationAccessService $access): Response

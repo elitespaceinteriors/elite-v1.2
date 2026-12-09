@@ -1,5 +1,11 @@
 # Decision log
 
+## D-026 — Directly approved catalog rate updates
+
+- **Decision:** A catalog rate edit is an immediate approval when the user has both `mboq.rates.edit` and `mboq.rates.approve`. Require a rate with at most two decimal places, an effective date, and a reason; write the approved rate and history atomically. Pending proposals for the same item are marked rejected as superseded.
+- **Reason:** The item-detail rate update is intended to maintain the approved selling rate directly, without a second review step.
+- **State:** Implemented locally; PHP syntax and Blade compilation pass. Focused PHPUnit coverage was added but could not be executed because WAMP PHPUnit reports the existing `vendor/autoload.php` bootstrap as unreadable.
+
 ## D-025 — v1.3.5 permission registry and decimal input precision
 
 - **Decision:** Add the catalog-reference view and data import/export permissions through a normal forward migration as well as the first-install seeder. Restrict newly submitted quotation quantities, rates, tax percentages, MBOQ imported rates, and reviewed/historical rate proposals to at most two decimal places. Keep existing stored decimal precision intact; display formatting remains two decimal places.

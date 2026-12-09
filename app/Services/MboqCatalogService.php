@@ -108,6 +108,51 @@ class MboqCatalogService
         });
     }
 
+    public function approveReviewedRateImmediately(MboqItem $item, string $rate, string $effectiveDate, string $reason): ItemRateHistory
+    {
+        $user = auth()->user();
+        abort_unless($user?->hasPermission('mboq.rates.edit') && $user->hasPermission('mboq.rates.approve'), 403);
+
+        return DB::transaction(function () use ($item, $rate, $effectiveDate, $reason, $user): ItemRateHistory {
+            $record = MboqItem::query()->lockForUpdate()->findOrFail($item->id);
+            if ($record->rate_locked) {
+                throw ValidationException::withMessages(['rateUpdateValue' => 'Unlock this item rate before approving a new rate.']);
+            }
+
+            $previousRate = $record->approvedRates()->latest('id')->value('new_rate') ?? $record->reviewed_rate;
+            $pending = $record->rates()->where('rate_type', 'reviewed')->where('review_status', 'pending')->lockForUpdate()->get();
+            foreach ($pending as $proposal) {
+                $proposal->forceFill([
+                    'review_status' => 'rejected',
+                    'reason' => trim($proposal->reason."\nSuperseded by a directly approved rate update."),
+                    'reviewed_by' => $user->id,
+                    'reviewed_at' => now(),
+                ])->save();
+                $this->audit('mboq.reviewed_rate.rejected', $record, [], ['rate_history_id' => $proposal->id, 'reason' => 'Superseded by a directly approved rate update.']);
+            }
+
+            $history = $record->rates()->create([
+                'rate_type' => 'reviewed',
+                'previous_rate' => $previousRate,
+                'new_rate' => $rate,
+                'effective_date' => $effectiveDate,
+                'review_status' => 'approved',
+                'reason' => $reason,
+                'changed_by' => $user->id,
+                'reviewed_by' => $user->id,
+                'reviewed_at' => now(),
+            ]);
+            $record->forceFill([
+                'reviewed_rate' => $rate,
+                'approval_status' => 'approved',
+                'updated_by' => $user->id,
+            ])->save();
+            $this->audit('mboq.reviewed_rate.approved', $record, ['reviewed_rate' => $previousRate], ['reviewed_rate' => $rate, 'rate_history_id' => $history->id, 'effective_date' => $effectiveDate, 'reason' => $reason, 'direct' => true]);
+
+            return $history;
+        });
+    }
+
     public function decideReviewedRate(ItemRateHistory $history, bool $approve, ?string $reason = null): ItemRateHistory
     {
         abort_unless(auth()->user()?->hasPermission('mboq.rates.approve'), 403);

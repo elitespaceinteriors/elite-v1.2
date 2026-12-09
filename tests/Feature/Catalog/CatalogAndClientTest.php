@@ -68,6 +68,44 @@ class CatalogAndClientTest extends TestCase
         }
     }
 
+    public function test_item_rate_update_requires_all_fields_and_approves_rate_immediately(): void
+    {
+        $user = $this->userWith(['mboq.items.view', 'mboq.rates.view', 'mboq.rates.edit', 'mboq.rates.approve']);
+        $this->actingAs($user);
+        $item = MboqItem::query()->create([
+            'item_code' => 'SYN-RATE-01',
+            'title' => 'Synthetic rate update item',
+            'category_id' => MboqCategory::query()->firstOrFail()->id,
+            'unit_id' => BillingUnit::query()->firstOrFail()->id,
+            'approval_status' => 'pending',
+        ]);
+
+        Livewire::actingAs($user)->test(CatalogManager::class, ['itemId' => $item->id])
+            ->call('openRateUpdateModal')
+            ->set('rateUpdateValue', '')
+            ->set('rateEffectiveDate', '')
+            ->set('rateReason', '')
+            ->call('submitRateUpdate')
+            ->assertHasErrors(['rateUpdateValue', 'rateEffectiveDate', 'rateReason'])
+            ->set('rateUpdateValue', '23.45')
+            ->set('rateEffectiveDate', '2026-12-09')
+            ->set('rateReason', 'Synthetic immediate rate approval')
+            ->call('submitRateUpdate')
+            ->assertHasNoErrors();
+
+        $this->assertSame('23.4500', $item->fresh()->reviewed_rate);
+        $this->assertSame('approved', $item->fresh()->approval_status);
+        $this->assertDatabaseHas('item_rate_history', [
+            'mboq_item_id' => $item->id,
+            'new_rate' => '23.4500',
+            'effective_date' => '2026-12-09',
+            'review_status' => 'approved',
+            'changed_by' => $user->id,
+            'reviewed_by' => $user->id,
+            'reason' => 'Synthetic immediate rate approval',
+        ]);
+    }
+
     public function test_client_contact_management_and_duplicate_detection_use_synthetic_records(): void
     {
         $user = $this->userWith(['clients.view', 'clients.manage']);

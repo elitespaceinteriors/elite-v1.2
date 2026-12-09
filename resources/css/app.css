@@ -352,6 +352,7 @@ body, .app-body { background: var(--elite-surface); color: var(--elite-ink); fon
     .fit-workspace-table :where(input, select, textarea) { min-width: 0; max-width: 100%; }
     .mboq-catalog-table .mboq-select-column { width: 5%; }
     .mboq-catalog-table .mboq-specification-column { width: 40%; }
+    .quotation-catalog-table .quotation-catalog-specification { width: 40%; }
 }
 @media (max-width: 1023px) {
     .fit-workspace-table { min-width: 720px; }
@@ -363,7 +364,7 @@ body, .app-body { background: var(--elite-surface); color: var(--elite-ink); fon
 .table-pagination-summary,.table-pagination-page-form,.table-pagination-size-form,.table-pagination-navigation { display:flex; align-items:center; gap:8px; }
 .table-pagination-page-form,.table-pagination-size-form { white-space:nowrap; }
 .table-pagination-page-input,.table-pagination-size-form select { height:32px; border:1px solid var(--elite-border,#ded9d6); border-radius:7px; background:#fff; color:inherit; font:inherit; }
-.table-pagination-page-input { width:56px; padding:0 5px; text-align:center; appearance:textfield; }
+.table-pagination-page-input { width:72px; padding:0 7px; text-align:center; appearance:textfield; }
 .table-pagination-page-input::-webkit-inner-spin-button,.table-pagination-page-input::-webkit-outer-spin-button { margin:0; appearance:none; }
 .table-pagination-size-form select { min-width:60px; padding:0 22px 0 9px; }
 .table-pagination-divider { width:1px; height:22px; background:var(--elite-border,#ded9d6); margin:0 4px; }

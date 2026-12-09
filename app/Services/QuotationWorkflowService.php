@@ -100,6 +100,15 @@ final class QuotationWorkflowService
                 if (! $user->hasPermission('mboq.items.create') || ! $user->hasPermission('quotations.override_rate')) {
                     throw ValidationException::withMessages(["lines.$index" => 'Saving a custom line as an MBOQ item requires item-create and quotation rate-override permissions.']);
                 }
+                // Older or concurrently submitted editor state may contain the selected category name
+                // without its ID. Resolve that selection before rejecting the custom line.
+                if (! filled($line['category_id'] ?? null) && filled($line['category_name'] ?? null)) {
+                    $categoryName = mb_strtolower(trim((string) $line['category_name']));
+                    $line['category_id'] = \App\Models\MboqCategory::query()
+                        ->where('is_active', true)
+                        ->whereRaw('LOWER(name) = ?', [$categoryName])
+                        ->value('id');
+                }
                 if (! filled($line['category_id'] ?? null)) {
                     throw ValidationException::withMessages(["lines.$index.category_id" => 'Choose a category for each custom item before saving the quotation.']);
                 }

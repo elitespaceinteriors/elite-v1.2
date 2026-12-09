@@ -123,6 +123,57 @@ class QuotationWorkflowTest extends TestCase
         self::assertSame('submitted', $revision->review_status);
     }
 
+    public function test_selected_custom_line_category_is_carried_into_the_committed_catalog_item(): void
+    {
+        $category = MboqCategory::query()->firstOrFail();
+        $component = Livewire::actingAs($this->creator)->test(\App\Livewire\QuotationEditor::class)
+            ->set('payload.client_id', $this->client->id)
+            ->set('payload.lines', [[
+                'mboq_item_id' => null,
+                'category_id' => null,
+                'category_name' => '',
+                'title' => 'Synthetic custom quotation line',
+                'description' => 'Synthetic line specification',
+                'quantity' => '1.00',
+                'selling_rate' => '125.00',
+                'custom_values' => [],
+                'custom_images' => [],
+            ]])
+            ->set('payload.lines.0.category_id', (string) $category->id)
+            ->assertSet('payload.lines.0.category_name', $category->name)
+            ->set('completionMode', 'completed')
+            ->call('saveQuotation')
+            ->assertHasNoErrors()
+            ->assertRedirect();
+
+        $createdItem = MboqItem::query()->where('title', 'Synthetic custom quotation line')->firstOrFail();
+        self::assertSame($category->id, $createdItem->category_id);
+    }
+
+    public function test_custom_line_category_name_recovers_a_missing_category_id_when_submitting(): void
+    {
+        $category = MboqCategory::query()->firstOrFail();
+        $draft = $this->drafts->create($this->creator);
+        $payload = $this->drafts->emptyPayload();
+        $payload['client_id'] = $this->client->id;
+        $payload['lines'] = [[
+            'mboq_item_id' => null,
+            'category_id' => null,
+            'category_name' => $category->name,
+            'title' => 'Synthetic recovered category line',
+            'description' => 'Synthetic line specification',
+            'quantity' => '1.00',
+            'selling_rate' => '125.00',
+        ]];
+        $draft = $this->drafts->save($this->creator, $draft, $draft->lock_version, $payload);
+
+        $revision = $this->workflow->commitDraft($this->creator, $draft, $draft->lock_version);
+
+        $createdItem = MboqItem::query()->where('title', 'Synthetic recovered category line')->firstOrFail();
+        self::assertSame($category->id, $createdItem->category_id);
+        self::assertSame($createdItem->id, $revision->lines()->firstOrFail()->mboq_item_id);
+    }
+
     public function test_quotation_create_reopens_the_last_accessible_draft_without_creating_another(): void
     {
         $draft = $this->drafts->create($this->creator);

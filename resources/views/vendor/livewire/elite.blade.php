@@ -12,7 +12,7 @@
     <div class="table-pagination-summary" style="display:flex;align-items:center;gap:12px;white-space:nowrap">
         <div class="table-pagination-page-form" style="display:flex;align-items:center;gap:7px;margin:0">
             <span>Page</span>
-            <input class="table-pagination-page-input" type="number" min="1" max="{{ $last }}" value="{{ $current }}" aria-label="Current page" x-data="{ page: {{ $current }} }" x-model="page" x-on:keydown.enter.prevent="$wire.gotoPage(Math.min({{ $last }}, Math.max(1, Number(page) || 1)), '{{ $pageName }}')" x-on:change="$wire.gotoPage(Math.min({{ $last }}, Math.max(1, Number(page) || 1)), '{{ $pageName }}')" onfocus="this.select()" style="width:56px;height:32px;padding:0 5px;border:1px solid #ded9d6;border-radius:7px;background:#fff;color:#202124;text-align:center;font:inherit;box-sizing:border-box">
+            <input class="table-pagination-page-input" type="number" min="1" max="{{ $last }}" value="{{ $current }}" aria-label="Current page" x-data="{ page: {{ $current }} }" x-model="page" x-on:keydown.enter.prevent="$wire.gotoPage(Math.min({{ $last }}, Math.max(1, Number(page) || 1)), '{{ $pageName }}')" x-on:change="$wire.gotoPage(Math.min({{ $last }}, Math.max(1, Number(page) || 1)), '{{ $pageName }}')" onfocus="this.select()" style="width:72px;height:32px;padding:0 7px;border:1px solid #ded9d6;border-radius:7px;background:#fff;color:#202124;text-align:center;font:inherit;box-sizing:border-box">
             <span>of {{ $last }}</span>
             <button type="button" class="sr-only" wire:click="gotoPage({{ $current }}, '{{ $pageName }}')">Go to page</button>
         </div>

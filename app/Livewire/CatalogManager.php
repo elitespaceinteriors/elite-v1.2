@@ -82,7 +82,8 @@ class CatalogManager extends Component
         Gate::authorize('mboq.rates.edit');
         abort_unless($this->itemId, 404);
         $item = MboqItem::active()->findOrFail($this->itemId);
-        $this->rateUpdateValue = (string) ($item->approvedSellingRate() ?? '');
+        $approvedRate = $item->approvedSellingRate();
+        $this->rateUpdateValue = $approvedRate !== null ? number_format((float) $approvedRate, 2, '.', '') : '';
         $this->rateEffectiveDate = now()->toDateString();
         $this->rateReason = '';
         $this->rateUpdateOpen = true;
@@ -102,13 +103,14 @@ class CatalogManager extends Component
         abort_unless($this->itemId, 404);
         $data = $this->validate([
             'rateUpdateValue' => ['required', 'numeric', 'min:0', 'decimal:0,2', 'max:99999999999999.99'],
-            'rateEffectiveDate' => ['nullable', 'date'],
+            'rateEffectiveDate' => ['required', 'date'],
             'rateReason' => ['required', 'string', 'max:2000'],
         ]);
         $item = MboqItem::active()->findOrFail($this->itemId);
-        $catalog->proposeReviewedRate($item, (string) $data['rateUpdateValue'], null, $data['rateEffectiveDate'] ?: null, trim($data['rateReason']));
+        Gate::authorize('mboq.rates.approve');
+        $catalog->approveReviewedRateImmediately($item, (string) $data['rateUpdateValue'], (string) $data['rateEffectiveDate'], trim($data['rateReason']));
         $this->rateUpdateOpen = false;
-        $this->notice = 'Rate update submitted for approval.';
+        $this->notice = 'Rate updated and approved.';
     }
 
     public function updated(string $property): void
