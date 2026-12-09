@@ -12,7 +12,7 @@ class PermissionRoleSeeder extends Seeder
     public function run(): void
     {
         foreach (PermissionCatalog::all() as $key => $details) {
-            Permission::query()->firstOrCreate(['key' => $key], $details);
+            Permission::query()->updateOrCreate(['key' => $key], $details);
         }
 
         foreach ([

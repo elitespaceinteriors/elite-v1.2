@@ -52,8 +52,8 @@ class QuotationLineInlineEditor extends Component
             'lines.*.title' => ['required', 'string', 'max:240'],
             'lines.*.description' => ['nullable', 'string', 'max:10000'],
             'lines.*.unit_name' => ['nullable', 'string', 'max:40'],
-            'lines.*.quantity' => ['required', 'numeric', 'gt:0', 'decimal:0,4'],
-            'lines.*.selling_rate' => ['required', 'numeric', 'gte:0', 'decimal:0,4'],
+            'lines.*.quantity' => ['required', 'numeric', 'gt:0', 'decimal:0,2'],
+            'lines.*.selling_rate' => ['required', 'numeric', 'gte:0', 'decimal:0,2'],
         ]);
         $expectedIds = $revision->lines->pluck('id')->map(fn ($id): int => (int) $id)->sort()->values()->all();
         $submittedIds = collect($data['lines'])->pluck('source_line_id')->map(fn ($id): int => (int) $id)->sort()->values()->all();

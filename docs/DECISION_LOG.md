@@ -1,5 +1,12 @@
 # Decision log
 
+## D-025 — v1.3.5 permission registry and decimal input precision
+
+- **Decision:** Add the catalog-reference view and data import/export permissions through a normal forward migration as well as the first-install seeder. Restrict newly submitted quotation quantities, rates, tax percentages, MBOQ imported rates, and reviewed/historical rate proposals to at most two decimal places. Keep existing stored decimal precision intact; display formatting remains two decimal places.
+- **Reason:** Existing installations upgraded with `migrate` did not receive permission rows that were only registered by the seeder, leaving the controls unavailable. UI steps alone did not prevent API payloads with four decimal places.
+- **Rollback:** The migration keeps the permission rows on rollback so any role assignments or user overrides are not silently destroyed.
+- **State:** Migration applied to the approved synthetic local database; browser confirmed permission controls are present. Automated PHP tests remain unverified because PHPUnit cannot read the existing vendor bootstrap from the E: workspace under WAMP PHP, although PHP can require the file directly.
+
 ## D-023 — Quotation ownership and sharing
 
 - **Decision:** Ordinary users see drafts they authored and committed quotation families they created. `quotations.view_all` grants all saved quotations; creator/admin-managed family shares grant scoped view or edit access. An explicit view-only share prevents mutation even when the user has other quotation workflow permissions.

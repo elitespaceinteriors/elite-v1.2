@@ -97,6 +97,17 @@ class PermissionResolverTest extends TestCase
         $this->assertTrue($role->fresh()->permissions()->whereKey($permission->id)->exists());
     }
 
+    public function test_categories_and_transfer_permissions_are_registered_and_granted_to_super_administrator(): void
+    {
+        $this->seed(\Database\Seeders\PermissionRoleSeeder::class);
+
+        $role = Role::query()->where('is_super_admin', true)->firstOrFail();
+        foreach (['mboq.catalog_reference.view', 'data.import', 'data.export'] as $key) {
+            $permission = Permission::query()->where('key', $key)->firstOrFail();
+            $this->assertTrue($role->permissions()->whereKey($permission->id)->exists(), $key);
+        }
+    }
+
     public function test_permission_grid_uses_one_snapshot_and_refreshes_after_invalidation(): void
     {
         $user = $this->activeUser();

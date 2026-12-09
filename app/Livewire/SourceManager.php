@@ -36,7 +36,7 @@ class SourceManager extends Component
             'sourceDate' => ['nullable', 'date'],
             'notes' => ['nullable', 'string', 'max:4000'],
             'itemId' => ['required', 'integer', 'exists:mboq_items,id'],
-            'proposedRate' => ['nullable', 'numeric', 'min:0', 'decimal:0,4', 'max:99999999999999.9999'],
+            'proposedRate' => ['nullable', 'numeric', 'min:0', 'decimal:0,2', 'max:99999999999999.99'],
         ]);
         DB::transaction(function () use ($data): void {
             $source = ItemSource::query()->create([

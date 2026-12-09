@@ -82,7 +82,7 @@ final class CsvTransferController extends Controller
                 'category_slug' => ['nullable', 'string', 'max:140', 'exists:mboq_categories,slug,is_active,1'],
                 'unit_code' => ['nullable', 'string', 'max:24', 'exists:billing_units,code,is_active,1'],
                 'internal_notes' => ['nullable', 'string', 'max:5000'],
-                'proposed_rate' => ['nullable', 'numeric', 'min:0', 'decimal:0,4', 'max:99999999999999.9999'],
+                'proposed_rate' => ['nullable', 'numeric', 'min:0', 'decimal:0,2', 'max:99999999999999.99'],
             ]);
             $sourceCode = filled($data['item_code'] ?? null) ? trim($data['item_code']) : null;
             if ($sourceCode !== null && isset($processedItemCodes[$sourceCode])) return false;

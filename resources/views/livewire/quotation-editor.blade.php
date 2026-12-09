@@ -1,9 +1,9 @@
-<div x-data @input.debounce.2000ms="if ($event.target.type !== 'file') $wire.autosave()" @change.debounce.700ms="$wire.autosave()" class="min-w-0 space-y-5">
+<div x-data @focusout.debounce.800ms="if ($event.target.type !== 'file') $wire.autosave()" class="min-w-0 space-y-5">
     <header class="flex flex-wrap items-start justify-between gap-4">
         <div>
             <p class="text-xs uppercase tracking-wide text-slate-500">Quotations / Working draft</p>
             <h1 class="mt-1 text-xl font-semibold text-slate-900">Prepare quotation</h1>
-            <p class="mt-1 text-sm text-slate-600">Draft number: <strong class="font-semibold text-slate-800">{{ $draftNumber ?? 'Assigning…' }}</strong> · Changes save automatically after a short pause.</p>
+            <p class="mt-1 text-sm text-slate-600">Draft number: <strong class="font-semibold text-slate-800">{{ $draftNumber ?? 'Assigning…' }}</strong> · Changes save after you leave a field.</p>
         </div>
         <div class="flex items-center gap-3">
             <p role="status" aria-live="polite" class="text-sm {{ $saveState === 'Saved' ? 'text-emerald-700' : 'text-amber-700' }}"><strong>{{ $saveState }}</strong> <span>{{ $saveMessage }}</span></p>

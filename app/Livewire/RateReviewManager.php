@@ -33,7 +33,7 @@ class RateReviewManager extends Component
         Gate::authorize('mboq.rates.edit');
         $data = $this->validate([
             'selectedItemId' => ['required', 'integer', 'exists:mboq_items,id'],
-            'rate' => ['required', 'numeric', 'min:0', 'decimal:0,4', 'max:99999999999999.9999'],
+            'rate' => ['required', 'numeric', 'min:0', 'decimal:0,2', 'max:99999999999999.99'],
             'sourceId' => ['nullable', 'integer', 'exists:item_sources,id'],
             'effectiveDate' => ['nullable', 'date'],
             'reason' => ['required', 'string', 'max:2000'],
@@ -57,7 +57,7 @@ class RateReviewManager extends Component
         Gate::authorize('mboq.rates.edit');
         $data = $this->validate([
             'selectedItemId' => ['required', 'integer', 'exists:mboq_items,id'],
-            'historicalRate' => ['required', 'numeric', 'min:0', 'decimal:0,4', 'max:99999999999999.9999'],
+            'historicalRate' => ['required', 'numeric', 'min:0', 'decimal:0,2', 'max:99999999999999.99'],
             'historicalSourceId' => ['nullable', 'integer', 'exists:item_sources,id'],
             'historicalDate' => ['nullable', 'date'],
             'historicalReason' => ['nullable', 'string', 'max:2000'],

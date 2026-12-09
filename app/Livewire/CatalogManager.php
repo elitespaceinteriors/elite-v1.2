@@ -99,7 +99,7 @@ class CatalogManager extends Component
         Gate::authorize('mboq.rates.edit');
         abort_unless($this->itemId, 404);
         $data = $this->validate([
-            'rateUpdateValue' => ['required', 'numeric', 'min:0', 'decimal:0,4', 'max:99999999999999.9999'],
+            'rateUpdateValue' => ['required', 'numeric', 'min:0', 'decimal:0,2', 'max:99999999999999.99'],
             'rateEffectiveDate' => ['nullable', 'date'],
             'rateReason' => ['required', 'string', 'max:2000'],
         ]);
@@ -181,7 +181,7 @@ class CatalogManager extends Component
             $rules[$field] = $fieldRules;
         }
         if (auth()->user()?->hasPermission('mboq.rates.edit')) {
-            $rules['initial_rate'] = ['nullable', 'numeric', 'min:0', 'decimal:0,4', 'max:99999999999999.9999'];
+            $rules['initial_rate'] = ['nullable', 'numeric', 'min:0', 'decimal:0,2', 'max:99999999999999.99'];
         } elseif (filled($this->initial_rate)) {
             abort(403);
         }
@@ -313,8 +313,8 @@ class CatalogManager extends Component
             'targetDraftId' => ['required', 'integer'],
             'quotationLineTitle' => ['required', 'string', 'max:240'],
             'quotationLineDescription' => ['nullable', 'string', 'max:10000'],
-            'quotationLineQuantity' => ['required', 'numeric', 'gt:0', 'decimal:0,4'],
-            'quotationLineRate' => ['nullable', 'numeric', 'gte:0', 'decimal:0,4'],
+            'quotationLineQuantity' => ['required', 'numeric', 'gt:0', 'decimal:0,2'],
+            'quotationLineRate' => ['nullable', 'numeric', 'gte:0', 'decimal:0,2'],
         ]);
         $draft = $this->availableQuotationDrafts()->firstWhere('id', (int) $validated['targetDraftId']);
         abort_unless($draft instanceof QuotationDraft, 404);

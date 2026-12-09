@@ -37,7 +37,7 @@
             @endforeach
             <p class="help-text" style="grid-column:1/-1">Item code is assigned automatically from the selected category and sequence when you save.</p>
             @if(! $editingId && auth()->user()->hasPermission('mboq.rates.edit'))
-                <label class="field"><span class="field-label">Initial selling rate</span><input class="input" type="number" min="0" max="99999999999999.9999" step="0.0001" wire:model="initial_rate" inputmode="decimal" placeholder="Optional">@error('initial_rate')<span class="field-error">{{ $message }}</span>@enderror<span class="help-text">Submitted for rate review; it will not be approved automatically.</span></label>
+                <label class="field"><span class="field-label">Initial selling rate</span><input class="input" type="number" min="0" max="99999999999999.99" step="0.01" wire:model="initial_rate" inputmode="decimal" placeholder="Optional">@error('initial_rate')<span class="field-error">{{ $message }}</span>@enderror<span class="help-text">Submitted for rate review; it will not be approved automatically.</span></label>
             @endif
         </div>
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px"><button type="button" class="ui-button button button-quiet" wire:click="$set('editing', false)">Cancel</button><button class="ui-button button button-primary" type="submit">Save item</button></div>
