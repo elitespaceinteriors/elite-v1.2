@@ -459,6 +459,10 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--elite-burgundy
    compact navigation narrower than the legacy full-width sidebar override. */
 .sidebar.sidebar-compact { width: 64px; }
 .app-shell:has(.sidebar.sidebar-compact) > .app-main { margin-left: 64px; }
+.sidebar.sidebar-compact .brand { position: relative; height: 82px; justify-content: center; padding: 4px 4px 34px; }
+.sidebar.sidebar-compact .brand-logo { width: 44px; height: 26px; object-position: center; }
+.sidebar.sidebar-compact .sidebar-toggle { top: 49px; right: 20px; width: 24px; height: 24px; display: grid; place-items: center; padding: 0; }
+.sidebar.sidebar-compact .nav-list { margin-top: 14px; }
 
 /* Tailwind utilities are layered; these legacy primary links need the same
    high-contrast foreground as the shared application button component. */

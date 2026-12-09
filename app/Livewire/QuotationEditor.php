@@ -76,9 +76,32 @@ class QuotationEditor extends Component
         $this->payload = $draft->payload ?: app(QuotationDraftService::class)->emptyPayload();
         $this->payload['lines'] ??= [];
         $this->payload['custom_columns'] ??= [];
+        $this->hydrateLineReferences();
         $this->customValues = $this->payload['custom_fields'] ?? [];
         $this->selectedTemplateId = isset($this->payload['commercial_template_id']) ? (int) $this->payload['commercial_template_id'] : null;
         $this->clientSearch = Client::query()->whereKey($this->payload['client_id'] ?? null)->value('company_name') ?? '';
+    }
+
+    private function hydrateLineReferences(): void
+    {
+        $itemIds = collect($this->payload['lines'])->pluck('mboq_item_id')->filter()->map(fn ($id): int => (int) $id)->unique();
+        $items = $itemIds->isEmpty() ? collect() : MboqItem::query()->with(['category', 'unit'])->whereIn('id', $itemIds)->get()->keyBy('id');
+        $categories = MboqCategory::query()->where('is_active', true)->get(['id', 'name']);
+        $units = BillingUnit::query()->where('is_active', true)->get(['id', 'code', 'label']);
+        foreach ($this->payload['lines'] as &$line) {
+            $item = isset($line['mboq_item_id']) ? $items->get((int) $line['mboq_item_id']) : null;
+            if ($item) {
+                $line['category_id'] ??= $item->category_id;
+                $line['unit_id'] ??= $item->unit_id;
+            }
+            if (empty($line['category_id']) && filled($line['category_name'] ?? null)) {
+                $line['category_id'] = $categories->first(fn ($category): bool => mb_strtolower($category->name) === mb_strtolower($line['category_name']))?->id;
+            }
+            if (empty($line['unit_id']) && filled($line['unit_name'] ?? null)) {
+                $line['unit_id'] = $units->first(fn ($unit): bool => mb_strtolower($unit->label) === mb_strtolower($line['unit_name']) || mb_strtolower($unit->code) === mb_strtolower($line['unit_name']))?->id;
+            }
+        }
+        unset($line);
     }
 
     public function updatedPayload(mixed $value = null, ?string $key = null): void
@@ -108,6 +131,16 @@ class QuotationEditor extends Component
     public function updatedCatalogSearch(): void
     {
         $this->resetPage('catalogPage');
+    }
+
+    public function goToCatalogPage(int $page): void
+    {
+        $lastPage = MboqItem::query()->whereNull('archived_at')->when(trim($this->catalogSearch) !== '', function ($query): void {
+            $term = trim($this->catalogSearch);
+            $query->where(fn ($match) => $match->where('item_code', 'like', '%'.$term.'%')->orWhere('title', 'like', '%'.$term.'%')->orWhere('description', 'like', '%'.$term.'%'));
+        })->count();
+        $lastPage = max(1, (int) ceil($lastPage / 8));
+        $this->setPage(max(1, min($page, $lastPage)), 'catalogPage');
     }
 
     public function toggleCatalogItemDetails(int $itemId): void
@@ -158,8 +191,10 @@ class QuotationEditor extends Component
             'category_description' => $item->category?->description,
             'unit_name' => $item->unit?->name ?? $item->unit?->symbol,
             'rate_approval_status' => $item->approval_status,
-            'quantity' => '1.0000',
-            'selling_rate' => (string) ($approvedRate ?? $item->historical_rate ?? ''),
+            'quantity' => '1.00',
+            'selling_rate' => $approvedRate !== null || $item->historical_rate !== null
+                ? number_format((float) ($approvedRate ?? $item->historical_rate), 2, '.', '')
+                : '',
             'custom_values' => [],
             'custom_images' => [],
         ];
@@ -169,7 +204,8 @@ class QuotationEditor extends Component
     public function addCustomLine(): void
     {
         if (! auth()->user()->hasPermission('quotations.override_rate')) throw new AuthorizationException('Custom lines require quotation rate override permission.');
-        $this->payload['lines'][] = ['mboq_item_id' => null, 'category_id' => null, 'unit_id' => null, 'item_code' => null, 'title' => '', 'description' => '', 'category_name' => '', 'category_description' => null, 'unit_name' => '', 'rate_approval_status' => 'custom', 'quantity' => '1.0000', 'selling_rate' => null, 'custom_values' => [], 'custom_images' => []];
+        if (! auth()->user()->hasPermission('mboq.items.create')) throw new AuthorizationException('Creating custom quotation lines also requires permission to create MBOQ items.');
+        $this->payload['lines'][] = ['mboq_item_id' => null, 'category_id' => null, 'unit_id' => null, 'item_code' => null, 'title' => '', 'description' => '', 'category_name' => '', 'category_description' => null, 'unit_name' => '', 'rate_approval_status' => 'custom', 'quantity' => '1.00', 'selling_rate' => null, 'custom_values' => [], 'custom_images' => []];
         $this->autosave();
     }
 
@@ -218,6 +254,16 @@ class QuotationEditor extends Component
         }
         $this->payload['lines'][$lineIndex]['custom_images'][$columnIndex] = $path;
         $this->customImage = null;
+        $this->autosave();
+    }
+
+    public function removeCustomImage(int $lineIndex, int $columnIndex): void
+    {
+        $this->authorizeDraftEdit();
+        $path = $this->payload['lines'][$lineIndex]['custom_images'][$columnIndex] ?? null;
+        $prefix = 'private/quotation-drafts/'.$this->draftId.'/';
+        if (is_string($path) && str_starts_with($path, $prefix)) Storage::disk('local')->delete($path);
+        unset($this->payload['lines'][$lineIndex]['custom_images'][$columnIndex]);
         $this->autosave();
     }
 

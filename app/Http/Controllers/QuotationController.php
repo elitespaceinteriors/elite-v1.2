@@ -151,6 +151,15 @@ class QuotationController extends Controller
         return $pdf->download($filename);
     }
 
+    public function draftImage(int $draftId, int $line, int $column, QuotationAccessService $access): Response
+    {
+        $draft = QuotationDraft::query()->whereNull('committed_revision_id')->findOrFail($draftId);
+        $access->assertMayViewDraft(auth()->user(), $draft);
+        $path = $draft->payload['lines'][$line]['custom_images'][$column] ?? null;
+        abort_unless(is_string($path) && str_starts_with($path, 'private/quotation-drafts/'.$draft->id.'/') && Storage::disk('local')->exists($path), 404);
+        return Storage::disk('local')->response($path, null, ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
     public function addMember(Request $request, QuotationRevision $revision, QuotationAccessService $access): RedirectResponse
     {
         $access->assertMayManageMembers(auth()->user(), (int) $revision->quotation_family_id);
@@ -185,6 +194,19 @@ class QuotationController extends Controller
         $data = $request->validate(['reason' => ['nullable', 'string', 'max:500']]);
         $draft = $drafts->revise(auth()->user(), $revision, $data['reason'] ?? null);
         return redirect()->route('quotations.draft', $draft->id);
+    }
+
+    public function duplicate(QuotationRevision $revision, QuotationDraftService $drafts): RedirectResponse
+    {
+        $draft = $drafts->duplicate(auth()->user(), $revision);
+        return redirect()->route('quotations.draft', $draft->id)->with('status', 'Quotation duplicated as a new working draft.');
+    }
+
+    public function duplicateDraft(int $draftId, QuotationDraftService $drafts): RedirectResponse
+    {
+        $source = QuotationDraft::query()->whereNull('committed_revision_id')->findOrFail($draftId);
+        $draft = $drafts->duplicateDraft(auth()->user(), $source);
+        return redirect()->route('quotations.draft', $draft->id)->with('status', 'Working draft duplicated.');
     }
 
     public function submit(QuotationRevision $revision, QuotationWorkflowService $workflow): RedirectResponse

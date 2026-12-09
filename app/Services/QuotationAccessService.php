@@ -58,6 +58,16 @@ final class QuotationAccessService
         throw new AuthorizationException('You may not edit this draft.');
     }
 
+    public function assertMayViewDraft(User $user, QuotationDraft $draft): void
+    {
+        $familyAccess = $draft->quotation_family_id ? $this->familyAccess($user, $draft->quotation_family_id) : null;
+        if ($familyAccess !== null) return;
+        if ($user->hasPermission('quotations.view_all') || $user->hasPermission('quotations.edit_all')) return;
+        if ((int) $draft->created_by === (int) $user->id && ($user->hasPermission('quotations.view_own') || $user->hasPermission('quotations.edit_own'))) return;
+        if ($user->hasPermission('quotations.view_own') && $draft->quotation_family_id && $this->isFamilyOwner($user, $draft->quotation_family_id)) return;
+        throw new AuthorizationException('You may not view this draft.');
+    }
+
     public function assertMayModifyRevision(User $user, QuotationRevision $revision): void
     {
         if ($this->familyAccess($user, $revision->quotation_family_id) === 'view') {

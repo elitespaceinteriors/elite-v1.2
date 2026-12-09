@@ -1,3 +1,12 @@
+## v1.3.5 — 2026-12-09
+
+- Added permission-controlled Categories & units access and data import/export access; removed Categories & units from the sidebar while retaining the catalog shortcut.
+- Reduced quotation editor autosave interruption, added category and billing-unit selectors for lines, and create pending MBOQ records for custom lines when quotations are committed. Item rates remain pending until quotation approval.
+- Added quotation duplication for saved revisions and working drafts, draggable/renamable custom columns, direct image upload previews and removal, expanded item specifications, and a reviewable rate update modal.
+- Limited default quantity, rate, tax, and quotation document display precision to two decimals without rewriting existing approved rate-history records.
+- Fixed collapsed sidebar logo/toggle spacing.
+- No build generated; local-only changes.
+
 ## v1.3.4 — 2026-12-08
 
 - Standardized application text buttons and button-style links with the shared `ui-button` class and 13px label token; icon-only controls retain symbol sizing.

@@ -51,9 +51,14 @@ class CatalogManager extends Component
     /** @var array<string, mixed> */
     public array $customValues = [];
     public ?int $itemId = null;
+    public ?int $expandedSpecificationId = null;
     public string $notice = '';
     public bool $addToQuotationOpen = false;
     public bool $bulkAddToQuotationOpen = false;
+    public bool $rateUpdateOpen = false;
+    public string $rateUpdateValue = '';
+    public string $rateEffectiveDate = '';
+    public string $rateReason = '';
     public ?int $addToQuotationItemId = null;
     public string $targetDraftId = '';
     public string $quotationLineTitle = '';
@@ -68,6 +73,40 @@ class CatalogManager extends Component
             abort_unless(auth()->user()->hasPermission('mboq.items.view'), 403);
             abort_unless(MboqItem::active()->whereKey($itemId)->exists(), 404);
         }
+    }
+
+    public function openRateUpdateModal(): void
+    {
+        Gate::authorize('mboq.rates.edit');
+        abort_unless($this->itemId, 404);
+        $item = MboqItem::active()->findOrFail($this->itemId);
+        $this->rateUpdateValue = (string) ($item->approvedSellingRate() ?? '');
+        $this->rateEffectiveDate = now()->toDateString();
+        $this->rateReason = '';
+        $this->rateUpdateOpen = true;
+        $this->resetValidation(['rateUpdateValue', 'rateEffectiveDate', 'rateReason']);
+    }
+
+    public function toggleFullSpecification(int $itemId): void
+    {
+        abort_unless(auth()->user()->hasPermission('mboq.items.view'), 403);
+        abort_unless(MboqItem::active()->whereKey($itemId)->exists(), 404);
+        $this->expandedSpecificationId = $this->expandedSpecificationId === $itemId ? null : $itemId;
+    }
+
+    public function submitRateUpdate(MboqCatalogService $catalog): void
+    {
+        Gate::authorize('mboq.rates.edit');
+        abort_unless($this->itemId, 404);
+        $data = $this->validate([
+            'rateUpdateValue' => ['required', 'numeric', 'min:0', 'decimal:0,4', 'max:99999999999999.9999'],
+            'rateEffectiveDate' => ['nullable', 'date'],
+            'rateReason' => ['required', 'string', 'max:2000'],
+        ]);
+        $item = MboqItem::active()->findOrFail($this->itemId);
+        $catalog->proposeReviewedRate($item, (string) $data['rateUpdateValue'], null, $data['rateEffectiveDate'] ?: null, trim($data['rateReason']));
+        $this->rateUpdateOpen = false;
+        $this->notice = 'Rate update submitted for approval.';
     }
 
     public function updated(string $property): void
@@ -311,7 +350,7 @@ class CatalogManager extends Component
         $user = auth()->user();
         return QuotationDraft::query()->whereNull('committed_revision_id')
             ->where('created_by', $user->id)
-            ->with('client')->orderByDesc('updated_at')->limit(100)->get();
+            ->with(['client', 'family', 'sourceRevision.family'])->orderByDesc('updated_at')->limit(100)->get();
     }
 
     public function selectVisiblePage(): void

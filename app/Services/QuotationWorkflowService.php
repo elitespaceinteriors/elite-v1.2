@@ -95,6 +95,30 @@ final class QuotationWorkflowService
                 }
             }
             $payload = Validator::make($payload, $quotationRules)->validate();
+            foreach ($payload['lines'] as $index => &$line) {
+                if (! empty($line['mboq_item_id'])) continue;
+                if (! $user->hasPermission('mboq.items.create') || ! $user->hasPermission('quotations.override_rate')) {
+                    throw ValidationException::withMessages(["lines.$index" => 'Saving a custom line as an MBOQ item requires item-create and quotation rate-override permissions.']);
+                }
+                if (! filled($line['category_id'] ?? null)) {
+                    throw ValidationException::withMessages(["lines.$index.category_id" => 'Choose a category for each custom item before saving the quotation.']);
+                }
+                $category = \App\Models\MboqCategory::query()->where('is_active', true)->find($line['category_id']);
+                if (! $category) throw ValidationException::withMessages(["lines.$index.category_id" => 'Choose an active category for this custom item.']);
+                $unit = filled($line['unit_id'] ?? null) ? \App\Models\BillingUnit::query()->where('is_active', true)->find($line['unit_id']) : null;
+                $item = app(MboqCatalogService::class)->saveItem([
+                    'title' => $line['title'], 'description' => $line['description'] ?? null,
+                    'category_id' => $category->id, 'unit_id' => $unit?->id,
+                    'internal_notes' => 'Created from quotation '.$locked->family?->quotation_number.'; rate pending quotation approval.',
+                ]);
+                $line['mboq_item_id'] = $item->id;
+                $line['item_code'] = $item->item_code;
+                $line['category_name'] = $category->name;
+                $line['category_description'] = $category->description;
+                $line['unit_name'] = $unit?->label ?? $unit?->code ?? '';
+                $line['rate_approval_status'] = 'pending';
+            }
+            unset($line);
             $client = Client::query()->findOrFail($locked->client_id);
             $calc = $this->calculator->calculate($payload['lines'], (string) ($payload['tax_percent'] ?? '0'));
 
@@ -340,15 +364,15 @@ final class QuotationWorkflowService
         if ($status === 'Submitted' && $revision->review_status !== 'approved') {
             throw ValidationException::withMessages(['status' => 'Internal approval is required before commercial issue.']);
         }
-        if ($status === 'Negotiating' && ! in_array($currentStatus, ['Submitted', 'Negotiating'], true)) {
-            throw ValidationException::withMessages(['status' => 'A quotation must be issued before it can be marked as negotiating.']);
+        if ($status === 'Negotiating' && ! in_array($currentStatus, ['Prepared', 'Submitted', 'Negotiating'], true)) {
+            throw ValidationException::withMessages(['status' => 'A quotation must be prepared or issued before it can be marked as negotiating.']);
         }
         $order = ['Prepared' => 0, 'Submitted' => 1, 'Negotiating' => 2];
         $isReopening = isset($order[$currentStatus], $order[$status]) && $order[$status] < $order[$currentStatus];
         if (($status === 'Other' || $isReopening) && trim((string) $remark) === '') {
             throw ValidationException::withMessages(['remark' => 'Enter a remark for this exceptional or reopening status change.']);
         }
-        if ($status === 'Submitted' && $revision->has_unapproved_rates && (bool) app(SettingsService::class)->get('commercial.require_approved_rates_for_issue')) {
+        if (in_array($status, ['Submitted', 'Negotiating'], true) && $revision->has_unapproved_rates && (bool) app(SettingsService::class)->get('commercial.require_approved_rates_for_issue')) {
             throw ValidationException::withMessages(['status' => 'The current commercial policy requires approved rates before a quotation can be issued.']);
         }
     }

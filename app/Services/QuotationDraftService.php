@@ -148,6 +148,113 @@ final class QuotationDraftService
         return $draft->refresh();
     }
 
+    public function duplicate(User $user, QuotationRevision $source): QuotationDraft
+    {
+        $this->access->assertMayView($user, $source);
+        $this->access->assertMayCreate($user);
+        abort_if($source->committed_at === null, 404);
+        $source->loadMissing(['family.numberSeries', 'lines.customValues']);
+        $columns = $source->customColumns()->orderBy('display_order')->get();
+        $payload = [
+            'client_id' => $source->client_id, 'project_name' => $source->project_name,
+            'location' => $source->location, 'subject' => $source->subject, 'reference' => $source->reference,
+            'tax_percent' => (string) $source->tax_percent, 'terms' => $source->terms,
+            'inclusions' => $source->inclusions, 'exclusions' => $source->exclusions,
+            'commercial_template_id' => $source->commercial_template_id,
+            'commercial_template_snapshot' => $source->commercial_template_snapshot,
+            'series_name' => $source->family->numberSeries?->series_name ?? 'standard',
+            'internal_notes' => $source->internal_notes, 'custom_fields' => $source->custom_fields ?? [],
+            'lines' => $source->lines->map(function ($line) use ($columns): array {
+                $customValues = [];
+                $customImages = [];
+                foreach ($line->customValues as $value) {
+                    $columnIndex = $columns->search(fn ($column): bool => (int) $column->id === (int) $value->quotation_custom_column_id);
+                    if ($columnIndex === false) continue;
+                    if ($value->text_value !== null) $customValues[$columnIndex] = $value->text_value;
+                    if ($value->private_image_path) $customImages[$columnIndex] = $value->private_image_path;
+                }
+                return [
+                    'mboq_item_id' => $line->mboq_item_id, 'item_code' => $line->item_code,
+                    'title' => $line->title, 'description' => $line->description,
+                    'category_name' => $line->category_name, 'category_description' => $line->category_description,
+                    'unit_name' => $line->unit_name, 'quantity' => (string) $line->quantity,
+                    'selling_rate' => (string) $line->selling_rate, 'rate_approval_status' => $line->rate_approval_status,
+                    'custom_values' => $customValues, 'custom_images' => $customImages,
+                ];
+            })->all(),
+            'custom_columns' => $columns->map(fn ($column): array => ['label' => $column->label, 'value_type' => $column->value_type])->all(),
+        ];
+
+        $draft = DB::transaction(function () use ($user, $payload, $source): QuotationDraft {
+            $allocation = app(QuotationNumberingService::class)->allocate($payload['series_name']);
+            $family = \App\Models\QuotationFamily::query()->create([
+                'quotation_number' => $allocation['quotation_number'],
+                'quotation_number_series_id' => $allocation['series_id'],
+                'created_by' => $user->id,
+            ]);
+
+            return QuotationDraft::query()->create([
+                'created_by' => $user->id, 'quotation_family_id' => $family->id,
+                'client_id' => $source->client_id, 'payload' => $payload,
+                'lock_version' => 1, 'last_saved_at' => now(),
+            ]);
+        });
+        foreach ($payload['lines'] as $lineIndex => &$line) {
+            foreach ($line['custom_images'] as $columnIndex => $oldPath) {
+                if (! Storage::disk('local')->exists($oldPath)) { unset($line['custom_images'][$columnIndex]); continue; }
+                $extension = strtolower(pathinfo($oldPath, PATHINFO_EXTENSION));
+                $newPath = 'private/quotation-drafts/'.$draft->id.'/'.Str::uuid()->toString().'.'.$extension;
+                if (Storage::disk('local')->copy($oldPath, $newPath)) $line['custom_images'][$columnIndex] = $newPath;
+                else unset($line['custom_images'][$columnIndex]);
+            }
+        }
+        unset($line);
+        $draft->forceFill(['payload' => $payload])->save();
+        return $draft->refresh();
+    }
+
+    public function duplicateDraft(User $user, QuotationDraft $source): QuotationDraft
+    {
+        $this->access->assertMayViewDraft($user, $source);
+        $this->access->assertMayCreate($user);
+        abort_if($source->committed_revision_id !== null, 404);
+        $payload = $source->payload ?: $this->emptyPayload();
+        $payload['lines'] ??= [];
+        $seriesName = $payload['series_name'] ?? 'standard';
+        $copy = DB::transaction(function () use ($user, $source, $payload, $seriesName): QuotationDraft {
+            $locked = QuotationDraft::query()->lockForUpdate()->findOrFail($source->id);
+            $this->access->assertMayViewDraft($user, $locked);
+            abort_if($locked->committed_revision_id !== null, 404);
+            $allocation = app(QuotationNumberingService::class)->allocate($seriesName);
+            $family = \App\Models\QuotationFamily::query()->create([
+                'quotation_number' => $allocation['quotation_number'],
+                'quotation_number_series_id' => $allocation['series_id'],
+                'created_by' => $user->id,
+                'client_id' => $payload['client_id'] ?? null,
+            ]);
+            return QuotationDraft::query()->create([
+                'created_by' => $user->id, 'quotation_family_id' => $family->id,
+                'client_id' => $payload['client_id'] ?? null, 'payload' => $payload,
+                'lock_version' => 1, 'last_saved_at' => now(),
+            ]);
+        });
+        foreach ($payload['lines'] as &$line) {
+            foreach (($line['custom_images'] ?? []) as $columnIndex => $oldPath) {
+                if (! is_string($oldPath) || ! str_starts_with($oldPath, 'private/quotation-drafts/'.$source->id.'/') || ! Storage::disk('local')->exists($oldPath)) {
+                    unset($line['custom_images'][$columnIndex]);
+                    continue;
+                }
+                $extension = strtolower(pathinfo($oldPath, PATHINFO_EXTENSION)) ?: 'jpg';
+                $newPath = 'private/quotation-drafts/'.$copy->id.'/'.Str::uuid()->toString().'.'.$extension;
+                if (Storage::disk('local')->copy($oldPath, $newPath)) $line['custom_images'][$columnIndex] = $newPath;
+                else unset($line['custom_images'][$columnIndex]);
+            }
+        }
+        unset($line);
+        $copy->forceFill(['payload' => $payload])->save();
+        return $copy->refresh();
+    }
+
     /** @param array<string, mixed> $payload */
     public function save(User $user, QuotationDraft $draft, int $expectedVersion, array $payload): QuotationDraft
     {
@@ -235,6 +342,8 @@ final class QuotationDraftService
             'lines.*.description' => ['nullable', 'string', 'max:10000'],
             'lines.*.category_name' => ['nullable', 'string', 'max:120'],
             'lines.*.category_description' => ['nullable', 'string', 'max:10000'],
+            'lines.*.category_id' => ['nullable', 'integer', 'exists:mboq_categories,id'],
+            'lines.*.unit_id' => ['nullable', 'integer', 'exists:billing_units,id'],
             'lines.*.unit_name' => ['nullable', 'string', 'max:40'],
             'lines.*.rate_approval_status' => ['nullable', 'string', 'max:24'],
             'lines.*.quantity' => ['nullable', 'numeric', 'gt:0', 'decimal:0,4'],
