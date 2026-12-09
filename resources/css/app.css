@@ -353,6 +353,7 @@ body, .app-body { background: var(--elite-surface); color: var(--elite-ink); fon
     .mboq-catalog-table .mboq-select-column { width: 5%; }
     .mboq-catalog-table .mboq-specification-column { width: 40%; }
     .quotation-catalog-table .quotation-catalog-specification { width: 40%; }
+    .revision-catalog-add-column { position: sticky; right: 0; }
 }
 @media (max-width: 1023px) {
     .fit-workspace-table { min-width: 720px; }

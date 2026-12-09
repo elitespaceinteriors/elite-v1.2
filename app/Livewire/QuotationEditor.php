@@ -44,6 +44,7 @@ class QuotationEditor extends Component
     public string $saveState = 'Saved';
     public string $saveMessage = '';
     public string $completionMode = 'pending';
+    public bool $showSubmitConfirmation = false;
     public ?int $selectedTemplateId = null;
     public $customImage;
 
@@ -78,6 +79,10 @@ class QuotationEditor extends Component
         session(['quotation.last_opened_draft_id' => $draft->id]);
         $this->lockVersion = $draft->lock_version;
         $this->payload = $draft->payload ?: app(QuotationDraftService::class)->emptyPayload();
+        if ($draft->sourceRevision?->review_status === 'returned') {
+            // Returned quotations reopen as editable corrections, ready for an explicit resubmission.
+            $this->completionMode = 'completed';
+        }
         $this->payload['lines'] ??= [];
         $this->payload['custom_columns'] ??= [];
         $this->hydrateLineReferences();
@@ -423,7 +428,31 @@ class QuotationEditor extends Component
 
     public function saveQuotation(): mixed
     {
-        return $this->completionMode === 'completed' ? $this->submitQuotation() : $this->saveAsDraft();
+        if ($this->completionMode === 'completed') {
+            $this->showSubmitConfirmation = true;
+
+            return null;
+        }
+
+        return $this->saveAsDraft();
+    }
+
+    public function cancelSubmitConfirmation(): void
+    {
+        $this->showSubmitConfirmation = false;
+    }
+
+    public function confirmSubmitQuotation(): mixed
+    {
+        if ($this->completionMode !== 'completed') {
+            $this->showSubmitConfirmation = false;
+
+            return null;
+        }
+
+        $this->showSubmitConfirmation = false;
+
+        return $this->submitQuotation();
     }
 
     public function saveAsDraft(): mixed

@@ -116,7 +116,16 @@ class QuotationWorkflowTest extends TestCase
         $component->call('saveQuotation')->assertHasNoErrors();
         self::assertNull(QuotationDraft::query()->findOrFail($draftId)->committed_revision_id);
 
-        $component->set('completionMode', 'completed')->call('saveQuotation')->assertRedirect();
+        $component->set('completionMode', 'completed')->call('saveQuotation')
+            ->assertSet('showSubmitConfirmation', true)
+            ->assertSee('Would you really like to submit for review?');
+        self::assertNull(QuotationDraft::query()->findOrFail($draftId)->committed_revision_id);
+
+        $component->call('cancelSubmitConfirmation')->assertSet('showSubmitConfirmation', false);
+        self::assertNull(QuotationDraft::query()->findOrFail($draftId)->committed_revision_id);
+
+        $component->call('saveQuotation')->assertSet('showSubmitConfirmation', true)
+            ->call('confirmSubmitQuotation')->assertRedirect();
         $revision = QuotationRevision::query()->whereHas('family', fn ($query) => $query->where('client_id', $this->client->id))->firstOrFail();
         $component->assertRedirect(route('quotations.show', $revision));
         self::assertSame($revision->id, QuotationDraft::query()->findOrFail($draftId)->committed_revision_id);
@@ -143,6 +152,8 @@ class QuotationWorkflowTest extends TestCase
             ->assertSet('payload.lines.0.category_name', $category->name)
             ->set('completionMode', 'completed')
             ->call('saveQuotation')
+            ->assertSet('showSubmitConfirmation', true)
+            ->call('confirmSubmitQuotation')
             ->assertHasNoErrors()
             ->assertRedirect();
 
@@ -172,6 +183,61 @@ class QuotationWorkflowTest extends TestCase
         $createdItem = MboqItem::query()->where('title', 'Synthetic recovered category line')->firstOrFail();
         self::assertSame($category->id, $createdItem->category_id);
         self::assertSame($createdItem->id, $revision->lines()->firstOrFail()->mboq_item_id);
+    }
+
+    public function test_returned_quotation_line_editor_updates_the_current_quotation_in_place(): void
+    {
+        [, $revision] = $this->commitDraft();
+        $revision->forceFill(['review_status' => 'returned'])->save();
+        $category = MboqCategory::query()->firstOrFail();
+        $revisionNumber = $revision->revision_number;
+        $familyRevisionCount = $revision->family->revisions()->count();
+
+        $component = Livewire::actingAs($this->creator)->test(\App\Livewire\QuotationLineInlineEditor::class, ['revision' => $revision])
+            ->assertSet('editing', false)
+            ->assertDontSee('wire:click="openCatalogModal"', false)
+            ->assertDontSee('wire:click="addLine"', false)
+            ->call('startEditing')
+            ->assertSee('wire:click="openCatalogModal"', false)
+            ->assertSee('wire:click="addLine"', false)
+            ->call('openCatalogModal')
+            ->call('addCatalogItem', $this->item->id)
+            ->assertSet('showCatalogModal', false)
+            ->call('addLine')
+            ->set('lines.0.title', 'Updated synthetic desk')
+            ->set('lines.2.title', 'Synthetic added custom line')
+            ->set('lines.2.description', 'Synthetic custom specification')
+            ->set('lines.2.category_id', (string) $category->id)
+            ->set('lines.2.unit_id', (string) $this->item->unit_id)
+            ->set('lines.2.selling_rate', '75.00')
+            ->call('saveChanges')
+            ->assertHasNoErrors()
+            ->assertSet('editing', false);
+
+        $revision->refresh()->load('lines');
+        self::assertSame($revisionNumber, $revision->revision_number);
+        self::assertSame('returned', $revision->review_status);
+        self::assertSame($familyRevisionCount, $revision->family->revisions()->count());
+        self::assertSame('Updated synthetic desk', $revision->lines->firstOrFail()->title);
+        self::assertCount(3, $revision->lines);
+        self::assertSame(0, QuotationDraft::query()->where('source_revision_id', $revision->id)->whereNull('committed_revision_id')->count());
+        $createdItem = MboqItem::query()->where('title', 'Synthetic added custom line')->firstOrFail();
+        self::assertSame($category->id, $createdItem->category_id);
+        self::assertSame('pending', $createdItem->approval_status);
+        self::assertSame($createdItem->id, $revision->lines()->where('title', 'Synthetic added custom line')->value('mboq_item_id'));
+    }
+
+    public function test_draft_delete_selection_deletes_only_editable_uncommitted_drafts(): void
+    {
+        $first = $this->drafts->create($this->creator);
+        $second = $this->drafts->create($this->creator);
+
+        $this->post(route('quotations.drafts.delete-selected'), ['draft_ids' => [$first->id, $second->id]])
+            ->assertRedirect()
+            ->assertSessionHas('status', 'Selected draft quotations deleted.');
+
+        self::assertDatabaseMissing('quotation_drafts', ['id' => $first->id]);
+        self::assertDatabaseMissing('quotation_drafts', ['id' => $second->id]);
     }
 
     public function test_quotation_create_reopens_the_last_accessible_draft_without_creating_another(): void

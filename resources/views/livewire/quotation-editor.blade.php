@@ -175,4 +175,17 @@
             <button type="button" wire:click="saveQuotation" wire:loading.attr="disabled" class="ui-button mt-4 h-10 w-full rounded bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-60">{{ $completionMode === 'completed' ? 'Submit for Review' : 'Save Draft' }}</button>
         </aside>
     </div>
+
+    @if ($showSubmitConfirmation)
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 px-4 py-6" role="presentation">
+            <section role="dialog" aria-modal="true" aria-labelledby="submit-confirmation-title" class="w-full max-w-md rounded-lg bg-white p-6 shadow-xl">
+                <h2 id="submit-confirmation-title" class="text-lg font-semibold text-slate-900">Submit quotation for review?</h2>
+                <p class="mt-2 text-sm text-slate-600">Would you really like to submit for review?</p>
+                <div class="mt-6 flex justify-end gap-2">
+                    <button type="button" wire:click="cancelSubmitConfirmation" class="ui-button h-9 rounded border border-slate-300 px-4 text-sm font-medium hover:bg-slate-50">Cancel</button>
+                    <x-ui-button wire:click="confirmSubmitQuotation" wire:loading.attr="disabled">Confirm</x-ui-button>
+                </div>
+            </section>
+        </div>
+    @endif
 </div>
