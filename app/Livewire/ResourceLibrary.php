@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Models\ResourceDocument;
 use App\Services\AuditLogger;
+use App\Support\TablePagination;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -20,6 +21,8 @@ class ResourceLibrary extends Component
 
     public string $search = '';
     public string $categoryFilter = '';
+    #[\Livewire\Attributes\Url(as: 'per_page', except: 10)]
+    public int $perPage = 10;
     public bool $showForm = false;
     public ?int $editingId = null;
     public string $name = '';
@@ -30,6 +33,17 @@ class ResourceLibrary extends Component
 
     public function updatingSearch(): void
     {
+        $this->resetPage();
+    }
+
+    public function updatedCategoryFilter(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedPerPage(): void
+    {
+        $this->perPage = TablePagination::normalize($this->perPage);
         $this->resetPage();
     }
 
@@ -154,7 +168,7 @@ class ResourceLibrary extends Component
         }
 
         return view('livewire.resource-library', [
-            'resources' => $query->paginate(20),
+            'resources' => $query->paginate(TablePagination::normalize($this->perPage)),
             'categories' => ResourceDocument::query()->where('is_active', true)->distinct()->orderBy('category')->pluck('category'),
         ])->layout('components.layouts.app', ['title' => 'Resources']);
     }

@@ -6,6 +6,7 @@ use App\Models\PurchaseOrder;
 use App\Models\QuotationRevision;
 use App\Services\PurchaseOrderService;
 use App\Services\QuotationAccessService;
+use App\Support\TablePagination;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,7 +29,7 @@ class PurchaseOrderController extends Controller
                 ->orWhereHas('client', fn ($client) => $client->where('company_name', 'like', '%'.$term.'%'))
                 ->orWhereHas('revision.family', fn ($family) => $family->where('quotation_number', 'like', '%'.$term.'%')));
         }
-        return response()->view('purchase-orders.index', ['purchaseOrders' => $query->latest('received_date')->paginate(25)->withQueryString()]);
+        return response()->view('purchase-orders.index', ['purchaseOrders' => $query->latest('received_date')->paginate(TablePagination::fromRequest($request))->withQueryString()]);
     }
 
     public function store(Request $request, QuotationRevision $revision, PurchaseOrderService $orders, QuotationAccessService $access): RedirectResponse

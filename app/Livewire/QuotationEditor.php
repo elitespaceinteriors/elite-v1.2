@@ -12,6 +12,7 @@ use App\Models\CommercialTemplate;
 use App\Models\QuotationNumberSeries;
 use App\Services\QuotationDraftService;
 use App\Services\QuotationWorkflowService;
+use App\Support\TablePagination;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
@@ -36,6 +37,8 @@ class QuotationEditor extends Component
     public array $payload = [];
     public array $customValues = [];
     public string $catalogSearch = '';
+    #[\Livewire\Attributes\Url(as: 'per_page', except: 10)]
+    public int $perPage = 10;
     public ?int $expandedCatalogItemId = null;
     public string $clientSearch = '';
     public string $saveState = 'Saved';
@@ -133,13 +136,19 @@ class QuotationEditor extends Component
         $this->resetPage('catalogPage');
     }
 
+    public function updatedPerPage(): void
+    {
+        $this->perPage = TablePagination::normalize($this->perPage);
+        $this->resetPage('catalogPage');
+    }
+
     public function goToCatalogPage(int $page): void
     {
         $lastPage = MboqItem::query()->whereNull('archived_at')->when(trim($this->catalogSearch) !== '', function ($query): void {
             $term = trim($this->catalogSearch);
             $query->where(fn ($match) => $match->where('item_code', 'like', '%'.$term.'%')->orWhere('title', 'like', '%'.$term.'%')->orWhere('description', 'like', '%'.$term.'%'));
         })->count();
-        $lastPage = max(1, (int) ceil($lastPage / 8));
+        $lastPage = max(1, (int) ceil($lastPage / TablePagination::normalize($this->perPage)));
         $this->setPage(max(1, min($page, $lastPage)), 'catalogPage');
     }
 
@@ -479,7 +488,7 @@ class QuotationEditor extends Component
             'formFields' => app(\App\Services\ModuleConfigurationService::class)->formFields('quotations'),
             'commercialTemplates' => CommercialTemplate::query()->where('is_active', true)->orderByDesc('is_default')->orderBy('name')->get(),
             'numberSeries' => QuotationNumberSeries::query()->where('is_active', true)->orderBy('series_name')->get(),
-            'catalogItems' => $items->with(['category', 'unit', 'latestApprovedRate'])->orderBy('item_code')->paginate(8, ['*'], 'catalogPage'),
+            'catalogItems' => $items->with(['category', 'unit', 'latestApprovedRate'])->orderBy('item_code')->paginate(TablePagination::normalize($this->perPage), ['*'], 'catalogPage'),
             'totals' => $preview,
             'lineAmounts' => $lineAmounts,
             'hasUnapprovedRates' => $hasUnapprovedRates,

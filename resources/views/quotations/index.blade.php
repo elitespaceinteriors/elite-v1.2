@@ -6,6 +6,7 @@
     </header>
     <div class="rounded-md border border-slate-200 bg-white">
         <form method="GET" class="flex flex-wrap gap-2 border-b border-slate-200 p-4">
+            <input type="hidden" name="per_page" value="{{ request('per_page', 10) }}">
             <label class="sr-only" for="quotation-search">Search quotations</label><input id="quotation-search" name="q" value="{{ request('q') }}" placeholder="Search number, client, or subject" class="h-9 w-80 rounded border-slate-300 text-sm">
             @if ($mode === 'saved')<label class="sr-only" for="commercial-status">Commercial status</label><select id="commercial-status" name="status" class="h-9 rounded border-slate-300 text-sm"><option value="">All statuses</option>@foreach (['Prepared','Submitted','Negotiating','PO Received','Other'] as $status)<option value="{{ $status }}" @selected(request('status') === $status)>{{ $status }}</option>@endforeach</select>@endif
             @if ($mode === 'drafts')

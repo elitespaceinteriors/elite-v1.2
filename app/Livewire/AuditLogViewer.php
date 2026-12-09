@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Models\AuditEvent;
+use App\Support\TablePagination;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -15,6 +16,10 @@ class AuditLogViewer extends Component
     public string $action = '';
     public string $from = '';
     public string $to = '';
+    #[\Livewire\Attributes\Url(as: 'per_page', except: 10)]
+    public int $perPage = 10;
+
+    public function updatedPerPage(): void { $this->perPage = TablePagination::normalize($this->perPage); $this->resetPage(); }
 
     public function updatedSearch(): void { $this->resetPage(); }
     public function updatedAction(): void { $this->resetPage(); }
@@ -33,7 +38,7 @@ class AuditLogViewer extends Component
             ->when($this->action !== '', fn ($query) => $query->where('action', $this->action))
             ->when($this->from !== '', fn ($query) => $query->whereDate('created_at', '>=', $this->from))
             ->when($this->to !== '', fn ($query) => $query->whereDate('created_at', '<=', $this->to))
-            ->latest('created_at')->latest('id')->paginate(25);
+            ->latest('created_at')->latest('id')->paginate(TablePagination::normalize($this->perPage));
 
         return view('livewire.audit-log-viewer', [
             'events' => $events,

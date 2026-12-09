@@ -33,6 +33,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        config(['livewire.pagination_theme' => 'elite']);
+        \Illuminate\Pagination\Paginator::defaultView('pagination.elite');
         Event::listen(CacheFailedOver::class, RecordRedisCacheFailure::class);
         Mail::extend('operations-suppressed', static fn () => new SuppressedMailTransport());
         Mail::extend('operations-smtp-pinned', static fn (array $config) => app(PinnedSmtpTransportFactory::class)->create($config));

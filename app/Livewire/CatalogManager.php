@@ -11,6 +11,7 @@ use App\Services\QuotationAccessService;
 use App\Services\ModuleConfigurationService;
 use App\Services\CatalogCodeGenerator;
 use App\Services\MboqCatalogService;
+use App\Support\TablePagination;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -36,7 +37,8 @@ class CatalogManager extends Component
     public string $approvalFilter = '';
     public string $sort = 'item_code';
     public string $direction = 'asc';
-    public int $perPage = 25;
+    #[\Livewire\Attributes\Url(as: 'per_page', except: 10)]
+    public int $perPage = 10;
     public bool $editing = false;
     /** @var list<int> */
     public array $selectedItemIds = [];
@@ -418,7 +420,8 @@ class CatalogManager extends Component
             $query->orderBy($sort, $direction);
         }
 
-        return $query->paginate(min(max($this->perPage, 10), 100));
+        $this->perPage = TablePagination::normalize($this->perPage);
+        return $query->paginate($this->perPage);
     }
 
     public function render(): mixed

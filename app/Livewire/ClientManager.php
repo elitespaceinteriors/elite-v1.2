@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Models\Client;
 use App\Services\ClientDirectoryService;
 use App\Services\ModuleConfigurationService;
+use App\Support\TablePagination;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
@@ -16,6 +17,8 @@ class ClientManager extends Component
 
     public string $search = '';
     public string $status = 'active';
+    #[\Livewire\Attributes\Url(as: 'per_page', except: 10)]
+    public int $perPage = 10;
     public bool $editing = false;
     public ?int $editingId = null;
     public string $company_name = '';
@@ -30,6 +33,16 @@ class ClientManager extends Component
     /** @var list<array{id:int,name:string,gstin:?string}> */
     public array $duplicateCandidates = [];
     public string $notice = '';
+
+    public function updatedPerPage(): void
+    {
+        $this->perPage = TablePagination::normalize($this->perPage);
+        $this->resetPage();
+    }
+
+    public function updatedSearch(): void { $this->resetPage(); }
+
+    public function updatedStatus(): void { $this->resetPage(); }
 
     public function updatedCompanyName(ClientDirectoryService $directory): void
     {
@@ -138,7 +151,7 @@ class ClientManager extends Component
                     $where->where('company_name', 'like', $needle)->orWhere('gstin', 'like', $needle)
                         ->orWhereHas('contacts', fn ($contacts) => $contacts->where('name', 'like', $needle)->orWhere('email', 'like', $needle));
                 });
-            })->orderBy('company_name')->paginate(25);
+            })->orderBy('company_name')->paginate(TablePagination::normalize($this->perPage));
         return view('livewire.client-manager', ['clients' => $clients, 'formFields' => app(ModuleConfigurationService::class)->formFields('clients')])->layout('components.layouts.app', ['title' => 'Clients']);
     }
 

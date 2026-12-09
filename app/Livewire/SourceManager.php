@@ -6,6 +6,7 @@ use App\Models\ItemSource;
 use App\Models\MboqItem;
 use App\Models\SourceReviewRecord;
 use App\Services\MboqCatalogService;
+use App\Support\TablePagination;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
@@ -25,6 +26,14 @@ class SourceManager extends Component
     public string $statusFilter = 'pending';
     public string $search = '';
     public string $notice = '';
+    #[\Livewire\Attributes\Url(as: 'per_page', except: 10)]
+    public int $perPage = 10;
+
+    public function updatedPerPage(): void { $this->perPage = TablePagination::normalize($this->perPage); $this->resetPage(); }
+
+    public function updatedSearch(): void { $this->resetPage(); }
+
+    public function updatedStatusFilter(): void { $this->resetPage(); }
 
     public function createSource(): void
     {
@@ -92,7 +101,7 @@ class SourceManager extends Component
                     $search->whereHas('source', fn ($sources) => $sources->where('name', 'like', $needle)->orWhere('reference', 'like', $needle))
                         ->orWhereHas('item', fn ($items) => $items->where('item_code', 'like', $needle)->orWhere('title', 'like', $needle));
                 });
-            })->latest()->paginate(20);
+            })->latest()->paginate(TablePagination::normalize($this->perPage));
         return view('livewire.source-manager', [
             'reviews' => $reviews,
             'canViewRates' => $canViewRates,

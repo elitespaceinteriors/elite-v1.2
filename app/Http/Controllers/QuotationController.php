@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\QuotationAccessService;
 use App\Services\QuotationDraftService;
 use App\Services\QuotationWorkflowService;
+use App\Support\TablePagination;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -43,7 +44,7 @@ class QuotationController extends Controller
                 ->orWhereHas('client', fn ($client) => $client->where('company_name', 'like', '%'.$term.'%')));
         }
         if ($request->filled('status')) $query->where('commercial_status', $request->query('status'));
-        return response()->view('quotations.index', ['mode' => 'saved', 'records' => $query->orderByDesc('committed_at')->paginate(25)->withQueryString()]);
+        return response()->view('quotations.index', ['mode' => 'saved', 'records' => $query->orderByDesc('committed_at')->paginate(TablePagination::fromRequest($request))->withQueryString()]);
     }
 
     public function drafts(Request $request): Response
@@ -74,7 +75,7 @@ class QuotationController extends Controller
         if (($filters['client'] ?? null) === 'missing') $query->whereNull('client_id');
         if (in_array($filters['saved'] ?? null, ['7', '30', '90'], true)) $query->where('updated_at', '>=', now()->subDays((int) $filters['saved']));
 
-        $records = $query->latest('updated_at')->paginate(25)->withQueryString();
+        $records = $query->latest('updated_at')->paginate(TablePagination::fromRequest($request))->withQueryString();
         $records->load(['family', 'sourceRevision.family']);
 
         return response()->view('quotations.index', ['mode' => 'drafts', 'records' => $records]);

@@ -10,6 +10,7 @@ use App\Services\ClientDirectoryService;
 use App\Services\CsvTransferService;
 use App\Services\DataTransferWizardService;
 use App\Services\MboqCatalogService;
+use App\Support\TablePagination;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -36,6 +37,8 @@ final class DataManagement extends Component
     public string $mode = 'import';
     public string $moduleKey = 'mboq_items';
     public int $step = 1;
+    #[\Livewire\Attributes\Url(as: 'per_page', except: 10)]
+    public int $perPage = 10;
     public $upload = null;
     public string $sourceFileName = '';
     public int $sourceFileSize = 0;
@@ -81,6 +84,12 @@ final class DataManagement extends Component
         }
         $this->runToken = (string) Str::uuid();
         $this->resetExportOptions($transfers, auth()->user());
+    }
+
+    public function updatedPerPage(): void
+    {
+        $this->perPage = TablePagination::normalize($this->perPage);
+        $this->resetPage();
     }
 
     public function updatedUpload(): void
@@ -645,7 +654,7 @@ final class DataManagement extends Component
         if (in_array($this->historyDirection, ['import', 'export'], true)) $query->where('direction', $this->historyDirection);
         if ($this->historyModule !== 'all' && in_array($this->historyModule, $moduleKeys, true)) $query->where('module_key', $this->historyModule);
         if (filled($this->historySearch)) $query->where('file_name', 'like', '%'.str_replace(['%', '_'], ['\\%', '\\_'], $this->historySearch).'%');
-        return $query->latest('created_at')->paginate(10);
+        return $query->latest('created_at')->paginate(TablePagination::normalize($this->perPage));
     }
 
     private function filteredPreviewRows(): array
