@@ -1,4 +1,4 @@
-<div class="min-w-0 space-y-5">
+<div x-data @input.debounce.1400ms="if ($event.target.type !== 'file') $wire.autosave()" @change.debounce.150ms="$wire.autosave()" class="min-w-0 space-y-5">
     <header class="flex flex-wrap items-start justify-between gap-4">
         <div>
             <p class="text-xs uppercase tracking-wide text-slate-500">Quotations / Working draft</p>
@@ -43,13 +43,13 @@
                             <label wire:key="quotation-custom-field-{{ $fieldId }}" class="text-sm text-slate-700 {{ in_array($field['type'], ['textarea'], true) ? 'sm:col-span-2 lg:col-span-3' : '' }}">
                                 {{ $field['label'] }}{{ $field['required'] ? ' *' : '' }}
                                 @if ($field['type'] === 'textarea')
-                                    <textarea wire:model.live.debounce.700ms="customValues.{{ $fieldId }}" rows="2" class="mt-1 block w-full rounded border-slate-300 text-sm"></textarea>
+                                    <textarea wire:model="customValues.{{ $fieldId }}" rows="2" class="mt-1 block w-full rounded border-slate-300 text-sm"></textarea>
                                 @elseif ($field['type'] === 'select')
-                                    <select wire:model.live="customValues.{{ $fieldId }}" class="mt-1 block h-9 w-full rounded border-slate-300 text-sm"><option value="">Choose…</option>@foreach ($field['options'] as $option)<option value="{{ $option }}">{{ $option }}</option>@endforeach</select>
+                                    <select wire:model="customValues.{{ $fieldId }}" class="mt-1 block h-9 w-full rounded border-slate-300 text-sm"><option value="">Choose…</option>@foreach ($field['options'] as $option)<option value="{{ $option }}">{{ $option }}</option>@endforeach</select>
                                 @elseif ($field['type'] === 'checkbox')
-                                    <span class="mt-2 flex items-center gap-2"><input type="checkbox" wire:model.live="customValues.{{ $fieldId }}" class="rounded border-slate-300"><span class="text-xs">Yes</span></span>
+                                    <span class="mt-2 flex items-center gap-2"><input type="checkbox" wire:model="customValues.{{ $fieldId }}" class="rounded border-slate-300"><span class="text-xs">Yes</span></span>
                                 @else
-                                    <input type="{{ in_array($field['type'], ['number', 'date'], true) ? $field['type'] : 'text' }}" wire:model.live.debounce.700ms="customValues.{{ $fieldId }}" class="mt-1 block h-9 w-full rounded border-slate-300 text-sm">
+                                    <input type="{{ in_array($field['type'], ['number', 'date'], true) ? $field['type'] : 'text' }}" wire:model="customValues.{{ $fieldId }}" class="mt-1 block h-9 w-full rounded border-slate-300 text-sm">
                                 @endif
                                 @error('customValues.'.$fieldId)<span class="mt-1 block text-xs text-rose-700">{{ $message }}</span>@enderror
                             </label>
@@ -63,16 +63,16 @@
                             @if ($property)
                                 <label wire:key="quotation-field-{{ $fieldId }}" class="text-sm text-slate-700 {{ $field['type'] === 'textarea' ? 'sm:col-span-2 lg:col-span-3' : '' }}">{{ $field['label'] }}{{ $field['required'] ? ' *' : '' }}
                                     @if ($field['type'] === 'textarea')
-                                        <textarea wire:model.live.debounce.700ms="payload.{{ $property }}" rows="{{ $fieldId === 'terms' ? 3 : 2 }}" class="mt-1 block w-full rounded border-slate-300 text-sm"></textarea>
+                                        <textarea wire:model="payload.{{ $property }}" rows="{{ $fieldId === 'terms' ? 3 : 2 }}" class="mt-1 block w-full rounded border-slate-300 text-sm"></textarea>
                                     @else
-                                        <input type="text" wire:model.live.debounce.700ms="payload.{{ $property }}" maxlength="{{ $fieldId === 'project_name' || $fieldId === 'location' ? 180 : 240 }}" @required($field['required']) class="mt-1 block h-9 w-full rounded border-slate-300 text-sm">
+                                        <input type="text" wire:model="payload.{{ $property }}" maxlength="{{ $fieldId === 'project_name' || $fieldId === 'location' ? 180 : 240 }}" @required($field['required']) class="mt-1 block h-9 w-full rounded border-slate-300 text-sm">
                                     @endif
                                     @error($property)<span class="mt-1 block text-xs text-rose-700">{{ $message }}</span>@enderror
                                 </label>
                             @endif
                         @endif
                     @endforeach
-                    <label class="text-sm text-slate-700">Tax %<input type="number" min="0" max="100" step="0.0001" wire:model.live.debounce.700ms="payload.tax_percent" class="mt-1 block h-9 w-full rounded border-slate-300 text-sm"></label>
+                    <label class="text-sm text-slate-700">Tax %<input type="number" min="0" max="100" step="0.0001" wire:model="payload.tax_percent" class="mt-1 block h-9 w-full rounded border-slate-300 text-sm"></label>
                     <label class="text-sm text-slate-700">Number series<select wire:model.change="payload.series_name" class="mt-1 block h-9 w-full rounded border-slate-300 text-sm">@foreach ($numberSeries as $numberingSeries)<option value="{{ $numberingSeries->series_name }}">{{ $numberingSeries->display_prefix }} · {{ $numberingSeries->series_name }}</option>@endforeach</select></label>
                     <label class="text-sm text-slate-700">Commercial template<select wire:model.change="selectedTemplateId" class="mt-1 block h-9 w-full rounded border-slate-300 text-sm"><option value="">No template</option>@foreach ($commercialTemplates as $template)<option value="{{ $template->id }}">{{ $template->name }}{{ $template->is_default ? ' (default)' : '' }}</option>@endforeach</select></label>
                 </div>
@@ -81,7 +81,7 @@
             <section class="rounded-md border border-slate-200 bg-white">
                 <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4">
                     <div><h2 class="text-base font-semibold text-slate-900">Quotation lines</h2><p class="mt-1 text-xs text-slate-500">Rates and amounts are recalculated on the server when saved.</p></div>
-                    <div class="flex flex-wrap gap-2"><button type="button" wire:click="addCustomLine" class="ui-button h-9 rounded border border-slate-300 px-3 text-sm font-medium text-slate-800 hover:bg-slate-50">Add custom line</button><button type="button" @click="$dispatch('open-custom-column-modal')" class="ui-button h-9 rounded border border-slate-300 px-3 text-sm font-medium text-slate-800 hover:bg-slate-50">Add column</button></div>
+                    <div class="flex flex-wrap gap-2"><button type="button" wire:click="addCustomLine" class="ui-button h-9 rounded border border-slate-300 px-3 text-sm font-medium text-slate-800 hover:bg-slate-50">Add Line</button><button type="button" @click="$dispatch('open-custom-column-modal')" class="ui-button h-9 rounded border border-slate-300 px-3 text-sm font-medium text-slate-800 hover:bg-slate-50">Add column</button></div>
                 </div>
                 <div class="overflow-x-auto fit-workspace-scroll">
                     <table x-data="{ dragging: null }" class="fit-workspace-table w-full border-collapse text-sm">
@@ -96,16 +96,16 @@
                                 @php($line = $entry['line']) @php($index = $entry['index'])
                                 <tr wire:key="quote-line-{{ $index }}" class="align-top" x-on:dragover.prevent x-on:drop.prevent="if(dragging !== null){ $wire.reorderLines(dragging, {{ $index }}); dragging = null; }">
                                     <td class="w-10 px-2 py-2 text-center"><button type="button" draggable="true" x-on:dragstart.stop="dragging={{ $index }}" x-on:dragend="dragging=null" aria-label="Drag to reorder line" title="Drag to reorder" class="ui-button cursor-grab select-none rounded px-1 text-xl leading-none text-slate-400 hover:text-slate-700">⠿</button></td>
-                                    <td class="w-48 px-3 py-2"><div class="font-medium text-slate-900">{{ $line['item_code'] ?? 'Custom' }}</div><input aria-label="Item title" wire:model.live.debounce.700ms="payload.lines.{{ $index }}.title" class="mt-1 block w-full rounded border-slate-300 text-sm" maxlength="240"><div class="mt-1 text-xs {{ ($line['rate_approval_status'] ?? 'custom') === 'approved' ? 'text-emerald-700' : 'text-amber-700' }}">{{ ucfirst($line['rate_approval_status'] ?? 'custom') }} rate</div></td>
-                                    <td class="w-60 px-3 py-2"><textarea aria-label="Line description" wire:model.live.debounce.700ms="payload.lines.{{ $index }}.description" rows="2" class="block w-full rounded border-slate-300 text-sm"></textarea></td>
-                                    <td class="w-24 px-3 py-2"><input aria-label="Unit" wire:model.live.debounce.700ms="payload.lines.{{ $index }}.unit_name" class="block w-full rounded border-slate-300 text-sm"></td>
-                                    <td class="w-28 px-3 py-2"><input aria-label="Quantity" type="number" min="0.0001" step="0.0001" wire:model.live.debounce.700ms="payload.lines.{{ $index }}.quantity" class="block w-full rounded border-slate-300 text-right text-sm"></td>
-                                    <td class="w-32 px-3 py-2"><input aria-label="Selling rate" type="number" min="0" step="0.0001" wire:model.live.debounce.700ms="payload.lines.{{ $index }}.selling_rate" class="block w-full rounded border-slate-300 text-right text-sm"></td>
+                                    <td class="w-48 px-3 py-2"><div class="font-medium text-slate-900">{{ $line['item_code'] ?? 'Custom' }}</div><input aria-label="Item title" wire:model="payload.lines.{{ $index }}.title" class="mt-1 block w-full rounded border-slate-300 text-sm" maxlength="240"><div class="mt-1 text-xs {{ ($line['rate_approval_status'] ?? 'custom') === 'approved' ? 'text-emerald-700' : 'text-amber-700' }}">{{ ucfirst($line['rate_approval_status'] ?? 'custom') }} rate</div></td>
+                                    <td class="w-60 px-3 py-2"><textarea aria-label="Line description" wire:model="payload.lines.{{ $index }}.description" rows="2" class="block w-full rounded border-slate-300 text-sm"></textarea></td>
+                                    <td class="w-24 px-3 py-2"><input aria-label="Unit" wire:model="payload.lines.{{ $index }}.unit_name" class="block w-full rounded border-slate-300 text-sm"></td>
+                                    <td class="w-28 px-3 py-2"><input aria-label="Quantity" type="number" min="0.0001" step="0.0001" wire:model="payload.lines.{{ $index }}.quantity" class="block w-full rounded border-slate-300 text-right text-sm"></td>
+                                    <td class="w-32 px-3 py-2"><input aria-label="Selling rate" type="number" min="0" step="0.0001" wire:model="payload.lines.{{ $index }}.selling_rate" class="block w-full rounded border-slate-300 text-right text-sm"></td>
                                     <td class="whitespace-nowrap px-3 py-3 text-right tabular-nums">{{ $lineAmounts[$index] ?? '—' }}</td>
                                     @foreach ($payload['custom_columns'] as $colIndex => $column)
                                         <td class="min-w-40 px-3 py-2">
                                             @if ($column['value_type'] === 'text')
-                                                <input aria-label="{{ $column['label'] }}" wire:model.live.debounce.700ms="payload.lines.{{ $index }}.custom_values.{{ $colIndex }}" class="block w-full rounded border-slate-300 text-sm">
+                                                <input aria-label="{{ $column['label'] }}" wire:model="payload.lines.{{ $index }}.custom_values.{{ $colIndex }}" class="block w-full rounded border-slate-300 text-sm">
                                             @else
                                                 <input aria-label="Upload {{ $column['label'] }} image" type="file" wire:model="customImage" accept="image/jpeg,image/png,image/webp" class="block w-full text-xs">
                                                 <button type="button" wire:click="uploadCustomImage({{ $index }}, {{ $colIndex }})" class="ui-button mt-1 text-xs text-brand underline">Attach image</button>
@@ -133,7 +133,7 @@
                     </div>
                 </div>
                 @if (count($payload['custom_columns']))
-                    <div class="space-y-2 border-t border-slate-200 p-4"><h3 class="text-sm font-semibold">Custom columns</h3>@foreach ($payload['custom_columns'] as $colIndex => $column)<div wire:key="custom-column-{{ $colIndex }}" class="flex flex-wrap items-center gap-2"><input aria-label="Custom column label" wire:model.live.debounce.700ms="payload.custom_columns.{{ $colIndex }}.label" class="h-9 w-56 rounded border-slate-300 text-sm"><span class="text-xs text-slate-500">{{ ucfirst($column['value_type']) }}</span><button type="button" wire:click="moveCustomColumn({{ $colIndex }}, -1)" aria-label="Move custom column left" class="ui-button rounded border border-slate-300 px-2 py-1 text-sm">←</button><button type="button" wire:click="moveCustomColumn({{ $colIndex }}, 1)" aria-label="Move custom column right" class="ui-button rounded border border-slate-300 px-2 py-1 text-sm">→</button><button type="button" wire:click="removeCustomColumn({{ $colIndex }})" class="ui-button rounded px-2 py-1 text-sm text-rose-700">Remove column</button></div>@endforeach</div>
+                    <div class="space-y-2 border-t border-slate-200 p-4"><h3 class="text-sm font-semibold">Custom columns</h3>@foreach ($payload['custom_columns'] as $colIndex => $column)<div wire:key="custom-column-{{ $colIndex }}" class="flex flex-wrap items-center gap-2"><input aria-label="Custom column label" wire:model="payload.custom_columns.{{ $colIndex }}.label" class="h-9 w-56 rounded border-slate-300 text-sm"><span class="text-xs text-slate-500">{{ ucfirst($column['value_type']) }}</span><button type="button" wire:click="moveCustomColumn({{ $colIndex }}, -1)" aria-label="Move custom column left" class="ui-button rounded border border-slate-300 px-2 py-1 text-sm">←</button><button type="button" wire:click="moveCustomColumn({{ $colIndex }}, 1)" aria-label="Move custom column right" class="ui-button rounded border border-slate-300 px-2 py-1 text-sm">→</button><button type="button" wire:click="removeCustomColumn({{ $colIndex }})" class="ui-button rounded px-2 py-1 text-sm text-rose-700">Remove column</button></div>@endforeach</div>
                 @endif
             </section>
 

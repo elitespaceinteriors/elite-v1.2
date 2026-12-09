@@ -103,12 +103,13 @@ class CatalogConfiguration extends Component
 
     public function render(): mixed
     {
-        Gate::authorize('administration.system.manage');
+        Gate::authorize('mboq.catalog_reference.access');
         $formFields = app(ModuleConfigurationService::class)->formFields('catalog_reference');
         return view('livewire.catalog-configuration', [
             'categories' => MboqCategory::query()->orderBy('sort_order')->orderBy('name')->get(),
             'units' => BillingUnit::query()->orderBy('code')->get(),
             'formFields' => $formFields,
+            'canManageReference' => auth()->user()->hasPermission('administration.system.manage'),
         ])->layout('components.layouts.app', ['title' => 'Categories & units']);
     }
 }

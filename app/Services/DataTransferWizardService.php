@@ -40,11 +40,11 @@ final class DataTransferWizardService
                 'reviewed_rate' => $this->field('Reviewed rate', false, true), 'approval_status' => $this->field('Rate approval status', false, true),
                 'rate_locked' => $this->field('Rate locked', false, true), 'created_at' => $this->field('Created at', false, true), 'updated_at' => $this->field('Updated at', false, true),
             ], ['item_code', 'legacy_identifier', 'title', 'description', 'category_slug', 'unit_code', 'internal_notes'], 'mboq.items.csv-sample'),
-            'catalog_categories' => $this->module('Catalog Categories', 'category', 'Category codes, names and slugs. Existing codes, names or slugs are skipped.', 'administration.system.manage', 'administration.system.manage', [
+            'catalog_categories' => $this->module('Catalog Categories', 'category', 'Category codes, names and slugs. Existing codes, names or slugs are skipped.', 'mboq.catalog_reference.view', 'administration.system.manage', [
                 'code' => $this->field('Category code', true), 'name' => $this->field('Name', true), 'slug' => $this->field('Slug'), 'is_active' => $this->field('Active'), 'sort_order' => $this->field('Sort order'),
                 'id' => $this->field('Record ID', false, true), 'created_at' => $this->field('Created at', false, true), 'updated_at' => $this->field('Updated at', false, true),
             ], ['code', 'name', 'slug', 'is_active', 'sort_order'], 'catalog.categories.csv-sample'),
-            'catalog_units' => $this->module('Billing Units', 'straighten', 'Billing unit codes and labels used by catalog items. Existing codes are skipped.', 'administration.system.manage', 'administration.system.manage', [
+            'catalog_units' => $this->module('Billing Units', 'straighten', 'Billing unit codes and labels used by catalog items. Existing codes are skipped.', 'mboq.catalog_reference.view', 'administration.system.manage', [
                 'code' => $this->field('Code', true), 'label' => $this->field('Label', true), 'is_active' => $this->field('Active'),
                 'id' => $this->field('Record ID', false, true), 'created_at' => $this->field('Created at', false, true), 'updated_at' => $this->field('Updated at', false, true),
             ], ['code', 'label', 'is_active'], 'catalog.units.csv-sample'),
@@ -98,7 +98,8 @@ final class DataTransferWizardService
                 foreach (['historical_rate', 'reviewed_rate', 'approval_status', 'rate_locked'] as $sensitiveRateField) unset($module['fields'][$sensitiveRateField]);
             }
             $module['key'] = $key;
-            $module['can_import'] = is_string($module['import_permission']) && $user->hasPermission($module['import_permission']);
+            $module['can_import'] = is_string($module['import_permission']) && $user->hasPermission('data.import') && $user->hasPermission($module['import_permission']);
+            $module['can_export'] = $user->hasPermission('data.export');
             if ($key === 'mboq_items' && $user->hasPermission('mboq.rates.edit')) {
                 $module['importFields'][] = 'proposed_rate';
             }
@@ -676,6 +677,10 @@ final class DataTransferWizardService
 
     private function canViewModule(string $module, User $user): bool
     {
+        if (in_array($module, ['catalog_categories', 'catalog_units'], true)) {
+            return $user->hasPermission('mboq.catalog_reference.view') || $user->hasPermission('administration.system.manage');
+        }
+
         return match ($module) {
             'users' => $user->hasPermission('administration.users.manage') || $user->hasPermission('administration.permissions.manage'),
             'saved_quotations' => $user->hasPermission('quotations.view_all') || $user->hasPermission('quotations.view_own'),
@@ -688,8 +693,8 @@ final class DataTransferWizardService
     private function basePermissions(): array
     {
         return [
-            'mboq_items' => 'mboq.items.view', 'catalog_categories' => 'administration.system.manage',
-            'catalog_units' => 'administration.system.manage', 'clients' => 'clients.view',
+            'mboq_items' => 'mboq.items.view', 'catalog_categories' => 'mboq.catalog_reference.view',
+            'catalog_units' => 'mboq.catalog_reference.view', 'clients' => 'clients.view',
             'users' => 'administration.users-or-permissions.manage', 'purchase_orders' => 'purchase_orders.view',
         ];
     }

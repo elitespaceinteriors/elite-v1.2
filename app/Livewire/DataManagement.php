@@ -70,7 +70,15 @@ final class DataManagement extends Component
     {
         $modules = $transfers->definitions(auth()->user());
         abort_if($modules === [], 403);
-        $this->moduleKey = array_key_first(array_filter($modules, fn (array $module): bool => $module['can_import'])) ?? array_key_first($modules);
+        $importable = array_filter($modules, static fn (array $module): bool => $module['can_import']);
+        $exportable = array_filter($modules, static fn (array $module): bool => $module['can_export']);
+        if ($importable === []) {
+            abort_if($exportable === [], 403);
+            $this->mode = 'export';
+            $this->moduleKey = array_key_first($exportable);
+        } else {
+            $this->moduleKey = array_key_first($importable);
+        }
         $this->runToken = (string) Str::uuid();
         $this->resetExportOptions($transfers, auth()->user());
     }
@@ -100,7 +108,9 @@ final class DataManagement extends Component
     {
         abort_unless(in_array($mode, ['import', 'export'], true), 422);
         $modules = app(DataTransferWizardService::class)->definitions(auth()->user());
-        $eligible = $mode === 'import' ? array_filter($modules, static fn (array $module): bool => $module['can_import']) : $modules;
+        $eligible = $mode === 'import'
+            ? array_filter($modules, static fn (array $module): bool => $module['can_import'])
+            : array_filter($modules, static fn (array $module): bool => $module['can_export']);
         abort_if($eligible === [], 403);
         $this->mode = $mode;
         if (! isset($eligible[$this->moduleKey])) $this->moduleKey = array_key_first($eligible);
@@ -119,7 +129,7 @@ final class DataManagement extends Component
     {
         $modules = app(DataTransferWizardService::class)->definitions(auth()->user());
         abort_unless(isset($modules[$module]), 403);
-        if ($this->mode === 'import') abort_unless($modules[$module]['can_import'], 403);
+        abort_unless($this->mode === 'import' ? $modules[$module]['can_import'] : $modules[$module]['can_export'], 403);
         $this->moduleKey = $module;
         $this->step = 1;
         $this->resetValidation();
@@ -458,7 +468,9 @@ final class DataManagement extends Component
 
         return view('livewire.admin.data-management', [
             'modules' => $modules,
-            'visibleModules' => $this->mode === 'import' ? array_filter($modules, fn (array $item): bool => $item['can_import']) : $modules,
+            'visibleModules' => $this->mode === 'import'
+                ? array_filter($modules, static fn (array $item): bool => $item['can_import'])
+                : array_filter($modules, static fn (array $item): bool => $item['can_export']),
             'module' => $module,
             'importFields' => $this->mode === 'import' && $module['can_import'] ? $transfers->importFields($module['key']) : [],
             'exportFields' => $transfers->exportFieldKeys($module['key'], auth()->user()),
@@ -512,7 +524,8 @@ final class DataManagement extends Component
 
     private function assertCanExport(): void
     {
-        abort_unless(isset(app(DataTransferWizardService::class)->definitions(auth()->user())[$this->moduleKey]), 403);
+        $module = app(DataTransferWizardService::class)->definitions(auth()->user())[$this->moduleKey] ?? null;
+        abort_unless($module && $module['can_export'], 403);
     }
 
     private function assertExportFieldsReady(DataTransferWizardService $transfers): void

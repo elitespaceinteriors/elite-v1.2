@@ -50,5 +50,7 @@ class AppServiceProvider extends ServiceProvider
             || $user->hasPermission('quotations.view_own')
             || (Schema::hasTable('quotation_family_members') && \App\Models\QuotationFamilyMember::query()->where('user_id', $user->id)->exists()));
         Gate::define('administration.users-or-permissions.manage', fn (User $user): bool => $user->hasPermission('administration.users.manage') || $user->hasPermission('administration.permissions.manage'));
+        Gate::define('administration.data.manage', fn (User $user): bool => $user->hasPermission('data.import') || $user->hasPermission('data.export'));
+        Gate::define('mboq.catalog_reference.access', fn (User $user): bool => $user->hasPermission('mboq.catalog_reference.view') || $user->hasPermission('administration.system.manage'));
     }
 }

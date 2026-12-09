@@ -30,6 +30,7 @@ final class CsvTransferController extends Controller
 
     public function itemsExport(CsvTransferService $csv): Response
     {
+        Gate::authorize('data.export');
         Gate::authorize('mboq.items.view');
         $withRates = auth()->user()->hasPermission('mboq.rates.view');
         $headers = ['id', 'item_code', 'legacy_identifier', 'title', 'description', 'category_slug', 'unit_code'];
@@ -51,6 +52,7 @@ final class CsvTransferController extends Controller
 
     public function itemsSample(CsvTransferService $csv): Response
     {
+        Gate::authorize('data.import');
         Gate::authorize('mboq.items.view');
         $headers = self::ITEM_IMPORT_HEADERS;
         $example = ['', 'LEGACY-001', 'Example catalog item', 'Replace this synthetic row with your item description', '', '', 'Imported rows remain pending rate approval'];
@@ -63,6 +65,7 @@ final class CsvTransferController extends Controller
 
     public function itemsImport(Request $request, CsvTransferService $csv, MboqCatalogService $catalog): RedirectResponse
     {
+        Gate::authorize('data.import');
         Gate::authorize('mboq.items.create');
         $headers = self::ITEM_IMPORT_HEADERS;
         $canProposeRate = auth()->user()->hasPermission('mboq.rates.edit');
@@ -127,15 +130,17 @@ final class CsvTransferController extends Controller
 
     public function categoriesExport(CsvTransferService $csv): Response
     {
+        Gate::authorize('data.export');
         Gate::authorize('administration.system.manage');
         $rows = MboqCategory::query()->orderBy('id')->get()->map(fn (MboqCategory $item): array => [$item->id, $item->code, $item->name, $item->slug, $item->is_active ? 'true' : 'false', $item->sort_order, $item->created_at?->toIso8601String(), $item->updated_at?->toIso8601String()]);
         return $csv->download('catalog-categories.csv', ['id', ...self::CATEGORY_HEADERS, 'created_at', 'updated_at'], $rows);
     }
 
-    public function categoriesSample(): Response { Gate::authorize('administration.system.manage'); return $this->sample('catalog-categories-sample.csv'); }
+    public function categoriesSample(): Response { Gate::authorize('data.import'); Gate::authorize('administration.system.manage'); return $this->sample('catalog-categories-sample.csv'); }
 
     public function categoriesImport(Request $request, CsvTransferService $csv): RedirectResponse
     {
+        Gate::authorize('data.import');
         Gate::authorize('administration.system.manage');
         $summary = $this->runImport($request, $csv, self::CATEGORY_HEADERS, function (array $row) use ($csv): bool {
             $row['code'] = mb_strtoupper(trim((string) ($row['code'] ?? '')));
@@ -155,15 +160,17 @@ final class CsvTransferController extends Controller
 
     public function unitsExport(CsvTransferService $csv): Response
     {
+        Gate::authorize('data.export');
         Gate::authorize('administration.system.manage');
         $rows = BillingUnit::query()->orderBy('id')->get()->map(fn (BillingUnit $unit): array => [$unit->id, $unit->code, $unit->label, $unit->is_active ? 'true' : 'false', $unit->created_at?->toIso8601String(), $unit->updated_at?->toIso8601String()]);
         return $csv->download('billing-units.csv', ['id', ...self::UNIT_HEADERS, 'created_at', 'updated_at'], $rows);
     }
 
-    public function unitsSample(): Response { Gate::authorize('administration.system.manage'); return $this->sample('billing-units-sample.csv'); }
+    public function unitsSample(): Response { Gate::authorize('data.import'); Gate::authorize('administration.system.manage'); return $this->sample('billing-units-sample.csv'); }
 
     public function unitsImport(Request $request, CsvTransferService $csv): RedirectResponse
     {
+        Gate::authorize('data.import');
         Gate::authorize('administration.system.manage');
         $summary = $this->runImport($request, $csv, self::UNIT_HEADERS, function (array $row) use ($csv): bool {
             $row['is_active'] = $this->normalizeCsvBoolean($row['is_active'] ?? null);
@@ -181,6 +188,7 @@ final class CsvTransferController extends Controller
 
     public function clientsExport(CsvTransferService $csv): Response
     {
+        Gate::authorize('data.export');
         Gate::authorize('clients.view');
         $rows = (static function () {
             foreach (Client::query()->with('contacts')->orderBy('id')->lazyById(250) as $client) {
@@ -191,10 +199,11 @@ final class CsvTransferController extends Controller
         return $csv->download('clients.csv', ['id', 'company_name', 'legacy_identifier', 'billing_address', 'site_address', 'gstin', 'internal_remarks', 'is_active', 'contacts_json', 'created_at', 'updated_at'], $rows);
     }
 
-    public function clientsSample(): Response { Gate::authorize('clients.view'); return $this->sample('clients-sample.csv'); }
+    public function clientsSample(): Response { Gate::authorize('data.import'); Gate::authorize('clients.view'); return $this->sample('clients-sample.csv'); }
 
     public function clientsImport(Request $request, CsvTransferService $csv, ClientDirectoryService $directory): RedirectResponse
     {
+        Gate::authorize('data.import');
         Gate::authorize('clients.manage');
         $summary = $this->runImport($request, $csv, self::CLIENT_HEADERS, function (array $row) use ($csv, $directory): bool {
             if (filled($row['gstin'] ?? null)) $row['gstin'] = mb_strtoupper($row['gstin']);
@@ -221,6 +230,7 @@ final class CsvTransferController extends Controller
 
     public function usersExport(CsvTransferService $csv): Response
     {
+        Gate::authorize('data.export');
         Gate::authorize('administration.users-or-permissions.manage');
         $rows = (static function () {
             foreach (User::query()->orderBy('id')->lazyById(250) as $user) {
@@ -230,10 +240,11 @@ final class CsvTransferController extends Controller
         return $csv->download('users.csv', ['name', 'email', 'status', 'last_successful_login_at', 'created_at'], $rows);
     }
 
-    public function usersSample(): Response { Gate::authorize('administration.users-or-permissions.manage'); return $this->sample('users-sample.csv'); }
+    public function usersSample(): Response { Gate::authorize('data.import'); Gate::authorize('administration.users-or-permissions.manage'); return $this->sample('users-sample.csv'); }
 
     public function usersImport(Request $request, CsvTransferService $csv): RedirectResponse
     {
+        Gate::authorize('data.import');
         Gate::authorize('administration.users.manage');
         $summary = $this->runImport($request, $csv, self::USER_HEADERS, function (array $row) use ($csv): bool {
             $data = $csv->validateRow($row, ['name' => ['required', 'string', 'max:255'], 'email' => ['required', 'email', 'max:254']]);

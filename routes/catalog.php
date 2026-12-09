@@ -12,7 +12,7 @@ Route::middleware(['auth', 'approved'])->group(function (): void {
     Route::get('/mboq/items/{itemId}', CatalogManager::class)->whereNumber('itemId')->middleware('can:mboq.items.view')->name('mboq.details');
     Route::get('/mboq/rate-review', RateReviewManager::class)->middleware('can:mboq.rates.view')->name('mboq.rate-review');
     Route::get('/sources', SourceManager::class)->middleware('can:mboq.sources.review')->name('sources');
-    Route::get('/admin/catalog-reference', CatalogConfiguration::class)->middleware('can:administration.system.manage')->name('mboq.configuration');
+    Route::get('/admin/catalog-reference', CatalogConfiguration::class)->middleware('can:mboq.catalog_reference.access')->name('mboq.configuration');
 
     Route::get('/mboq/items/export', [CsvTransferController::class, 'itemsExport'])->middleware('can:mboq.items.view')->name('mboq.items.csv-export');
     Route::get('/mboq/items/sample', [CsvTransferController::class, 'itemsSample'])->middleware('can:mboq.items.view')->name('mboq.items.csv-sample');

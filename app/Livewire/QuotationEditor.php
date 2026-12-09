@@ -4,6 +4,8 @@ namespace App\Livewire;
 
 use App\Exceptions\QuotationDraftConflict;
 use App\Models\Client;
+use App\Models\BillingUnit;
+use App\Models\MboqCategory;
 use App\Models\MboqItem;
 use App\Models\QuotationDraft;
 use App\Models\CommercialTemplate;
@@ -79,16 +81,28 @@ class QuotationEditor extends Component
         $this->clientSearch = Client::query()->whereKey($this->payload['client_id'] ?? null)->value('company_name') ?? '';
     }
 
-    public function updatedPayload(): void
+    public function updatedPayload(mixed $value = null, ?string $key = null): void
     {
+        if ($key && preg_match('/^lines\.(\d+)\.(category_id|unit_id)$/', $key, $matches)) {
+            $index = (int) $matches[1];
+            $field = $matches[2];
+            if (isset($this->payload['lines'][$index])) {
+                if ($field === 'category_id') {
+                    $category = MboqCategory::query()->where('is_active', true)->find($value);
+                    $this->payload['lines'][$index]['category_name'] = $category?->name ?? '';
+                    $this->payload['lines'][$index]['category_description'] = $category?->description;
+                } else {
+                    $unit = BillingUnit::query()->where('is_active', true)->find($value);
+                    $this->payload['lines'][$index]['unit_name'] = $unit?->label ?? $unit?->code ?? '';
+                }
+            }
+        }
         if (array_key_exists('custom_fields', $this->payload)) $this->payload['custom_fields'] = $this->activeCustomValues();
-        $this->autosave();
     }
 
     public function updatedCustomValues(): void
     {
         $this->payload['custom_fields'] = $this->activeCustomValues();
-        $this->autosave();
     }
 
     public function updatedCatalogSearch(): void
@@ -108,7 +122,6 @@ class QuotationEditor extends Component
 
         $this->payload['client_id'] = null;
         $this->resetErrorBag('client_id');
-        $this->autosave();
     }
 
     public function createClientFromSearch(): void
@@ -136,6 +149,8 @@ class QuotationEditor extends Component
         $approvedRate = $item->approvedSellingRate();
         $this->payload['lines'][] = [
             'mboq_item_id' => $item->id,
+            'category_id' => $item->category_id,
+            'unit_id' => $item->unit_id,
             'item_code' => $item->item_code,
             'title' => $item->title,
             'description' => $item->description,
@@ -154,7 +169,7 @@ class QuotationEditor extends Component
     public function addCustomLine(): void
     {
         if (! auth()->user()->hasPermission('quotations.override_rate')) throw new AuthorizationException('Custom lines require quotation rate override permission.');
-        $this->payload['lines'][] = ['mboq_item_id' => null, 'item_code' => null, 'title' => '', 'description' => '', 'category_name' => '', 'unit_name' => '', 'rate_approval_status' => 'custom', 'quantity' => '1.0000', 'selling_rate' => null, 'custom_values' => [], 'custom_images' => []];
+        $this->payload['lines'][] = ['mboq_item_id' => null, 'category_id' => null, 'unit_id' => null, 'item_code' => null, 'title' => '', 'description' => '', 'category_name' => '', 'category_description' => null, 'unit_name' => '', 'rate_approval_status' => 'custom', 'quantity' => '1.0000', 'selling_rate' => null, 'custom_values' => [], 'custom_images' => []];
         $this->autosave();
     }
 
@@ -260,6 +275,37 @@ class QuotationEditor extends Component
             }
         }
         unset($line);
+        $this->autosave();
+    }
+
+    public function reorderCustomColumn(int $from, int $to): void
+    {
+        $this->authorizeDraftEdit();
+        $columns = array_values($this->payload['custom_columns'] ?? []);
+        if (! isset($columns[$from], $columns[$to]) || $from === $to) return;
+        $order = array_keys($columns);
+        $moved = array_splice($order, $from, 1)[0];
+        array_splice($order, $to, 0, [$moved]);
+        $this->payload['custom_columns'] = array_map(fn (int $oldIndex): array => $columns[$oldIndex], $order);
+        foreach ($this->payload['lines'] as &$line) {
+            foreach (['custom_values', 'custom_images'] as $field) {
+                $old = $line[$field] ?? [];
+                $line[$field] = [];
+                foreach ($order as $newIndex => $oldIndex) {
+                    if (array_key_exists($oldIndex, $old)) $line[$field][$newIndex] = $old[$oldIndex];
+                }
+            }
+        }
+        unset($line);
+        $this->autosave();
+    }
+
+    public function renameCustomColumn(int $index, string $label): void
+    {
+        $this->authorizeDraftEdit();
+        $data = validator(['label' => $label], ['label' => ['required', 'string', 'max:100']])->validate();
+        if (! isset($this->payload['custom_columns'][$index])) abort(404);
+        $this->payload['custom_columns'][$index]['label'] = trim($data['label']);
         $this->autosave();
     }
 
@@ -392,6 +438,8 @@ class QuotationEditor extends Component
             'lineAmounts' => $lineAmounts,
             'hasUnapprovedRates' => $hasUnapprovedRates,
             'draftNumber' => $draftNumber,
+            'categories' => MboqCategory::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'description']),
+            'billingUnits' => BillingUnit::query()->where('is_active', true)->orderBy('label')->get(['id', 'code', 'label']),
         ])->layout('components.layouts.app');
     }
 
