@@ -197,3 +197,9 @@
 - **Decision:** Reserve a unique quotation number when a new working draft is created; keep it through commit. A revision draft retains its source quotation family number. Deleting a draft or changing its number series does not reuse a reserved number.
 - **Reason:** Drafts need stable, visible quotation identifiers for day-to-day tracking without changing revision-family semantics.
 - **State:** Implemented in v1.3.1. The additive nullable family-link migration applied successfully to the approved synthetic local database; browser verification confirmed the number appears on an existing draft. Automated PHP tests remain blocked by the local WAMP `is_readable()` issue described in development progress.
+
+## D-024 — Quotation category corrections update MBOQ
+
+- **Decision:** When a user commits a quotation with a changed category for a linked MBOQ item, update the active master item's category through the audited catalog service. Require `mboq.items.update`; retain the quotation's historical item-code snapshot and store the selected category name/description in the quotation. For draft or returned quotations edited in place, apply the same synchronization on save. Approved quotation edits stage category IDs in the revision draft and apply them only when that draft is committed.
+- **Reason:** The quotation editor's category selector was changing only the quotation payload, leaving the linked MBOQ item's category unchanged. Applying the catalog permission and service preserves authorization, item-code generation, and audit history.
+- **State:** Implemented locally; PHP syntax checks and `git diff --check` passed. Automated tests and live data/browser verification were not run; no production data was modified.

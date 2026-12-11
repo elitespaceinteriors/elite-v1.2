@@ -44,8 +44,10 @@
                                     @if(filled($line['item_code'] ?? null))<div class="mb-1 text-xs text-slate-500">{{ $line['item_code'] }}</div>@endif
                                     <input aria-label="Item title" wire:model="lines.{{ $index }}.title" class="input w-full" maxlength="240">
                                     <textarea aria-label="Item description" wire:model="lines.{{ $index }}.description" rows="3" class="input mt-2 w-full"></textarea>
-                                    @if(blank($line['mboq_item_id'] ?? null))
+                                    @if(blank($line['mboq_item_id'] ?? null) || $canUpdateCatalog)
                                         <label class="mt-2 block text-xs text-slate-600">Category<select aria-label="Line category" wire:model.live="lines.{{ $index }}.category_id" class="mt-1 block h-9 w-full rounded border-slate-300 text-sm"><option value="">Choose category</option>@foreach($categories as $option)<option value="{{ $option->id }}">{{ $option->name }}</option>@endforeach</select></label>
+                                    @else
+                                        <div class="mt-2 text-xs text-slate-500">Category: {{ $line['category_name'] ?: 'Uncategorized' }}</div>
                                     @endif
                                 @else
                                     <div class="font-medium">{{ $line['title'] }}</div>

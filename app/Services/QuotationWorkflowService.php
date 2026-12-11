@@ -10,6 +10,7 @@ use App\Models\QuotationRevision;
 use App\Models\QuotationStatusHistory;
 use App\Models\QuotationDraft;
 use App\Models\MboqItem;
+use App\Models\MboqCategory;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
@@ -66,6 +67,7 @@ final class QuotationWorkflowService
                 'revision_reason' => ['nullable', 'string', 'max:500'],
                 'lines' => ['required', 'array', 'min:1', 'max:500'],
                 'lines.*.mboq_item_id' => ['nullable', 'integer', 'exists:mboq_items,id'],
+                'lines.*.category_id' => ['nullable', 'integer', 'exists:mboq_categories,id'],
                 'lines.*.source_line_id' => ['nullable', 'integer', 'exists:quotation_lines,id'],
                 'lines.*.item_code' => ['nullable', 'string', 'max:80'],
                 'lines.*.title' => ['required', 'string', 'max:240'],
@@ -96,7 +98,26 @@ final class QuotationWorkflowService
             }
             $payload = Validator::make($payload, $quotationRules)->validate();
             foreach ($payload['lines'] as $index => &$line) {
-                if (! empty($line['mboq_item_id'])) continue;
+                if (! empty($line['mboq_item_id'])) {
+                    // The quotation editor lets users correct a catalog item's category.
+                    // Keep the master item and the saved quotation snapshot in sync.
+                    if (filled($line['category_id'] ?? null)) {
+                        $category = MboqCategory::query()->where('is_active', true)->find($line['category_id']);
+                        if (! $category) {
+                            throw ValidationException::withMessages(["lines.$index.category_id" => 'Choose an active category for this item.']);
+                        }
+                        $item = MboqItem::query()->whereNull('archived_at')->findOrFail($line['mboq_item_id']);
+                        if ((int) ($item->category_id ?? 0) !== (int) $category->id) {
+                            if (! $user->hasPermission('mboq.items.update')) {
+                                throw new AuthorizationException('You may not change the category of a master BOQ item.');
+                            }
+                            app(MboqCatalogService::class)->saveItem(['category_id' => $category->id], $item);
+                        }
+                        $line['category_name'] = $category->name;
+                        $line['category_description'] = $category->description;
+                    }
+                    continue;
+                }
                 if (! $user->hasPermission('mboq.items.create') || ! $user->hasPermission('quotations.override_rate')) {
                     throw ValidationException::withMessages(["lines.$index" => 'Saving a custom line as an MBOQ item requires item-create and quotation rate-override permissions.']);
                 }

@@ -223,7 +223,7 @@ class QuotationLineInlineEditor extends Component
             foreach ($payload['lines'] as &$line) {
                 $edited = $edits->get((int) ($line['source_line_id'] ?? 0));
                 if (! $edited) continue;
-                foreach (['title', 'description', 'unit_name', 'quantity', 'selling_rate'] as $field) $line[$field] = $edited[$field] ?? null;
+                foreach (['title', 'description', 'category_id', 'category_name', 'category_description', 'unit_name', 'quantity', 'selling_rate'] as $field) $line[$field] = $edited[$field] ?? null;
             }
             unset($line);
 
@@ -288,8 +288,22 @@ class QuotationLineInlineEditor extends Component
                 $item = $stored->mboq_item_id ? MboqItem::query()->with('latestApprovedRate')->find($stored->mboq_item_id) : null;
                 $line['mboq_item_id'] = $stored->mboq_item_id;
                 $line['item_code'] = $stored->item_code;
-                $line['category_name'] = $stored->category_name;
-                $line['category_description'] = $stored->category_description;
+                if (filled($line['category_id'] ?? null)) {
+                    $category = MboqCategory::query()->where('is_active', true)->find($line['category_id']);
+                    if (! $category) throw ValidationException::withMessages(["lines.$index.category_id" => 'Choose an active category for this item.']);
+                    if ($item && (int) ($item->category_id ?? 0) !== (int) $category->id) {
+                        if (! $user->hasPermission('mboq.items.update')) {
+                            throw new AuthorizationException('You may not change the category of a master BOQ item.');
+                        }
+                        $item = app(\App\Services\MboqCatalogService::class)->saveItem(['category_id' => $category->id], $item);
+                        $item->load('latestApprovedRate');
+                    }
+                    $line['category_name'] = $category->name;
+                    $line['category_description'] = $category->description;
+                } else {
+                    $line['category_name'] = $stored->category_name;
+                    $line['category_description'] = $stored->category_description;
+                }
                 $line['rate_approval_status'] = $item && $item->approvedSellingRate() !== null
                     && \Brick\Math\BigDecimal::of((string) $item->approvedSellingRate())->isEqualTo((string) $line['selling_rate'])
                     ? 'approved'
@@ -416,6 +430,7 @@ class QuotationLineInlineEditor extends Component
             'canEdit' => $canEdit,
             'canAddCatalog' => $canEdit && $user->hasPermission('mboq.items.view'),
             'canAddCustom' => $canEdit && $user->hasPermission('mboq.items.create') && $user->hasPermission('quotations.override_rate'),
+            'canUpdateCatalog' => $user->hasPermission('mboq.items.update'),
             'catalogItems' => $catalogItems,
             'categories' => MboqCategory::query()->where('is_active', true)->orderBy('sort_order')->orderBy('name')->get(),
             'billingUnits' => BillingUnit::query()->where('is_active', true)->orderBy('code')->get(),
@@ -432,11 +447,12 @@ class QuotationLineInlineEditor extends Component
     {
         $revision->loadMissing('lines.mboqItem.category', 'lines.mboqItem.unit');
         $units = BillingUnit::query()->where('is_active', true)->get();
+        $categories = MboqCategory::query()->where('is_active', true)->get();
         $this->lines = $revision->lines->map(fn ($line): array => [
             'source_line_id' => $line->id,
             'mboq_item_id' => $line->mboq_item_id,
             'item_code' => $line->item_code,
-            'category_id' => $line->mboqItem?->category_id,
+            'category_id' => $categories->first(fn ($category): bool => mb_strtolower($category->name) === mb_strtolower((string) $line->category_name))?->id ?? $line->mboqItem?->category_id,
             'category_name' => $line->category_name,
             'category_description' => $line->category_description,
             'unit_id' => $line->mboqItem?->unit_id ?? $units->first(fn ($unit): bool => mb_strtolower($unit->label) === mb_strtolower((string) $line->unit_name) || mb_strtolower($unit->code) === mb_strtolower((string) $line->unit_name))?->id,

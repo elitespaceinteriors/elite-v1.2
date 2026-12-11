@@ -115,6 +115,7 @@ final class QuotationDraftService
                 'source_line_id' => $line->id,
                 'mboq_item_id' => $line->mboq_item_id,
                 'item_code' => $line->item_code,
+                'category_id' => $line->mboqItem?->category_id,
                 'title' => $line->title,
                 'description' => $line->description,
                 'category_name' => $line->category_name,

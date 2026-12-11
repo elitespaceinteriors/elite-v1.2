@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -450,11 +451,23 @@ class QuotationEditor extends Component
     {
         try {
             $this->normalizeDecimalPayload();
-            $draft = app(QuotationDraftService::class)->save(auth()->user(), QuotationDraft::query()->findOrFail($this->draftId), $this->lockVersion, $this->payload);
+            $currentDraft = QuotationDraft::query()->findOrFail($this->draftId);
+            if ($this->leaveCommittedDraft($currentDraft)) return;
+
+            $draft = app(QuotationDraftService::class)->save(auth()->user(), $currentDraft, $this->lockVersion, $this->payload);
             $this->lockVersion = $draft->lock_version;
             $this->saveState = 'Saved';
             $this->saveMessage = 'Saved at '.$draft->last_saved_at?->timezone(config('app.timezone'))->format('g:i:s A');
             $this->resetErrorBag();
+        } catch (HttpException $exception) {
+            if ($exception->getStatusCode() !== 409) throw $exception;
+
+            $currentDraft = QuotationDraft::query()->findOrFail($this->draftId);
+            if ($this->leaveCommittedDraft($currentDraft)) return;
+
+            $this->saveState = 'Conflict';
+            $this->saveMessage = 'Another session saved a newer draft. Reload before continuing.';
+            $this->dispatch('application-toast', message: $this->saveMessage, tone: 'error');
         } catch (QuotationDraftConflict $conflict) {
             $this->saveState = 'Conflict';
             $this->saveMessage = 'Another session saved a newer draft. Reload before continuing.';
@@ -465,6 +478,17 @@ class QuotationEditor extends Component
             $this->setErrorBag($exception->errors());
             $this->dispatch('application-toast', message: collect($exception->errors())->flatten()->first() ?: $this->saveMessage, tone: 'error');
         }
+    }
+
+    private function leaveCommittedDraft(QuotationDraft $draft): bool
+    {
+        if ($draft->committed_revision_id === null) return false;
+
+        $this->saveState = 'Submitted';
+        $this->saveMessage = 'This quotation has already been submitted. Opening the saved quotation.';
+        $this->redirect(route('quotations.show', $draft->committed_revision_id), navigate: true);
+
+        return true;
     }
 
     private function persistCurrentDraft(): QuotationDraft

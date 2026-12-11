@@ -1,3 +1,10 @@
+## v1.3.14 — 2026-12-11
+
+- Fixed quotation category corrections so committing a quotation updates the linked MBOQ item's active category through the audited catalog service, subject to `mboq.items.update` permission.
+- Saved quotation category edits now update draft/returned quotations in place; approved quotation edits retain category IDs in the revision draft until commit.
+- Prevented delayed autosaves from raising a server error after the draft has already been committed; the editor opens the committed quotation instead.
+- Production package: `build/elite-v1.3.14.zip`. No deployment performed.
+
 ## v1.3.13 — 2026-12-11
 
 - Updated quotation line editing to follow the supplied grouped-card layout, with category descriptions below their names, item counts and subtotals, aligned two-decimal INR amounts, and compact line actions.
