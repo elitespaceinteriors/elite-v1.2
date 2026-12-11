@@ -13,6 +13,8 @@ use App\Models\QuotationNumberSeries;
 use App\Services\QuotationDraftService;
 use App\Services\QuotationWorkflowService;
 use App\Support\TablePagination;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
@@ -79,6 +81,13 @@ class QuotationEditor extends Component
         session(['quotation.last_opened_draft_id' => $draft->id]);
         $this->lockVersion = $draft->lock_version;
         $this->payload = $draft->payload ?: app(QuotationDraftService::class)->emptyPayload();
+        $this->payload['tax_percent'] = $this->formatTwoDecimalInput($this->payload['tax_percent'] ?? '0');
+        foreach ($this->payload['lines'] ?? [] as &$line) {
+            foreach (['quantity', 'selling_rate'] as $field) {
+                if (array_key_exists($field, $line)) $line[$field] = $this->formatTwoDecimalInput($line[$field]);
+            }
+        }
+        unset($line);
         if ($draft->sourceRevision?->review_status === 'returned') {
             // Returned quotations reopen as editable corrections, ready for an explicit resubmission.
             $this->completionMode = 'completed';
@@ -111,6 +120,13 @@ class QuotationEditor extends Component
             }
         }
         unset($line);
+    }
+
+    private function formatTwoDecimalInput(mixed $value): mixed
+    {
+        if (! is_scalar($value) || trim((string) $value) === '' || ! is_numeric($value)) return $value;
+
+        return (string) BigDecimal::of((string) $value)->toScale(2, RoundingMode::HalfUp);
     }
 
     public function updatedPayload(mixed $value = null, ?string $key = null): void

@@ -8,6 +8,8 @@ use App\Models\MboqItem;
 use App\Models\QuotationRevision;
 use App\Services\QuotationAccessService;
 use App\Services\QuotationDraftService;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
@@ -441,8 +443,8 @@ class QuotationLineInlineEditor extends Component
             'title' => $line->title,
             'description' => $line->description,
             'unit_name' => $line->unit_name,
-            'quantity' => (string) $line->quantity,
-            'selling_rate' => (string) $line->selling_rate,
+            'quantity' => (string) BigDecimal::of((string) $line->quantity)->toScale(2, RoundingMode::HalfUp),
+            'selling_rate' => (string) BigDecimal::of((string) $line->selling_rate)->toScale(2, RoundingMode::HalfUp),
             'rate_approval_status' => $line->rate_approval_status,
             'custom_values' => [],
             'custom_images' => [],

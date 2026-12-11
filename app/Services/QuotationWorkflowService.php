@@ -151,9 +151,20 @@ final class QuotationWorkflowService
 
             $source = $locked->sourceRevision;
             if ($source) {
+                $source = QuotationRevision::query()->lockForUpdate()->findOrFail($source->id);
                 $this->access->assertMayEditRevision($user, $source);
                 $family = QuotationFamily::query()->lockForUpdate()->findOrFail($source->quotation_family_id);
-                $revisionNumber = ((int) $family->revisions()->max('revision_number')) + 1;
+                if ($source->review_status === 'returned') {
+                    // A returned quotation is corrected and resubmitted as the same revision.
+                    $revisionNumber = (int) $source->revision_number;
+                } elseif ($source->review_status === 'approved') {
+                    // Only an approved quotation may start a newly numbered revision.
+                    $revisionNumber = ((int) $family->revisions()->max('revision_number')) + 1;
+                } else {
+                    abort(409, 'A new numbered revision can only be created from an approved quotation.');
+                }
+                $family->client_id = $client->id;
+                $family->save();
             } elseif ($locked->quotation_family_id !== null) {
                 $family = QuotationFamily::query()->lockForUpdate()->findOrFail($locked->quotation_family_id);
                 $family->client_id = $client->id;
@@ -171,10 +182,7 @@ final class QuotationWorkflowService
                 $revisionNumber = 0;
             }
 
-            $revision = QuotationRevision::query()->create([
-                'quotation_family_id' => $family->id,
-                'revision_number' => $revisionNumber,
-                'source_revision_id' => $source?->id,
+            $revisionAttributes = [
                 'client_id' => $client->id,
                 'commercial_template_id' => $payload['commercial_template_id'] ?? null,
                 'commercial_template_snapshot' => $payload['commercial_template_snapshot'] ?? null,
@@ -199,7 +207,36 @@ final class QuotationWorkflowService
                 'grand_total' => $calc['grand_total'],
                 'has_unapproved_rates' => collect($calc['lines'])->contains(fn (array $line): bool => ($line['rate_approval_status'] ?? 'custom') !== 'approved'),
                 'committed_at' => now(),
-            ]);
+            ];
+
+            if ($source?->review_status === 'returned') {
+                $revision = QuotationRevision::query()->lockForUpdate()->findOrFail($source->id);
+                if ($revision->lines()->whereHas('rateHistory')->exists()) {
+                    abort(409, 'This returned quotation has linked rate history and cannot be replaced in place.');
+                }
+                $revision->lines()->delete();
+                $revision->customColumns()->delete();
+                $revision->fill($revisionAttributes);
+                $revision->review_status = 'draft';
+                $revision->reviewed_by = null;
+                $revision->reviewed_at = null;
+                $revision->reviewer_comment = null;
+                $revision->save();
+                $revision->history()->create([
+                    'status_type' => 'review',
+                    'from_status' => 'returned',
+                    'to_status' => 'draft',
+                    'changed_by' => $user->id,
+                    'remark' => filled($payload['revision_reason'] ?? null) ? $payload['revision_reason'] : 'Returned quotation corrected and saved as the same revision.',
+                ]);
+            } else {
+                $revision = QuotationRevision::query()->create($revisionAttributes + [
+                    'quotation_family_id' => $family->id,
+                    'revision_number' => $revisionNumber,
+                    'source_revision_id' => $source?->id,
+                ]);
+                $revision->history()->create(['status_type' => 'review', 'from_status' => null, 'to_status' => 'draft', 'changed_by' => $user->id, 'remark' => 'Committed quotation snapshot.']);
+            }
 
             foreach ($calc['lines'] as $order => $line) {
                 $savedLine = $revision->lines()->create([
@@ -249,7 +286,6 @@ final class QuotationWorkflowService
                 }
             }
 
-            $revision->history()->create(['status_type' => 'review', 'from_status' => null, 'to_status' => 'draft', 'changed_by' => $user->id, 'remark' => 'Committed quotation snapshot.']);
             $locked->committed_revision_id = $revision->id;
             $locked->save();
             $this->audit('quotation.committed', $revision, [], ['revision_number' => $revisionNumber, 'grand_total' => $calc['grand_total'], 'has_unapproved_rates' => $revision->has_unapproved_rates]);

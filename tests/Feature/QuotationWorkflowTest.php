@@ -132,6 +132,31 @@ class QuotationWorkflowTest extends TestCase
         self::assertSame('submitted', $revision->review_status);
     }
 
+    public function test_quotation_draft_numeric_inputs_are_hydrated_to_two_decimal_places(): void
+    {
+        $draft = $this->drafts->create($this->creator);
+        $payload = $draft->payload;
+        $payload['tax_percent'] = '0.0000';
+        $payload['lines'] = [[
+            'mboq_item_id' => $this->item->id,
+            'item_code' => $this->item->item_code,
+            'title' => $this->item->title,
+            'category_name' => $this->item->category->name,
+            'unit_name' => $this->item->unit->label,
+            'quantity' => '1.0000',
+            'selling_rate' => '6500.0000',
+            'custom_values' => [],
+            'custom_images' => [],
+        ]];
+        $draft->forceFill(['payload' => $payload])->save();
+
+        Livewire::actingAs($this->creator)
+            ->test(\App\Livewire\QuotationEditor::class, ['draftId' => $draft->id])
+            ->assertSet('payload.tax_percent', '0.00')
+            ->assertSet('payload.lines.0.quantity', '1.00')
+            ->assertSet('payload.lines.0.selling_rate', '6500.00');
+    }
+
     public function test_selected_custom_line_category_is_carried_into_the_committed_catalog_item(): void
     {
         $category = MboqCategory::query()->firstOrFail();
@@ -453,6 +478,9 @@ class QuotationWorkflowTest extends TestCase
     public function test_revision_copies_a_committed_snapshot_and_keeps_previous_revision(): void
     {
         [, $original] = $this->commitDraft();
+        $this->workflow->submitForReview($this->creator, $original);
+        $reviewer = $this->makeUser(Role::query()->where('slug', 'super-administrator')->firstOrFail());
+        $original = $this->workflow->approve($reviewer, $original, 'Approve before creating a numbered revision.');
         $this->item->update(['title' => 'Changed master item', 'historical_rate' => '999.0000']);
         $draft = $this->drafts->revise($this->creator, $original, 'Client requested a revision');
         self::assertSame('Synthetic desk', $draft->payload['lines'][0]['title']);
@@ -464,6 +492,19 @@ class QuotationWorkflowTest extends TestCase
         self::assertSame(1, $revision->revision_number);
         self::assertSame($original->id, $revision->source_revision_id);
         self::assertTrue(BigDecimal::of((string) $original->fresh()->lines()->firstOrFail()->selling_rate)->isEqualTo('100'));
+    }
+
+    public function test_unapproved_quotation_cannot_create_a_new_numbered_revision(): void
+    {
+        [, $revision] = $this->commitDraft();
+        $this->workflow->submitForReview($this->creator, $revision);
+
+        try {
+            $this->drafts->revise($this->creator, $revision->fresh(), 'Not approved yet.');
+            self::fail('A submitted quotation must not receive a new revision number.');
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) {
+            self::assertSame(409, $exception->getStatusCode());
+        }
     }
 
     public function test_pending_historical_rate_warns_and_policy_controls_issue_not_approval(): void
@@ -512,6 +553,10 @@ class QuotationWorkflowTest extends TestCase
         $correction = $this->drafts->save($this->creator, $correction, $correction->lock_version, $payload);
         $resubmitted = $this->workflow->commitDraft($this->creator, $correction, $correction->lock_version);
         self::assertSame('draft', $resubmitted->review_status);
+        self::assertSame($revision->id, $resubmitted->id);
+        self::assertSame($revision->revision_number, $resubmitted->revision_number);
+        self::assertSame(1, $revision->family->revisions()->count());
+        self::assertSame('Corrected synthetic subject', $resubmitted->subject);
         $this->workflow->submitForReview($this->creator, $resubmitted);
         self::assertSame('submitted', $resubmitted->fresh()->review_status);
 

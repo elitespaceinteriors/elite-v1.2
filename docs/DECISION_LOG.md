@@ -1,5 +1,11 @@
 # Decision log
 
+## D-027 — Quotation revision numbering and returned corrections
+
+- **Decision:** Initial quotations use R0. A new revision number may be assigned only when a committed approved quotation is revised. A returned quotation is corrected in place at its existing revision number, then re-enters review; submitted, draft, and PO Received quotations cannot start a newly numbered revision.
+- **Reason:** Revision numbers represent approved snapshots, while reviewer-requested corrections are changes to the same unapproved quotation cycle.
+- **State:** Implemented locally. Focused feature coverage was added; execution remains unverified because the configured PHPUnit bootstrap could not be opened by WAMP PHP.
+
 ## D-026 — Directly approved catalog rate updates
 
 - **Decision:** A catalog rate edit is an immediate approval when the user has both `mboq.rates.edit` and `mboq.rates.approve`. Require a rate with at most two decimal places, an effective date, and a reason; write the approved rate and history atomically. Pending proposals for the same item are marked rejected as superseded.

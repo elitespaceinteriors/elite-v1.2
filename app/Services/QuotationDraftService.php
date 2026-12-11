@@ -73,8 +73,12 @@ final class QuotationDraftService
 
     public function revise(User $user, QuotationRevision $source, ?string $reason = null): QuotationDraft
     {
+        $source = QuotationRevision::query()->findOrFail($source->id);
         $this->access->assertMayEditRevision($user, $source);
         if ($source->committed_at === null) abort(409, 'Only a committed quotation can be revised.');
+        if (! in_array($source->review_status, ['approved', 'returned'], true)) {
+            abort(409, 'A new numbered revision can only be created from an approved quotation.');
+        }
         $existingDraft = QuotationDraft::query()->where('source_revision_id', $source->id)->whereNull('committed_revision_id')->first();
         if ($existingDraft) {
             $this->access->assertMayEditDraft($user, $existingDraft);

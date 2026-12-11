@@ -1,3 +1,9 @@
+## Unreleased
+
+- Quotation tax, quantity, and selling-rate inputs now display stored values at two decimal places and trim additional typed decimal digits in both draft and saved quotation editors.
+- Only approved quotations can create a newly numbered revision. Returned quotations are corrected and resubmitted using their current revision number.
+- Added a forward migration that permits correction drafts to link to the same quotation revision.
+
 ## v1.3.7 — 2026-12-09
 
 - Fixed the production Composer class maps to include `App\\Support\\TablePagination`, which is used by paginated quotation and workspace screens.
