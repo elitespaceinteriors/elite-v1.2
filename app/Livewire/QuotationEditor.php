@@ -39,6 +39,9 @@ class QuotationEditor extends Component
     public array $payload = [];
     public array $customValues = [];
     public string $catalogSearch = '';
+    public string $catalogCategoryFilter = '';
+    public string $catalogUnitFilter = '';
+    public string $catalogRateState = '';
     #[\Livewire\Attributes\Url(as: 'per_page', except: 10)]
     public int $perPage = 10;
     public ?int $expandedCatalogItemId = null;
@@ -171,6 +174,30 @@ class QuotationEditor extends Component
 
     public function updatedCatalogSearch(): void
     {
+        $this->resetPage('catalogPage');
+    }
+
+    public function updatedCatalogCategoryFilter(): void
+    {
+        $this->resetPage('catalogPage');
+    }
+
+    public function updatedCatalogUnitFilter(): void
+    {
+        $this->resetPage('catalogPage');
+    }
+
+    public function updatedCatalogRateState(): void
+    {
+        $this->resetPage('catalogPage');
+    }
+
+    public function clearCatalogFilters(): void
+    {
+        $this->catalogSearch = '';
+        $this->catalogCategoryFilter = '';
+        $this->catalogUnitFilter = '';
+        $this->catalogRateState = '';
         $this->resetPage('catalogPage');
     }
 
@@ -556,6 +583,15 @@ class QuotationEditor extends Component
         if (trim($this->catalogSearch) !== '') {
             $term = trim($this->catalogSearch);
             $items->where(fn ($query) => $query->where('item_code', 'like', '%'.$term.'%')->orWhere('title', 'like', '%'.$term.'%')->orWhere('description', 'like', '%'.$term.'%'));
+        }
+        if (ctype_digit($this->catalogCategoryFilter) && (int) $this->catalogCategoryFilter > 0) {
+            $items->where('category_id', (int) $this->catalogCategoryFilter);
+        }
+        if (ctype_digit($this->catalogUnitFilter) && (int) $this->catalogUnitFilter > 0) {
+            $items->where('unit_id', (int) $this->catalogUnitFilter);
+        }
+        if (in_array($this->catalogRateState, ['pending', 'approved', 'rejected'], true)) {
+            $items->where('approval_status', $this->catalogRateState);
         }
         $preview = null;
         $lineAmounts = [];
