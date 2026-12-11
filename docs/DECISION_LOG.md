@@ -1,5 +1,11 @@
 # Decision log
 
+## D-029 — Personal profile and company document settings
+
+- **Decision:** Each user may update their own phone number and private profile picture. Only a Super Administrator may view or change the My Company settings used in generated documents. Quotation template terms are copied into the editable quotation terms when a template is selected; clearing the template does not erase existing edits.
+- **Reason:** Provide user-specific contact details and one authorized company identity for quotation and future document exports, while preserving user edits to commercial terms.
+- **State:** Implemented locally. Profile migration and browser verification remain outstanding; no build or deployment performed.
+
 ## D-028 — Quotation DOC and XLSX export parity
 
 - **Decision:** Approved quotation PDF, DOC, and XLSX downloads follow the supplied quotation template structure: branded document header, client and preparer/reviewer blocks, category-grouped items with category descriptions and subtotals, two-decimal values, totals, and terms. Preserve existing custom quotation columns at the end of the line table. Write user-provided spreadsheet strings as literal text to prevent formula interpretation.

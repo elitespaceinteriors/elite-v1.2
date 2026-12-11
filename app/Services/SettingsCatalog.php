@@ -8,12 +8,12 @@ final class SettingsCatalog
     public static function definitions(): array
     {
         return [
-            'company.name' => ['group' => 'Company profile', 'label' => 'Company name', 'type' => 'string', 'default' => 'Elite Space Interiors', 'help' => 'Displayed in application documents when explicitly applied to a quotation snapshot.'],
-            'company.address' => ['group' => 'Company profile', 'label' => 'Company address', 'type' => 'string', 'default' => '', 'help' => 'Company address for future document templates.'],
-            'company.phone' => ['group' => 'Company profile', 'label' => 'Company phone', 'type' => 'string', 'default' => '', 'help' => 'Optional phone number displayed on quotation exports.'],
-            'company.email' => ['group' => 'Company profile', 'label' => 'Company email', 'type' => 'email', 'default' => '', 'help' => 'Optional contact email displayed on quotation exports.'],
-            'company.website' => ['group' => 'Company profile', 'label' => 'Company website', 'type' => 'string', 'default' => '', 'help' => 'Optional website displayed on quotation exports.'],
-            'company.gstin' => ['group' => 'Company profile', 'label' => 'GSTIN', 'type' => 'string', 'default' => '', 'help' => 'Optional company tax identifier.'],
+            'company.name' => ['group' => 'My Company', 'label' => 'Company name', 'type' => 'string', 'default' => 'Elite Space Interiors', 'help' => 'Company name shown on newly generated documents.'],
+            'company.address' => ['group' => 'My Company', 'label' => 'Company address', 'type' => 'textarea', 'default' => '', 'help' => 'Enter each address line separately. Shown on newly generated documents.'],
+            'company.phone' => ['group' => 'My Company', 'label' => 'Company phone', 'type' => 'string', 'default' => '', 'help' => 'Contact phone shown on quotation and other document exports.'],
+            'company.email' => ['group' => 'My Company', 'label' => 'Company email', 'type' => 'email', 'default' => '', 'help' => 'Contact email shown on quotation and other document exports.'],
+            'company.website' => ['group' => 'My Company', 'label' => 'Company website', 'type' => 'string', 'default' => '', 'help' => 'Company website shown on quotation and other document exports.'],
+            'company.gstin' => ['group' => 'My Company', 'label' => 'GSTIN', 'type' => 'string', 'default' => '', 'help' => 'Company GST registration shown on quotation and other document exports.'],
             'commercial.default_tax_percent' => ['group' => 'Commercial', 'label' => 'Default tax percentage', 'type' => 'decimal', 'default' => '0.00', 'help' => 'Proposal only; tax policy must be confirmed before applying to new quotations.'],
             'commercial.allow_self_approval' => ['group' => 'Commercial', 'label' => 'Allow preparers to approve their own quotations', 'type' => 'boolean', 'default' => false, 'help' => 'Defaults to off. Enable only after approval policy is finalized.'],
             'commercial.require_approved_rates_for_issue' => ['group' => 'Commercial', 'label' => 'Block quotation issue while any rate is unapproved', 'type' => 'boolean', 'default' => false, 'help' => 'When off, issue remains allowed and the quote workflow must warn clearly about pending or historical rates.'],

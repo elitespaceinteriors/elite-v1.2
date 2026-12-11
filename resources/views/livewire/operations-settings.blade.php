@@ -43,6 +43,8 @@
                             @elseif($definition['type'] === 'secret')
                                 <input id="setting-{{ $property }}" type="password" autocomplete="new-password" wire:model="form.{{ $property }}" class="input" style="max-width:520px" placeholder="{{ $secretConfigured[$key] ?? false ? 'Configured — leave blank to keep' : 'Not configured' }}">
                                 @if($secretConfigured[$key] ?? false)<button class="ui-button button button-quiet button-sm" type="button" wire:click="clearSecret('{{ $key }}')" wire:confirm="Clear this stored credential?">Clear stored credential</button>@endif
+                            @elseif($definition['type'] === 'textarea')
+                                <textarea id="setting-{{ $property }}" wire:model="form.{{ $property }}" class="input" rows="4" maxlength="500" style="max-width:520px;resize:vertical"></textarea>
                             @else
                                 <input id="setting-{{ $property }}" type="{{ $definition['type'] === 'email' ? 'email' : ($definition['type'] === 'integer' || $definition['type'] === 'decimal' ? 'number' : 'text') }}" @if(in_array($definition['type'], ['integer','decimal'], true)) min="{{ $definition['minimum'] ?? 0 }}" max="{{ $definition['maximum'] ?? 100 }}" step="{{ $definition['type'] === 'decimal' ? '0.01' : '1' }}" @endif wire:model="form.{{ $property }}" class="input" style="max-width:520px">
                             @endif

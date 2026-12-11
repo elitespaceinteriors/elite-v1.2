@@ -78,12 +78,13 @@ final class QuotationSpreadsheetExporter
 
         $detailRows = [
             ['Client', $export['client']['name'], 'Prepared by', $export['preparedBy']['name']],
-            ['GSTIN', $export['client']['gstin'] ?: '—', 'Email', $export['preparedBy']['email'] ?: '—'],
-            ['Address', $export['client']['address'] ?: '—', 'Reviewed by', $export['reviewedBy']['name']],
-            ['Project', $export['client']['project'] ?: '—', 'Email', $export['reviewedBy']['email'] ?: '—'],
+            ['GSTIN', $export['client']['gstin'] ?: '—', 'Phone', $export['preparedBy']['phone'] ?: '—'],
+            ['Address', $export['client']['address'] ?: '—', 'Email', $export['preparedBy']['email'] ?: '—'],
+            ['Project', $export['client']['project'] ?: '—', 'Reviewed by', $export['reviewedBy']['name']],
             ['Location', $export['client']['location'] ?: '—', '', ''],
             ['Subject', $export['client']['subject'] ?: '—', '', ''],
-            ['Reference', $export['client']['reference'] ?: '—', '', ''],
+            ['Reference', $export['client']['reference'] ?: '—', 'Phone', $export['reviewedBy']['phone'] ?: '—'],
+            ['', '', 'Email', $export['reviewedBy']['email'] ?: '—'],
         ];
         foreach ($detailRows as $offset => $values) {
             $row = 7 + $offset;
@@ -94,14 +95,24 @@ final class QuotationSpreadsheetExporter
             $this->setText($sheet, 'E'.$row, (string) $values[3]);
             $sheet->mergeCells('E'.$row.':'.$lastColumn.$row);
         }
-        $sheet->getStyle('A7:'.$lastColumn.'13')->applyFromArray([
+        $sheet->getStyle('A7:'.$lastColumn.'14')->applyFromArray([
             'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_HAIR, 'color' => ['rgb' => $border]]],
             'alignment' => ['vertical' => Alignment::VERTICAL_TOP, 'wrapText' => true],
         ]);
-        $sheet->getStyle('A7:A13')->getFont()->setBold(true)->setColor(new Color($muted));
-        $sheet->getStyle('D7:D13')->getFont()->setBold(true)->setColor(new Color($muted));
+        $sheet->getStyle('A7:A14')->getFont()->setBold(true)->setColor(new Color($muted));
+        $sheet->getStyle('D7:D14')->getFont()->setBold(true)->setColor(new Color($muted));
 
-        $row = 15;
+        $row = 16;
+        $sheet->mergeCells('A'.$row.':D'.$row);
+        $this->setText($sheet, 'A'.$row, 'BILL OF QUANTITIES');
+        $this->setText($sheet, 'E'.$row, count($export['categories']).' Categories');
+        $this->setText($sheet, 'F'.$row, collect($export['categories'])->sum('item_count').' Items');
+        $sheet->getStyle('A'.$row.':'.$lastColumn.$row)->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => $ink], 'size' => 12],
+            'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
+        ]);
+        $sheet->getRowDimension($row)->setRowHeight(25);
+        $row++;
         $headings = ['#', 'Item / Specification', 'Unit', 'Qty', 'Rate', 'Amount'];
         foreach ($revision->customColumns as $column) $headings[] = $column->label;
         foreach ($headings as $index => $heading) {
@@ -165,7 +176,13 @@ final class QuotationSpreadsheetExporter
             $sheet->getStyle('A'.$row.':F'.$row)->applyFromArray(['borders' => ['bottom' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => $border]]]]);
             $sheet->getStyle('F'.$row)->getNumberFormat()->setFormatCode('#,##0.00');
             $sheet->getStyle('F'.$row)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
-            if ($label === 'Grand Total') $sheet->getStyle('A'.$row.':F'.$row)->getFont()->setBold(true)->setSize(12)->setColor(new Color($burgundy));
+            if ($label === 'Grand Total') {
+                $sheet->getStyle('A'.$row.':F'.$row)->applyFromArray([
+                    'font' => ['bold' => true, 'size' => 12, 'color' => ['rgb' => 'FFFFFF']],
+                    'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '1E2022']],
+                    'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_NONE]],
+                ]);
+            }
             $row++;
         }
 
@@ -175,11 +192,26 @@ final class QuotationSpreadsheetExporter
             $sheet->mergeCells('A'.$row.':'.$lastColumn.$row);
             $this->setText($sheet, 'A'.$row, $label);
             $sheet->getStyle('A'.$row)->getFont()->setBold(true)->setColor(new Color($burgundy));
-            $row++;
-            $sheet->mergeCells('A'.$row.':'.$lastColumn.$row);
-            $this->setText($sheet, 'A'.$row, (string) $text);
-            $sheet->getStyle('A'.$row)->getAlignment()->setWrapText(true)->setVertical(Alignment::VERTICAL_TOP);
-            $sheet->getRowDimension($row)->setRowHeight(min(120, 18 * max(1, substr_count((string) $text, "\n") + 1)));
+            if ($label === 'Terms and Conditions') {
+                foreach (array_chunk($export['termsItems'], 2) as $pairIndex => $termPair) {
+                    $row++;
+                    $leftIndex = ($pairIndex * 2) + 1;
+                    $leftTerm = str_pad((string) $leftIndex, 2, '0', STR_PAD_LEFT).'  '.($termPair[0] ?? '');
+                    $rightTerm = isset($termPair[1]) ? str_pad((string) ($leftIndex + 1), 2, '0', STR_PAD_LEFT).'  '.$termPair[1] : '';
+                    $sheet->mergeCells('A'.$row.':C'.$row);
+                    $sheet->mergeCells('D'.$row.':'.$lastColumn.$row);
+                    $this->setText($sheet, 'A'.$row, $leftTerm);
+                    $this->setText($sheet, 'D'.$row, $rightTerm);
+                    $sheet->getStyle('A'.$row.':'.$lastColumn.$row)->getAlignment()->setWrapText(true)->setVertical(Alignment::VERTICAL_TOP);
+                    $sheet->getRowDimension($row)->setRowHeight(30);
+                }
+            } else {
+                $row++;
+                $sheet->mergeCells('A'.$row.':'.$lastColumn.$row);
+                $this->setText($sheet, 'A'.$row, (string) $text);
+                $sheet->getStyle('A'.$row)->getAlignment()->setWrapText(true)->setVertical(Alignment::VERTICAL_TOP);
+                $sheet->getRowDimension($row)->setRowHeight(min(120, 18 * max(1, substr_count((string) $text, "\n") + 1)));
+            }
         }
 
         $sheet->getColumnDimension('A')->setWidth(8);
@@ -187,7 +219,7 @@ final class QuotationSpreadsheetExporter
         $sheet->getColumnDimension('C')->setWidth(18);
         foreach (['D', 'E', 'F'] as $column) $sheet->getColumnDimension($column)->setWidth(16);
         for ($columnIndex = 7; $columnIndex <= $columnCount; $columnIndex++) $sheet->getColumnDimensionByColumn($columnIndex)->setWidth(20);
-        $sheet->freezePane('A16');
+        $sheet->freezePane('A18');
         $sheet->getPageSetup()->setOrientation(PageSetup::ORIENTATION_LANDSCAPE)->setPaperSize(PageSetup::PAPERSIZE_A4)->setFitToWidth(1)->setFitToHeight(0);
         $sheet->getPageSetup()->setFitToPage(true);
         $sheet->getPageMargins()->setTop(0.35)->setRight(0.35)->setBottom(0.45)->setLeft(0.35);

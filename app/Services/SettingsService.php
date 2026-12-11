@@ -230,6 +230,14 @@ final class SettingsService
         }
 
         $text = trim((string) ($value ?? ''));
+        if ($type === 'textarea') {
+            if (str_contains($text, "\0")) {
+                throw ValidationException::withMessages([$key => 'Null characters are not allowed in this setting.']);
+            }
+
+            return str_replace(["\r\n", "\r"], "\n", $text);
+        }
+
         if (mb_strlen($text) > 500) {
             throw ValidationException::withMessages([$key => 'Keep this value under 500 characters.']);
         }
@@ -248,6 +256,11 @@ final class SettingsService
 
     private function authorizeWrite(string $key): void
     {
+        if (str_starts_with($key, 'company.')) {
+            abort_unless(auth()->user()?->isSuperAdministrator(), 403);
+            return;
+        }
+
         $permission = match (true) {
             str_starts_with($key, 'email.') => 'administration.smtp.manage',
             str_starts_with($key, 'redis.') => 'administration.redis.manage',

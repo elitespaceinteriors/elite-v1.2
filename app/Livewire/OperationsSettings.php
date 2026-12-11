@@ -27,7 +27,7 @@ class OperationsSettings extends Component
 
     public function mount(): void
     {
-        $this->section = $this->allowedSections()[0] ?? abort(403);
+        $this->section = request()->routeIs('admin.my-company') ? 'My Company' : ($this->allowedSections()[0] ?? abort(403));
         $this->authorizeSection($this->section);
         $this->loadSection();
     }
@@ -244,7 +244,10 @@ class OperationsSettings extends Component
     {
         $sections = [];
         if (auth()->user()->can('administration.system.manage')) {
-            $sections = ['General', 'Company profile', 'Commercial', 'Authentication', 'Users and permissions', 'Storage and documents', 'Security and audit', 'Backup and maintenance'];
+            $sections = ['General', 'Commercial', 'Authentication', 'Users and permissions', 'Storage and documents', 'Security and audit', 'Backup and maintenance'];
+        }
+        if (auth()->user()->isSuperAdministrator()) {
+            array_unshift($sections, 'My Company');
         }
         if (auth()->user()->can('administration.smtp.manage')) {
             $sections[] = 'Email / SMTP';
@@ -258,6 +261,7 @@ class OperationsSettings extends Component
     private function authorizeSection(string $section): void
     {
         match ($section) {
+            'My Company' => abort_unless(auth()->user()->isSuperAdministrator(), 403),
             'Email / SMTP' => Gate::authorize('administration.smtp.manage'),
             'Redis and caching' => Gate::authorize('administration.redis.manage'),
             default => Gate::authorize('administration.system.manage'),

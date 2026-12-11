@@ -3,12 +3,14 @@
 use App\Http\Controllers\Auth\MicrosoftAuthController;
 use App\Http\Controllers\InstallationController;
 use App\Http\Controllers\CsvTransferController;
+use App\Http\Controllers\ProfilePhotoController;
 use App\Http\Middleware\EnsureUiShowcaseEnabled;
 use App\Livewire\DashboardScreen;
 use App\Livewire\DataManagement;
 use App\Livewire\PrototypeScreen;
 use App\Livewire\RoleManager;
 use App\Livewire\UserManager;
+use App\Livewire\UserProfile;
 use App\Services\InstallationService;
 use App\Services\MicrosoftOidcService;
 use Illuminate\Support\Facades\Route;
@@ -36,6 +38,8 @@ if (app()->environment('local')) {
 Route::post('/logout', [MicrosoftAuthController::class, 'logout'])->middleware(['auth', 'approved'])->name('logout');
 
 Route::middleware(['auth', 'approved'])->group(function (): void {
+    Route::get('/profile', UserProfile::class)->name('profile.show');
+    Route::get('/profile/photo', ProfilePhotoController::class)->name('profile.photo');
     Route::get('/dashboard', DashboardScreen::class)->middleware('can:dashboard.view')->name('dashboard');
     Route::get('/admin/data-management', DataManagement::class)->middleware('can:administration.data.manage')->name('admin.data-management');
     Route::get('/admin/users', UserManager::class)->middleware('can:administration.users-or-permissions.manage')->name('admin.users');

@@ -26,7 +26,10 @@ body { margin: 0; color: #252329; font: 10pt/1.45 'Plus Jakarta Sans', Arial, sa
 .label { display: block; color: #64748b; font-size: 8pt; }
 .value { font-weight: 600; }
 .address { color: #475569; font-size: 9pt; }
-.section { margin: 0 18px 8px; font-size: 14pt; font-weight: 700; }
+.section-head { margin:0 18px 8px; display:flex; justify-content:space-between; align-items:center; }
+.section { margin:0; font-size:14pt; font-weight:700; }
+.section-chips { text-align:right; color:#475569; font-size:8pt; }
+.chip { display:inline-block; margin-left:5px; padding:2px 7px; border:1px solid #e2e8f0; border-radius:9px; background:#f8fafc; }
 .items { width: calc(100% - 36px); margin: 0 18px; table-layout: fixed; }
 .items th, .items td { border-bottom: 1px solid #e2e8f0; padding: 8px; text-align: left; vertical-align: top; }
 .items th { background: #f4f1ee; color: #475569; font-size: 8pt; text-transform: uppercase; }
@@ -35,24 +38,30 @@ body { margin: 0; color: #252329; font: 10pt/1.45 'Plus Jakarta Sans', Arial, sa
 .items .col-unit { width: 12%; }
 .items .col-qty { width: 10%; }
 .items .col-rate, .items .col-amount { width: 16%; }
-.category td { background: #f8eeee; border-bottom: 1px solid #e2e8f0; font-weight: 700; }
-.category-info { width: 60%; }
-.category-subtotal { text-align: right !important; white-space: nowrap; }
-.category-desc { display: block; margin-top: 3px; color: #64748b; font-size: 8.5pt; font-weight: 400; }
+.category td { background:#f1f5f9; border-bottom:1px solid #e2e8f0; font-weight:700; padding:9px 10px; }
+.category-bar { display:table; width:100%; }
+.category-left,.category-subtotal { display:table-cell; vertical-align:middle; }
+.category-left { width:65%; }
+.category-accent { display:inline-block; width:3px; height:14px; margin-right:7px; background:#932428; vertical-align:middle; }
+.category-count { display:inline-block; margin-left:6px; padding:1px 7px; border:1px solid #dbe3ef; border-radius:9px; background:#fff; color:#475569; font-size:8pt; font-weight:400; }
+.category-subtotal { text-align:right !important; white-space:nowrap; color:#64748b; font-size:8pt; font-weight:400; }
+.category-subtotal strong { margin-left:7px; color:#27364a; font-size:9pt; }
+.category-desc { display:block; margin:5px 0 0 10px; color:#64748b; font-size:8.5pt; font-weight:400; }
 .item-index { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .item-title { display: block; font-weight: 700; }
 .item-description { margin-top: 4px; color: #475569; white-space: pre-wrap; }
 .numeric { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .totals { width: 45%; margin: 14px 18px 0 auto; }
 .totals td { padding: 5px 7px; border-bottom: 1px solid #e2e8f0; }
-.totals .grand td { border-top: 2px solid #802e31; color: #802e31; font-size: 12pt; font-weight: 800; }
+.totals .grand td { border:0; background:#1e2022; color:#fff; font-size:12pt; font-weight:800; }
 .extra { margin: 18px; page-break-inside: avoid; }
 .extra h2 { margin: 0 0 7px; color: #252329; font-size: 12pt; }
-.term-list { margin: 0; padding-left: 22px; column-count: 2; column-gap: 26px; }
-.term-list li { margin: 0 0 6px; padding-left: 3px; break-inside: avoid; }
+.term-list { margin:0; padding:0; list-style:none; display:grid; grid-template-columns:1fr 1fr; gap:0 26px; }
+.term-list li { display:flex; gap:6px; margin:0 0 8px; break-inside:avoid; color:#475569; }
+.term-index { flex:0 0 20px; height:17px; padding:1px 2px; border:1px solid #e2e8f0; border-radius:4px; color:#932428; text-align:center; font-size:7pt; font-weight:700; }
 .plain-text { margin: 0; white-space: pre-wrap; }
 .custom { font-size: 8.5pt; color: #475569; }
-.footer { margin-top: 20px; border-top: 1px solid #e2e8f0; color: #64748b; font-size: 8pt; }
+.footer { margin-top:20px; border-top:1px solid #e2e8f0; color:#64748b; font-size:8pt; }
 .footer td { border: 0; padding: 8px 18px 0; }
 .dots { color: #802e31; letter-spacing: 2px; }
 </style>
@@ -65,7 +74,7 @@ body { margin: 0; color: #252329; font: 10pt/1.45 'Plus Jakarta Sans', Arial, sa
       <td>
         <img class="brand" src="data:image/jpeg;base64,{{ base64_encode(file_get_contents(public_path('images/elite-space-interiors-logo.jpeg'))) }}" alt="{{ $export['company']['name'] }}">
         <div class="company-meta">
-          @if($export['company']['address'])<div>{{ $export['company']['address'] }}</div>@endif
+          @if($export['company']['address'])@foreach(preg_split('/\r\n|\r|\n/', $export['company']['address']) as $addressLine)<div>{{ $addressLine }}</div>@endforeach @endif
           @if($export['company']['phone'])<div>{{ $export['company']['phone'] }}</div>@endif
           @if($export['company']['email'])<div>{{ $export['company']['email'] }}</div>@endif
           @if($export['company']['website'])<div>{{ $export['company']['website'] }}</div>@endif
@@ -83,31 +92,29 @@ body { margin: 0; color: #252329; font: 10pt/1.45 'Plus Jakarta Sans', Arial, sa
   <table class="details"><tr>
     <td>
       <div class="eyebrow">Client Details</div>
-      <p class="detail"><span class="value">{{ $export['client']['name'] }}</span></p>
-      <p class="detail"><span class="label">GSTIN</span>{{ $export['client']['gstin'] ?: '—' }}</p>
+      <p class="detail"><span class="value">{{ $export['client']['name'] }}</span>@if($export['client']['gstin'])<span style="float:right" class="label">GSTIN: <strong style="color:#27364a">{{ $export['client']['gstin'] }}</strong></span>@endif</p>
       @if($export['client']['address'])<p class="detail address">{{ $export['client']['address'] }}</p>@endif
-      @foreach(['Project' => 'project', 'Location' => 'location', 'Subject' => 'subject', 'Reference' => 'reference'] as $label => $field)
-        <p class="detail"><span class="label">{{ $label }}</span>{{ filled($export['client'][$field]) ? $export['client'][$field] : '—' }}</p>
-      @endforeach
+      <p class="detail"><span class="label" style="display:inline-block;width:18%">PROJECT</span><span class="value">{{ filled($export['client']['project']) ? $export['client']['project'] : '—' }}</span>@if($export['client']['location'])<span style="float:right" class="number">{{ $export['client']['location'] }}</span>@endif</p>
+      <p class="detail"><span class="label" style="display:inline-block;width:18%">SUBJECT</span>{{ filled($export['client']['subject']) ? $export['client']['subject'] : '—' }}</p>
+      <p class="detail"><span class="label" style="display:inline-block;width:18%">REFERENCE</span><span class="value">{{ filled($export['client']['reference']) ? $export['client']['reference'] : '—' }}</span></p>
     </td>
     <td>
       <div class="eyebrow">Our Details</div>
       <p class="detail"><span class="label">Prepared by</span><span class="value">{{ $export['preparedBy']['name'] }}</span></p>
-      @if($export['preparedBy']['email'])<p class="detail address">{{ $export['preparedBy']['email'] }}</p>@endif
+      @if($export['preparedBy']['phone'])<p class="detail">☎ {{ $export['preparedBy']['phone'] }}</p>@endif
+      @if($export['preparedBy']['email'])<p class="detail address">✉ {{ $export['preparedBy']['email'] }}</p>@endif
       <p class="detail"><span class="label">Reviewed by</span><span class="value">{{ $export['reviewedBy']['name'] }}</span></p>
-      @if($export['reviewedBy']['email'])<p class="detail address">{{ $export['reviewedBy']['email'] }}</p>@endif
+      @if($export['reviewedBy']['phone'])<p class="detail">☎ {{ $export['reviewedBy']['phone'] }}</p>@endif
+      @if($export['reviewedBy']['email'])<p class="detail address">✉ {{ $export['reviewedBy']['email'] }}</p>@endif
     </td>
   </tr></table>
 
-  <h1 class="section">Bill of Quantities</h1>
+  <div class="section-head"><h1 class="section">Bill of Quantities</h1><div class="section-chips"><span class="chip">{{ count($export['categories']) }} Categories</span><span class="chip">{{ collect($export['categories'])->sum('item_count') }} Items</span></div></div>
   <table class="items">
     <thead><tr><th class="col-num">#</th><th class="col-spec">Item / Specification</th><th class="col-unit">Unit</th><th class="col-qty numeric">Qty</th><th class="col-rate numeric">Rate (₹)</th><th class="col-amount numeric">Amount (₹)</th>@foreach($revision->customColumns as $column)<th class="custom">{{ $column->label }}</th>@endforeach</tr></thead>
     <tbody>
     @foreach($export['categories'] as $category)
-      <tr class="category">
-        <td colspan="3" class="category-info">{{ $category['name'] }} · {{ $category['item_count'] }} items @if($category['description'])<span class="category-desc">{{ $category['description'] }}</span>@endif</td>
-        <td colspan="2" class="category-subtotal">Subtotal</td><td class="numeric">₹ {{ $category['subtotal'] }}</td>
-      </tr>
+      <tr class="category"><td colspan="{{ 6 + $revision->customColumns->count() }}"><div class="category-bar"><div class="category-left"><span class="category-accent"></span>{{ $category['name'] }}<span class="category-count">{{ $category['item_count'] }} items</span></div><div class="category-subtotal">SUBTOTAL <strong>₹ {{ $category['subtotal'] }}</strong></div></div>@if($category['description'])<div class="category-desc">{{ $category['description'] }}</div>@endif</td></tr>
       @foreach($category['items'] as $item)
         <tr>
           <td class="item-index">{{ $item['index'] }}</td>
@@ -126,13 +133,13 @@ body { margin: 0; color: #252329; font: 10pt/1.45 'Plus Jakarta Sans', Arial, sa
     @if(filled($export[$field]))
       <section class="extra">
         <h2>{{ $heading }}</h2>
-        @if($field === 'terms')<ol class="term-list">@foreach(preg_split('/\r\n|\r|\n/', $export[$field]) as $term)@if(filled(trim($term)))<li>{{ trim(preg_replace('/^\s*\d+[.)]\s*/', '', $term)) }}</li>@endif @endforeach</ol>
+        @if($field === 'terms')<ol class="term-list">@foreach($export['termsItems'] as $term)<li><span class="term-index">{{ str_pad((string) ($loop->index + 1), 2, '0', STR_PAD_LEFT) }}</span><span>{{ $term }}</span></li>@endforeach</ol>
         @else<p class="plain-text">{{ $export[$field] }}</p>@endif
       </section>
     @endif
   @endforeach
 
-  <table class="footer"><tr><td><span class="dots">● ● ●</span> {{ $export['company']['name'] }} · {{ $export['quotationNumber'] }}</td><td class="numeric">Page <span style="mso-field-code: PAGE">1</span></td></tr></table>
+  <table class="footer"><tr><td><span class="dots">● ● ●</span> {{ $export['company']['name'] }} · {{ $export['quotationNumber'] }}</td><td class="numeric">Page <span style="mso-field-code: PAGE">1</span> of <span style="mso-field-code: NUMPAGES">1</span></td></tr></table>
 </article>
 </body>
 </html>

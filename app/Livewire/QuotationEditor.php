@@ -91,6 +91,12 @@ class QuotationEditor extends Component
         $this->hydrateLineReferences();
         $this->customValues = $this->payload['custom_fields'] ?? [];
         $this->selectedTemplateId = isset($this->payload['commercial_template_id']) ? (int) $this->payload['commercial_template_id'] : null;
+        if ($this->selectedTemplateId && ! filled($this->payload['terms'] ?? null)) {
+            $template = CommercialTemplate::query()->where('is_active', true)->find($this->selectedTemplateId);
+            if ($template) {
+                $this->payload = app(QuotationDraftService::class)->applyTemplate($this->payload, $template);
+            }
+        }
         $this->clientSearch = Client::query()->whereKey($this->payload['client_id'] ?? null)->value('company_name') ?? '';
     }
 
@@ -265,9 +271,6 @@ class QuotationEditor extends Component
         if ($templateId === null) {
             $this->payload['commercial_template_id'] = null;
             $this->payload['commercial_template_snapshot'] = null;
-            $this->payload['terms'] = '';
-            $this->payload['inclusions'] = '';
-            $this->payload['exclusions'] = '';
         } else {
             $template = CommercialTemplate::query()->where('is_active', true)->findOrFail($templateId);
             $this->payload = app(QuotationDraftService::class)->applyTemplate($this->payload, $template);

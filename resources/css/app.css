@@ -388,6 +388,22 @@ body, .app-body { background: var(--elite-surface); color: var(--elite-ink); fon
 .input:focus, .select:focus, .textarea:focus, .form-input:focus, .workspace-main :where(input:focus, select:focus, textarea:focus) { border-color: var(--elite-burgundy); outline: 2px solid var(--elite-burgundy); outline-offset: 1px; }
 input[type="checkbox"], input[type="radio"] { accent-color: var(--elite-burgundy); }
 .field-label { color: var(--elite-ink); }
+.form-field { display:grid; gap:6px; min-width:0; }
+.form-field > .field-label { display:block; }
+.form-field > .help-text { margin:0; }
+.account-menu { position:relative; }
+.account-menu-trigger { display:flex; align-items:center; gap:9px; padding:4px 6px; border:1px solid transparent; border-radius:8px; background:transparent; color:var(--elite-ink); cursor:pointer; }
+.account-menu-trigger:hover,.account-menu-trigger:focus-visible { border-color:var(--elite-border); background:var(--elite-surface-soft); }
+.account-menu-trigger .avatar { flex:0 0 30px; width:30px; height:30px; object-fit:cover; }
+.account-chevron { font-size:18px; color:var(--elite-ink-muted); }
+.account-menu-popover { position:absolute; z-index:80; top:calc(100% + 7px); right:0; width:190px; padding:5px; border:1px solid var(--elite-border); border-radius:10px; background:#fff; box-shadow:0 12px 30px rgb(28 31 36 / .16); }
+.account-menu-popover a,.account-menu-popover form button { display:block; width:100%; padding:9px 10px; border:0; border-radius:6px; background:transparent; color:var(--elite-ink); text-align:left; text-decoration:none; font:inherit; font-size:13px; cursor:pointer; }
+.account-menu-popover a:hover,.account-menu-popover form button:hover { background:var(--elite-surface-soft); }
+.account-menu-popover form { margin:0; border-top:1px solid var(--elite-border); margin-top:4px; padding-top:4px; }
+.profile-photo-field { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+.profile-photo-preview { width:88px; height:88px; flex:0 0 88px; border:1px solid var(--elite-border); border-radius:50%; object-fit:cover; }
+.profile-photo-placeholder { display:grid; place-items:center; background:var(--elite-burgundy-tint); color:var(--elite-on-burgundy-tint); font-size:26px; font-weight:700; }
+@media(max-width:600px) { .profile-photo-field .input { max-width:100%!important; } }
 .field-error, .danger-text { color: var(--elite-error-ink); }
 .notice { border-color: #e8c9c9; border-radius: var(--radius-default); background: var(--elite-burgundy-tint); color: var(--elite-on-burgundy-tint); }
 .notice-warning { border-color: #efd7b8; background: var(--elite-warning-bg); color: var(--elite-warning-ink); }

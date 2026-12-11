@@ -69,10 +69,12 @@ final class QuotationExportPresenter
             ],
             'preparedBy' => [
                 'name' => $revision->preparer?->name ?? '—',
+                'phone' => $revision->preparer?->phone_number,
                 'email' => $revision->preparer?->email,
             ],
             'reviewedBy' => [
                 'name' => $revision->reviewer?->name ?? 'Not reviewed',
+                'phone' => $revision->reviewer?->phone_number,
                 'email' => $revision->reviewer?->email,
             ],
             'categories' => $categories,
