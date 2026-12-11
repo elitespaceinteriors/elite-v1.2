@@ -2,9 +2,9 @@
 
 ## D-028 — Quotation DOC and XLSX export parity
 
-- **Decision:** Approved quotation DOC and XLSX downloads follow the supplied quotation template structure: branded document header, client and preparer/reviewer blocks, category-grouped items with category descriptions and subtotals, two-decimal values, totals, and terms. Preserve existing custom quotation columns at the end of the line table. Write user-provided spreadsheet strings as literal text to prevent formula interpretation.
+- **Decision:** Approved quotation PDF, DOC, and XLSX downloads follow the supplied quotation template structure: branded document header, client and preparer/reviewer blocks, category-grouped items with category descriptions and subtotals, two-decimal values, totals, and terms. Preserve existing custom quotation columns at the end of the line table. Write user-provided spreadsheet strings as literal text to prevent formula interpretation.
 - **Reason:** Keep non-PDF quotation downloads consistent with the approved customer-facing document while retaining supported custom-field content and safe spreadsheet behavior.
-- **State:** Implemented locally in v1.3.11. Optional company phone, email, and website settings are available for export headers; no example contact details are hardcoded. PHP/Blade validation pending; no build or deployment performed.
+- **State:** Implemented locally in v1.3.11. Existing quotations are regenerated from their current revision each time they are downloaded. Fixed BigDecimal subtotal formatting and the spreadsheet exporter namespace after browser checks reproduced both failures. PHP lints, Composer autoload, Blade cache and `git diff --check` pass; browser actions for DOC, XLSX and PDF returned to the quotation record without an error page. Downloaded files were not opened for visual content review. Optional company phone, email, and website settings are available for export headers; no example contact details are hardcoded. No build or deployment performed.
 
 ## D-027 — Quotation revision numbering and returned corrections
 

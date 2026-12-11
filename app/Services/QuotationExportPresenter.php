@@ -41,8 +41,8 @@ final class QuotationExportPresenter
                 'name' => (string) $name,
                 'description' => $lines->first()->category_description,
                 'item_count' => count($items),
-                'subtotal' => number_format((float) $subtotal->toScale(2, RoundingMode::HalfUp), 2, '.', ','),
-                'numeric_subtotal' => (float) $subtotal->toScale(2, RoundingMode::HalfUp),
+                'subtotal' => number_format((float) (string) $subtotal->toScale(2, RoundingMode::HalfUp), 2, '.', ','),
+                'numeric_subtotal' => (float) (string) $subtotal->toScale(2, RoundingMode::HalfUp),
                 'items' => $items,
             ];
         }
@@ -85,6 +85,10 @@ final class QuotationExportPresenter
             'numericTaxAmount' => (float) $revision->tax_amount,
             'numericGrandTotal' => (float) $revision->grand_total,
             'terms' => $revision->terms,
+            'termsItems' => array_values(array_filter(array_map(
+                fn (string $term): string => trim((string) preg_replace('/^\s*\d+[.)]\s*/', '', $term)),
+                preg_split('/\r\n|\r|\n/', (string) $revision->terms) ?: [],
+            ), fn (string $term): bool => $term !== '')),
             'inclusions' => $revision->inclusions,
             'exclusions' => $revision->exclusions,
             'customColumns' => $revision->customColumns,
