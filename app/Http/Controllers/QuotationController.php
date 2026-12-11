@@ -10,6 +10,7 @@ use App\Models\QuotationRevision;
 use App\Models\User;
 use App\Services\QuotationAccessService;
 use App\Services\QuotationDraftService;
+use App\Services\QuotationExportPresenter;
 use App\Services\QuotationWorkflowService;
 use App\Support\TablePagination;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -262,56 +263,19 @@ class QuotationController extends Controller
         abort_unless(in_array($format, ['doc', 'xlsx', 'pdf'], true), 404);
         if ($format === 'pdf') return $this->pdf($revision, $access);
 
-        $revision->load(['family', 'client', 'lines.customValues.column', 'customColumns']);
+        $revision->load(['family', 'client', 'preparer', 'reviewer', 'lines.customValues.column', 'customColumns']);
+        $export = app(QuotationExportPresenter::class)->present($revision);
         $baseName = str_replace(['/', '\\'], '-', $revision->family->quotation_number.'-R'.$revision->revision_number);
         if (class_exists(\App\Services\AuditLogger::class)) app(\App\Services\AuditLogger::class)->record('quotation.downloaded', $revision, [], [], ['format' => $format]);
         if ($format === 'doc') {
             return response()->streamDownload(
-                fn () => print(view('quotations.doc', ['revision' => $revision])->render()),
+                fn () => print(view('quotations.doc', ['revision' => $revision, 'export' => $export])->render()),
                 $baseName.'.doc',
                 ['Content-Type' => 'application/msword; charset=UTF-8'],
             );
         }
 
-        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
-        $sheet = $spreadsheet->getActiveSheet();
-        $sheet->setTitle('Quotation');
-        $metadata = [
-            ['Quotation', $revision->family->quotation_number.'-R'.$revision->revision_number],
-            ['Client', $revision->client_snapshot['company_name'] ?? ''],
-            ['Project', $revision->project_name ?? ''],
-            ['Subject', $revision->subject ?? ''],
-            ['Date', $revision->quotation_date?->format('Y-m-d') ?? ''],
-            [],
-        ];
-        $headings = ['#', 'Item / specification', 'Unit', 'Quantity', 'Rate', 'Amount'];
-        foreach ($revision->customColumns as $column) $headings[] = $column->label;
-        $rows = [...$metadata, $headings];
-        $lineNumber = 0;
-        foreach ($revision->lines->groupBy(fn ($line) => $line->category_name ?: 'Uncategorized') as $category => $lines) {
-            $rows[] = [$category.($lines->first()->category_description ? ' — '.$lines->first()->category_description : '')];
-            foreach ($lines as $line) {
-                $lineNumber++;
-                $row = [$lineNumber, $line->title.($line->description ? "\n".$line->description : ''), $line->unit_name, $line->quantity, $line->selling_rate, $line->amount];
-                foreach ($revision->customColumns as $column) {
-                    $value = $line->customValues->firstWhere('quotation_custom_column_id', $column->id);
-                    $row[] = $column->value_type === 'image' ? ($value?->private_image_path ? 'Private image attached' : '') : ($value?->text_value ?? '');
-                }
-                $rows[] = $row;
-            }
-        }
-        $rows[] = [];
-        $rows[] = ['Subtotal', $revision->subtotal];
-        $rows[] = ['Tax '.$revision->tax_percent.'%', $revision->tax_amount];
-        $rows[] = ['Grand total', $revision->grand_total];
-        foreach ($rows as $rowIndex => $row) {
-            foreach (array_values($row) as $columnIndex => $value) {
-                $coordinate = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($columnIndex + 1).($rowIndex + 1);
-                $sheet->setCellValueExplicit($coordinate, (string) ($value ?? ''), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
-            }
-        }
-        $sheet->getStyle('A7:'.$sheet->getHighestColumn().'7')->getFont()->setBold(true);
-        for ($columnIndex = 1; $columnIndex <= \PhpOffice\PhpSpreadsheet\Cell\Coordinate::columnIndexFromString($sheet->getHighestColumn()); $columnIndex++) $sheet->getColumnDimensionByColumn($columnIndex)->setAutoSize(true);
+        $spreadsheet = app(QuotationSpreadsheetExporter::class)->make($revision, $export);
         return response()->streamDownload(function () use ($spreadsheet): void {
             (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet))->save('php://output');
             $spreadsheet->disconnectWorksheets();

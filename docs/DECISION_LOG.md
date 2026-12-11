@@ -1,5 +1,11 @@
 # Decision log
 
+## D-028 — Quotation DOC and XLSX export parity
+
+- **Decision:** Approved quotation DOC and XLSX downloads follow the supplied quotation template structure: branded document header, client and preparer/reviewer blocks, category-grouped items with category descriptions and subtotals, two-decimal values, totals, and terms. Preserve existing custom quotation columns at the end of the line table. Write user-provided spreadsheet strings as literal text to prevent formula interpretation.
+- **Reason:** Keep non-PDF quotation downloads consistent with the approved customer-facing document while retaining supported custom-field content and safe spreadsheet behavior.
+- **State:** Implemented locally in v1.3.11. Optional company phone, email, and website settings are available for export headers; no example contact details are hardcoded. PHP/Blade validation pending; no build or deployment performed.
+
 ## D-027 — Quotation revision numbering and returned corrections
 
 - **Decision:** Initial quotations use R0. A new revision number may be assigned only when a committed approved quotation is revised. A returned quotation is corrected in place at its existing revision number, then re-enters review; submitted, draft, and PO Received quotations cannot start a newly numbered revision.

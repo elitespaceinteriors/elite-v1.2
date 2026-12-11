@@ -10,6 +10,9 @@ final class SettingsCatalog
         return [
             'company.name' => ['group' => 'Company profile', 'label' => 'Company name', 'type' => 'string', 'default' => 'Elite Space Interiors', 'help' => 'Displayed in application documents when explicitly applied to a quotation snapshot.'],
             'company.address' => ['group' => 'Company profile', 'label' => 'Company address', 'type' => 'string', 'default' => '', 'help' => 'Company address for future document templates.'],
+            'company.phone' => ['group' => 'Company profile', 'label' => 'Company phone', 'type' => 'string', 'default' => '', 'help' => 'Optional phone number displayed on quotation exports.'],
+            'company.email' => ['group' => 'Company profile', 'label' => 'Company email', 'type' => 'email', 'default' => '', 'help' => 'Optional contact email displayed on quotation exports.'],
+            'company.website' => ['group' => 'Company profile', 'label' => 'Company website', 'type' => 'string', 'default' => '', 'help' => 'Optional website displayed on quotation exports.'],
             'company.gstin' => ['group' => 'Company profile', 'label' => 'GSTIN', 'type' => 'string', 'default' => '', 'help' => 'Optional company tax identifier.'],
             'commercial.default_tax_percent' => ['group' => 'Commercial', 'label' => 'Default tax percentage', 'type' => 'decimal', 'default' => '0.00', 'help' => 'Proposal only; tax policy must be confirmed before applying to new quotations.'],
             'commercial.allow_self_approval' => ['group' => 'Commercial', 'label' => 'Allow preparers to approve their own quotations', 'type' => 'boolean', 'default' => false, 'help' => 'Defaults to off. Enable only after approval policy is finalized.'],

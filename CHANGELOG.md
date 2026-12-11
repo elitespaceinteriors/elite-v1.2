@@ -1,3 +1,9 @@
+## v1.3.11 — 2026-12-11
+
+- Reworked approved quotation Word and Excel downloads to follow the supplied quotation document layout, with branded headers, client and preparer/reviewer details, category grouping, category subtotals/descriptions, two-decimal amounts, totals, terms, and existing custom-column data.
+- Excel output now uses formatted numeric cells for quantity and money values, while user-entered text is written as literal text.
+- Added optional company phone, email, and website settings used by quotation export headers.
+
 ## v1.3.10 — 2026-12-11
 
 - Keep quotation tax, quantity and selling-rate values at two decimals in server state before save and across Livewire refreshes.
