@@ -109,27 +109,29 @@
                                                 <input aria-label="{{ $column['label'] }}" placeholder="Enter {{ strtolower($column['label']) }}" wire:model="payload.lines.{{ $index }}.custom_values.{{ $colIndex }}" class="block w-full rounded-md border-slate-300 px-2.5 py-2 text-xs">
                                             @else
                                                 @php($storedImagePath = $line['custom_images'][$colIndex] ?? null)
-                                                <div x-data="{ previewOpen: false, localPreview: null }"
-                                                    x-on:change="if ($event.target.type === 'file') { const file = $event.target.files?.[0]; if (file) localPreview = URL.createObjectURL(file); }"
-                                                    x-on:quotation-custom-image-saved.window="if ($event.detail.lineIndex === {{ $index }} && $event.detail.columnIndex === {{ $colIndex }}) { if (localPreview) URL.revokeObjectURL(localPreview); localPreview = null; }"
+                                                <div x-data="{ previewOpen: false, localPreview: null, uploading: false, uploadError: null }"
+                                                    x-on:change="if ($event.target.type === 'file') { const file = $event.target.files?.[0]; if (file) { if (localPreview) URL.revokeObjectURL(localPreview); localPreview = URL.createObjectURL(file); uploadError = null; uploading = true; } }"
+                                                    x-on:livewire-upload-finish="uploading = false"
+                                                    x-on:livewire-upload-error="uploading = false; uploadError = 'Image upload failed. Please try a JPG, PNG, or WebP image under 5 MB.'"
+                                                    x-on:quotation-custom-image-saved.window="if ($event.detail.lineIndex === {{ $index }} && $event.detail.columnIndex === {{ $colIndex }}) { if (localPreview) URL.revokeObjectURL(localPreview); localPreview = null; uploadError = null; uploading = false; }"
                                                     class="relative min-w-[136px]">
                                                     @if (! $storedImagePath)
                                                         <input x-ref="imageInput"
                                                             aria-label="Upload {{ $column['label'] }} image" type="file"
-                                                            wire:model="customImage"
+                                                            wire:model="customImages.{{ $index }}.{{ $colIndex }}"
                                                             accept="image/jpeg,image/png,image/webp"
-                                                            x-on:livewire-upload-finish="$wire.uploadCustomImage({{ $index }}, {{ $colIndex }})"
                                                             class="block w-full max-w-none text-xs">
                                                     @endif
-                                                    @error('customImage') <p role="alert" class="mt-1 max-w-40 text-xs text-rose-700">{{ $message }}</p> @enderror
-                                                    <span wire:loading wire:target="customImage" class="text-xs text-slate-500">Uploading image…</span>
+                                                    @error("customImages.$index.$colIndex") <p role="alert" class="mt-1 max-w-40 text-xs text-rose-700">{{ $message }}</p> @enderror
+                                                    <span x-show="uploading" class="text-xs text-slate-500">Uploading image…</span>
+                                                    <p x-show="uploadError" x-text="uploadError" role="alert" class="mt-1 max-w-40 text-xs text-rose-700"></p>
 
                                                     <template x-if="localPreview">
                                                         <div class="relative mt-2 inline-block">
                                                             <button type="button" @click="previewOpen=true" aria-label="Preview {{ $column['label'] }} image" class="ui-button block rounded">
                                                                 <img :src="localPreview" alt="{{ $column['label'] }} image preview" class="h-14 w-14 rounded border border-slate-200 object-cover">
                                                             </button>
-                                                            <button type="button" wire:click="removeCustomImage({{ $index }}, {{ $colIndex }})" wire:loading.attr="disabled" wire:target="customImage" @click="if (localPreview) URL.revokeObjectURL(localPreview); localPreview=null; $refs.imageInput.value='';" aria-label="Remove image" title="Remove image" class="ui-button absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-rose-700 text-sm font-bold leading-none text-white">×</button>
+                                                            <button type="button" wire:click="removeCustomImage({{ $index }}, {{ $colIndex }})" x-bind:disabled="uploading" @click="if (localPreview) URL.revokeObjectURL(localPreview); localPreview=null; uploadError=null; if ($refs.imageInput) $refs.imageInput.value='';" aria-label="Remove image" title="Remove image" class="ui-button absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-rose-700 text-sm font-bold leading-none text-white disabled:opacity-50">×</button>
                                                         </div>
                                                     </template>
 
@@ -138,7 +140,7 @@
                                                             <button type="button" @click="previewOpen=true" aria-label="Preview {{ $column['label'] }} image" class="ui-button block rounded">
                                                                 <img src="{{ route('quotations.drafts.images.show', [$draftId, $index, $colIndex]) }}" alt="{{ $column['label'] }} image preview" class="h-14 w-14 rounded border border-slate-200 object-cover">
                                                             </button>
-                                                            <button type="button" wire:click="removeCustomImage({{ $index }}, {{ $colIndex }})" @click="$refs.imageInput.value='';" aria-label="Remove image" title="Remove image" class="ui-button absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-rose-700 text-sm font-bold leading-none text-white">×</button>
+                                                            <button type="button" wire:click="removeCustomImage({{ $index }}, {{ $colIndex }})" aria-label="Remove image" title="Remove image" class="ui-button absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-rose-700 text-sm font-bold leading-none text-white">×</button>
                                                         </div>
                                                     @endif
 

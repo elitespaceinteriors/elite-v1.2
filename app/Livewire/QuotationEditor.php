@@ -52,7 +52,7 @@ class QuotationEditor extends Component
     public string $completionMode = 'pending';
     public bool $showSubmitConfirmation = false;
     public ?int $selectedTemplateId = null;
-    public $customImage;
+    public array $customImages = [];
 
     public function mount(?int $draftId = null): void
     {
@@ -311,22 +311,49 @@ class QuotationEditor extends Component
         $this->selectTemplate($templateId);
     }
 
-    public function uploadCustomImage(int $lineIndex, int $columnIndex): void
+    public function updatedCustomImages(mixed $image, ?string $key = null): void
     {
+        if (! $key || ! preg_match('/^(\d+)\.(\d+)$/', $key, $matches) || ! $image instanceof \Livewire\Features\SupportFileUploads\TemporaryUploadedFile) return;
+        $lineIndex = (int) $matches[1];
+        $columnIndex = (int) $matches[2];
+        $errorKey = "customImages.$lineIndex.$columnIndex";
         $this->authorizeDraftEdit();
-        $this->validate(['customImage' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120', 'dimensions:max_width=5000,max_height=5000']]);
+        try {
+            validator(['image' => $image], ['image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120', 'dimensions:max_width=5000,max_height=5000']])->validate();
+        } catch (ValidationException $exception) {
+            $this->resetValidation($errorKey);
+            $this->addError($errorKey, collect($exception->errors())->flatten()->first() ?? 'Upload a valid image under 5 MB.');
+            unset($this->customImages[$lineIndex][$columnIndex]);
+            return;
+        }
         $column = $this->payload['custom_columns'][$columnIndex] ?? null;
         if (($column['value_type'] ?? null) !== 'image' || ! isset($this->payload['lines'][$lineIndex])) {
-            throw ValidationException::withMessages(['customImage' => 'Choose an image column and line first.']);
+            $this->addError($errorKey, 'Choose an image column and line first.');
+            unset($this->customImages[$lineIndex][$columnIndex]);
+            return;
         }
         $path = 'private/quotation-drafts/'.$this->draftId.'/'.Str::uuid()->toString().'.jpg';
-        $preparedImage = app(\App\Services\PrivateImagePreparationService::class)->prepare($this->customImage);
+        try {
+            $preparedImage = app(\App\Services\PrivateImagePreparationService::class)->prepare($image);
+        } catch (ValidationException $exception) {
+            $this->addError($errorKey, collect($exception->errors())->flatten()->first() ?? 'The image could not be prepared.');
+            unset($this->customImages[$lineIndex][$columnIndex]);
+            return;
+        }
         if (! Storage::disk('local')->put($path, $preparedImage)) {
-            throw ValidationException::withMessages(['customImage' => 'The custom image could not be stored.']);
+            $this->addError($errorKey, 'The custom image could not be stored.');
+            unset($this->customImages[$lineIndex][$columnIndex]);
+            return;
         }
         $this->payload['lines'][$lineIndex]['custom_images'][$columnIndex] = $path;
-        $this->customImage = null;
+        unset($this->customImages[$lineIndex][$columnIndex]);
         $this->autosave();
+        if ($this->saveState !== 'Saved') {
+            Storage::disk('local')->delete($path);
+            unset($this->payload['lines'][$lineIndex]['custom_images'][$columnIndex]);
+            $this->addError($errorKey, 'The image could not be attached because the quotation did not save.');
+            return;
+        }
         $this->dispatch('quotation-custom-image-saved', lineIndex: $lineIndex, columnIndex: $columnIndex);
     }
 
@@ -336,7 +363,7 @@ class QuotationEditor extends Component
         $path = $this->payload['lines'][$lineIndex]['custom_images'][$columnIndex] ?? null;
         $prefix = 'private/quotation-drafts/'.$this->draftId.'/';
         if (is_string($path) && str_starts_with($path, $prefix)) Storage::disk('local')->delete($path);
-        $this->customImage = null;
+        unset($this->customImages[$lineIndex][$columnIndex]);
         unset($this->payload['lines'][$lineIndex]['custom_images'][$columnIndex]);
         $this->autosave();
     }

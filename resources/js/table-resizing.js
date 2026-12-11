@@ -168,7 +168,7 @@ function initializeTable(table, index, userId) {
         header.append(handle);
     });
 
-    if (savedWidths || defaultWidths) applyWidths();
+    if (savedWidths || defaultWidths || minimumWidths.some((width) => width > MIN_COLUMN_WIDTH)) applyWidths();
     table.dataset.columnsReady = 'true';
     table.dataset.resizeColumnCount = String(headers.length);
 }
