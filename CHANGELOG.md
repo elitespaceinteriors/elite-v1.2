@@ -1,3 +1,8 @@
+## v1.3.12 — 2026-12-11
+
+- Fixed the production optimized Composer autoload map so the `App\\Livewire\\UserProfile` route action resolves after deployment.
+- Extended the package audit to require the profile component and verify it loads from the assembled production archive.
+
 ## v1.3.11 — 2026-12-11
 
 - Reworked approved quotation PDF, Word, and Excel downloads to follow the supplied quotation document layout, with branded headers, client and preparer/reviewer details, category grouping, category subtotals/descriptions, two-decimal amounts, totals, terms, and existing custom-column data.

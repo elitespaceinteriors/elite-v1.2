@@ -1,5 +1,11 @@
 # Decision log
 
+## D-033 — Preserve new Livewire classes in production autoload maps
+
+- **Decision:** When the production build reuses a locked dependency archive with an optimized Composer class map, explicitly include application classes introduced after that dependency archive in both generated Composer maps and assert they autoload from the final package.
+- **Reason:** The deployed v1.3.11 package omitted `App\Livewire\UserProfile`, causing Laravel to reject the `/profile` route action during route-cache commands.
+- **State:** Release script and package checks updated locally; v1.3.12 archive passed the production autoload check. No production connection or deployment performed.
+
 ## D-030 — Dompdf-safe quotation PDF layout and page numbering
 
 - **Decision:** Use table-based layout for PDF sections that Dompdf renders inconsistently with flex, grid, or CSS columns. Apply header colors directly to table cells. Add accurate `Page {PAGE_NUM} of {PAGE_COUNT}` labels to every rendered page through the Dompdf canvas for both approved and draft PDF downloads. Explicitly suppress borders in nested layout cells, constrain the client name/GSTIN columns, compact company metadata, normalize repeated line breaks in item descriptions, and tune typography/spacing against the supplied HTML visual reference without copying its sample quotation data.
