@@ -1,8 +1,9 @@
-## Unreleased
+## v1.3.8 — 2026-12-11
 
 - Quotation tax, quantity, and selling-rate inputs now display stored values at two decimal places and trim additional typed decimal digits in both draft and saved quotation editors.
 - Only approved quotations can create a newly numbered revision. Returned quotations are corrected and resubmitted using their current revision number.
 - Added a forward migration that permits correction drafts to link to the same quotation revision.
+- Added the current revision-numbering and two-decimal quotation input behavior to the production package.
 
 ## v1.3.7 — 2026-12-09
 
