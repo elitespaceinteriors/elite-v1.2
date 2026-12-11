@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Quotation {{ $export['quotationNumber'] }} — {{ $export['company']['name'] }}</title>
 <style>
-@page { size: A4; margin: 14mm 13mm 16mm; }
+@page { size: A4; margin: 14mm 18mm 16mm; }
 * { box-sizing: border-box; }
 body { margin: 0; color: #252329; font: 10pt/1.45 'Plus Jakarta Sans', Arial, sans-serif; }
 .document { border-top: 4px solid #1e2022; }
@@ -56,9 +56,13 @@ body { margin: 0; color: #252329; font: 10pt/1.45 'Plus Jakarta Sans', Arial, sa
 .totals .grand td { border:0; background:#1e2022; color:#fff; font-size:12pt; font-weight:800; }
 .extra { margin: 18px; page-break-inside: avoid; }
 .extra h2 { margin: 0 0 7px; color: #252329; font-size: 12pt; }
-.term-list { margin:0; padding:0; list-style:none; display:grid; grid-template-columns:1fr 1fr; gap:0 26px; }
-.term-list li { display:flex; gap:6px; margin:0 0 8px; break-inside:avoid; color:#475569; }
-.term-index { flex:0 0 20px; height:17px; padding:1px 2px; border:1px solid #e2e8f0; border-radius:4px; color:#932428; text-align:center; font-size:7pt; font-weight:700; }
+.term-list { width:100%; margin:0; border-collapse:collapse; }
+.term-list > tbody > tr > td { width:50%; padding:0 12px 8px 0; border:0; vertical-align:top; color:#475569; }
+.term-list > tbody > tr > td.full-term { width:100%; padding-right:0; }
+.term-row { width:100%; border-collapse:collapse; }
+.term-row td { padding:0; border:0; vertical-align:top; }
+.term-number-cell { width:26px; padding-right:6px !important; }
+.term-index { display:block; width:21px; padding:1px 2px; border:1px solid #e2e8f0; border-radius:4px; color:#932428; text-align:center; font-size:7pt; font-weight:700; }
 .plain-text { margin: 0; white-space: pre-wrap; }
 .custom { font-size: 8.5pt; color: #475569; }
 .footer { margin-top:20px; border-top:1px solid #e2e8f0; color:#64748b; font-size:8pt; }
@@ -133,7 +137,7 @@ body { margin: 0; color: #252329; font: 10pt/1.45 'Plus Jakarta Sans', Arial, sa
     @if(filled($export[$field]))
       <section class="extra">
         <h2>{{ $heading }}</h2>
-        @if($field === 'terms')<ol class="term-list">@foreach($export['termsItems'] as $term)<li><span class="term-index">{{ str_pad((string) ($loop->index + 1), 2, '0', STR_PAD_LEFT) }}</span><span>{{ $term }}</span></li>@endforeach</ol>
+        @if($field === 'terms')@php($termsRows = array_chunk($export['termsItems'], 2))<table class="term-list"><tbody>@foreach($termsRows as $pairIndex => $pair)<tr>@foreach($pair as $termOffset => $term)@php($termNumber = ($pairIndex * 2) + $termOffset + 1)<td @if(count($pair) === 1)class="full-term" colspan="2"@endif><table class="term-row"><tr><td class="term-number-cell"><span class="term-index">{{ str_pad((string) $termNumber, 2, '0', STR_PAD_LEFT) }}</span></td><td>{{ $term }}</td></tr></table></td>@endforeach</tr>@endforeach</tbody></table>
         @else<p class="plain-text">{{ $export[$field] }}</p>@endif
       </section>
     @endif

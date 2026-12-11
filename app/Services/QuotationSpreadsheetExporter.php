@@ -196,12 +196,24 @@ final class QuotationSpreadsheetExporter
                 foreach (array_chunk($export['termsItems'], 2) as $pairIndex => $termPair) {
                     $row++;
                     $leftIndex = ($pairIndex * 2) + 1;
-                    $leftTerm = str_pad((string) $leftIndex, 2, '0', STR_PAD_LEFT).'  '.($termPair[0] ?? '');
-                    $rightTerm = isset($termPair[1]) ? str_pad((string) ($leftIndex + 1), 2, '0', STR_PAD_LEFT).'  '.$termPair[1] : '';
-                    $sheet->mergeCells('A'.$row.':C'.$row);
-                    $sheet->mergeCells('D'.$row.':'.$lastColumn.$row);
-                    $this->setText($sheet, 'A'.$row, $leftTerm);
-                    $this->setText($sheet, 'D'.$row, $rightTerm);
+                    $this->setText($sheet, 'A'.$row, str_pad((string) $leftIndex, 2, '0', STR_PAD_LEFT));
+                    $this->setText($sheet, 'B'.$row, (string) ($termPair[0] ?? ''));
+
+                    if (isset($termPair[1])) {
+                        $sheet->mergeCells('B'.$row.':C'.$row);
+                        $sheet->mergeCells('E'.$row.':'.$lastColumn.$row);
+                        $this->setText($sheet, 'D'.$row, str_pad((string) ($leftIndex + 1), 2, '0', STR_PAD_LEFT));
+                        $this->setText($sheet, 'E'.$row, $termPair[1]);
+                        $sheet->getStyle('D'.$row)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+                        $sheet->getStyle('D'.$row)->getFont()->setBold(true)->setColor(new Color($burgundy));
+                        $sheet->getStyle('D'.$row)->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('DBE3EF');
+                    } else {
+                        $sheet->mergeCells('B'.$row.':'.$lastColumn.$row);
+                    }
+
+                    $sheet->getStyle('A'.$row)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+                    $sheet->getStyle('A'.$row)->getFont()->setBold(true)->setColor(new Color($burgundy));
+                    $sheet->getStyle('A'.$row)->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('DBE3EF');
                     $sheet->getStyle('A'.$row.':'.$lastColumn.$row)->getAlignment()->setWrapText(true)->setVertical(Alignment::VERTICAL_TOP);
                     $sheet->getRowDimension($row)->setRowHeight(30);
                 }

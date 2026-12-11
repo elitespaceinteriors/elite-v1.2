@@ -154,7 +154,7 @@ class QuotationController extends Controller
         $pdf->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'defaultFont' => 'DejaVu Sans']);
         app(\App\Services\AuditLogger::class)->record('quotation.draft_pdf_downloaded', $revision, [], [], ['format' => 'pdf']);
         $filename = str_replace(['/', '\\'], '-', $revision->family->quotation_number.'-R'.$revision->revision_number).'-DRAFT.pdf';
-        return $pdf->download($filename);
+        return $this->downloadRenderedPdf($pdf, $filename);
     }
 
     public function draftImage(int $draftId, int $line, int $column, QuotationAccessService $access): Response
@@ -254,7 +254,23 @@ class QuotationController extends Controller
         $pdf->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'defaultFont' => 'DejaVu Sans']);
         if (class_exists(\App\Services\AuditLogger::class)) app(\App\Services\AuditLogger::class)->record('quotation.pdf_downloaded', $revision, [], [], ['format' => 'pdf']);
         $filename = str_replace(['/', '\\'], '-', $revision->family->quotation_number.'-R'.$revision->revision_number).'.pdf';
-        return $pdf->download($filename);
+        return $this->downloadRenderedPdf($pdf, $filename);
+    }
+
+    public function previewPdf(QuotationRevision $revision, QuotationAccessService $access): Response
+    {
+        abort_unless(auth()->user()->hasPermission('quotations.download'), 403);
+        $access->assertMayView(auth()->user(), $revision);
+        abort_if($revision->committed_at === null, 404);
+        abort_unless(in_array($revision->review_status, ['approved', 'po_received'], true), 403, 'Only approved quotations can be previewed.');
+        $revision->load(['family', 'preparer', 'reviewer', 'lines.customValues.column', 'customColumns']);
+        $this->hydratePdfImages($revision);
+        $export = app(QuotationExportPresenter::class)->present($revision);
+        $pdf = Pdf::loadView('quotations.pdf', ['revision' => $revision, 'export' => $export])->setPaper('a4', 'portrait');
+        $pdf->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'defaultFont' => 'DejaVu Sans']);
+        $filename = str_replace(['/', '\\'], '-', $revision->family->quotation_number.'-R'.$revision->revision_number).'-preview.pdf';
+
+        return $this->streamRenderedPdf($pdf, $filename);
     }
 
     public function download(QuotationRevision $revision, string $format, QuotationAccessService $access): Response
@@ -306,5 +322,41 @@ class QuotationController extends Controller
                 }
             }
         }
+    }
+
+    private function downloadRenderedPdf(\Barryvdh\DomPDF\PDF $pdf, string $filename): Response
+    {
+        $this->stampRenderedPdf($pdf);
+
+        return $pdf->download($filename);
+    }
+
+    private function streamRenderedPdf(\Barryvdh\DomPDF\PDF $pdf, string $filename): Response
+    {
+        $this->stampRenderedPdf($pdf);
+
+        return $pdf->stream($filename);
+    }
+
+    private function stampRenderedPdf(\Barryvdh\DomPDF\PDF $pdf): void
+    {
+        $pdf->render();
+        $dompdf = $pdf->getDomPDF();
+        $canvas = $dompdf->getCanvas();
+        $fontMetrics = $dompdf->getFontMetrics();
+        $font = $fontMetrics->getFont('DejaVu Sans', 'normal');
+        $fontSize = 8.5;
+        $rightMargin = 18 * 72 / 25.4;
+        $text = 'Page {PAGE_NUM} of {PAGE_COUNT}';
+        $textWidth = $fontMetrics->getTextWidth('Page 999 of 999', $font, $fontSize);
+        $canvas->page_text(
+            $canvas->get_width() - $rightMargin - $textWidth,
+            $canvas->get_height() - 36,
+            $text,
+            $font,
+            $fontSize,
+            [0.39, 0.45, 0.55],
+        );
+
     }
 }

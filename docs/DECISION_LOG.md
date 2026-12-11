@@ -1,5 +1,17 @@
 # Decision log
 
+## D-030 — Dompdf-safe quotation PDF layout and page numbering
+
+- **Decision:** Use table-based layout for PDF sections that Dompdf renders inconsistently with flex, grid, or CSS columns. Apply header colors directly to table cells. Add accurate `Page {PAGE_NUM} of {PAGE_COUNT}` labels to every rendered page through the Dompdf canvas for both approved and draft PDF downloads. Explicitly suppress borders in nested layout cells, constrain the client name/GSTIN columns, compact company metadata, normalize repeated line breaks in item descriptions, and tune typography/spacing against the supplied HTML visual reference without copying its sample quotation data.
+- **Reason:** The supplied QT-26-27-011-R0 PDF exposed missing header styling, broken category/terms layout, and an invalid total-page counter.
+- **State:** Implemented locally. PHP lint and Blade compilation pass; visual PDF recheck is pending because the local browser download was blocked and the in-app browser could not reconnect. No release archive or deployment performed.
+
+## D-031 — Align quotation term numbering and final odd term
+
+- **Decision:** Render term numbers in a dedicated aligned cell in PDF, Word and Excel exports. When there is an odd number of terms, let the final term span the full available width.
+- **Reason:** The final term wrapped within only half the terms card and its continuation line did not align consistently with the numbered text.
+- **State:** Implemented locally. PHP syntax and Blade compilation pass; no export preview or release build performed.
+
 ## D-029 — Personal profile and company document settings
 
 - **Decision:** Each user may update their own phone number and private profile picture. Only a Super Administrator may view or change the My Company settings used in generated documents. Quotation template terms are copied into the editable quotation terms when a template is selected; clearing the template does not erase existing edits.
