@@ -2,7 +2,7 @@
 
 - Updated quotation line editing to follow the supplied grouped-card layout, with category descriptions below their names, item counts and subtotals, aligned two-decimal INR amounts, and compact line actions.
 - Added server-side category, billing-unit, and rate-state filters to the quotation catalog picker, alongside search and a clear-filters action.
-- Created `build/elite-v1.3.13.zip` with production-only dependencies; package autoload and archive checks passed (8,959 entries; SHA-256 `0F4BF1A3453070C724A3421100B1F1123816D01EA0964DAD0CFECE6DC41D0CA9`). No deployment performed.
+- Created `build/elite-v1.3.13.zip` with production-only dependencies; package autoload and archive checks passed (8,959 entries). No deployment performed.
 
 ## v1.3.12 — 2026-12-11
 
