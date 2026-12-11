@@ -11,18 +11,18 @@ function storageKey(table, index, userId) {
     return `elite.table-columns.v1.${userId}.${location.pathname}.${index}.${signature}`;
 }
 
-function readWidths(key, count) {
+function readWidths(key, count, minimumWidths) {
     try {
         const parsed = JSON.parse(localStorage.getItem(key) || 'null');
         return Array.isArray(parsed) && parsed.length === count
-            ? parsed.map((width) => Math.max(MIN_COLUMN_WIDTH, Math.min(MAX_COLUMN_WIDTH, Number(width) || MIN_COLUMN_WIDTH)))
+            ? parsed.map((width, index) => Math.max(minimumWidths[index], Math.min(MAX_COLUMN_WIDTH, Number(width) || minimumWidths[index])))
             : null;
     } catch {
         return null;
     }
 }
 
-function readDefaultWidths(table, count) {
+function readDefaultWidths(table, count, minimumWidths) {
     const values = (table.dataset.defaultColumnWidths || '').split(',').map((value) => Number(value.trim()));
     if (values.length !== count || values.some((value) => !Number.isFinite(value) || value <= 0)) return null;
     const total = values.reduce((sum, value) => sum + value, 0);
@@ -30,7 +30,7 @@ function readDefaultWidths(table, count) {
     const availableWidth = table.parentElement?.clientWidth || 0;
     if (!availableWidth) return null;
 
-    return values.map((percentage) => Math.max(MIN_COLUMN_WIDTH, Math.round(availableWidth * percentage / 100)));
+    return values.map((percentage, index) => Math.max(minimumWidths[index], Math.round(availableWidth * percentage / 100)));
 }
 
 function initializeTable(table, index, userId) {
@@ -56,9 +56,10 @@ function initializeTable(table, index, userId) {
     }
 
     const key = storageKey(table, index, userId);
-    const savedWidths = readWidths(key, headers.length);
-    const defaultWidths = savedWidths ? null : readDefaultWidths(table, headers.length);
-    const initialWidths = headers.map((header) => Math.max(MIN_COLUMN_WIDTH, Math.round(header.getBoundingClientRect().width)));
+    const minimumWidths = headers.map((header) => Math.max(MIN_COLUMN_WIDTH, Number(header.dataset.minWidth) || MIN_COLUMN_WIDTH));
+    const savedWidths = readWidths(key, headers.length, minimumWidths);
+    const defaultWidths = savedWidths ? null : readDefaultWidths(table, headers.length, minimumWidths);
+    const initialWidths = headers.map((header, columnIndex) => Math.max(minimumWidths[columnIndex], Math.round(header.getBoundingClientRect().width)));
     const widths = savedWidths || defaultWidths || initialWidths;
     let colgroup = table.querySelector(':scope > colgroup[data-resize-columns]');
 
@@ -99,7 +100,7 @@ function initializeTable(table, index, userId) {
         table.style.width = '';
         table.style.tableLayout = '';
         requestAnimationFrame(() => {
-            widths.splice(0, widths.length, ...headers.map((header) => Math.max(MIN_COLUMN_WIDTH, Math.round(header.getBoundingClientRect().width))));
+            widths.splice(0, widths.length, ...headers.map((header, columnIndex) => Math.max(minimumWidths[columnIndex], Math.round(header.getBoundingClientRect().width))));
             controls.hidden = true;
         });
     });
@@ -114,7 +115,7 @@ function initializeTable(table, index, userId) {
         handle.setAttribute('role', 'separator');
         handle.setAttribute('aria-orientation', 'vertical');
         handle.setAttribute('aria-label', `Resize ${headingText} column`);
-        handle.setAttribute('aria-valuemin', String(MIN_COLUMN_WIDTH));
+        handle.setAttribute('aria-valuemin', String(minimumWidths[columnIndex]));
         handle.setAttribute('aria-valuemax', String(MAX_COLUMN_WIDTH));
         handle.setAttribute('aria-valuenow', String(widths[columnIndex]));
         handle.setAttribute('tabindex', '0');
@@ -129,7 +130,7 @@ function initializeTable(table, index, userId) {
         };
 
         const setWidth = (nextWidth) => {
-            widths[columnIndex] = Math.max(MIN_COLUMN_WIDTH, Math.min(MAX_COLUMN_WIDTH, Math.round(nextWidth)));
+            widths[columnIndex] = Math.max(minimumWidths[columnIndex], Math.min(MAX_COLUMN_WIDTH, Math.round(nextWidth)));
             handle.setAttribute('aria-valuenow', String(widths[columnIndex]));
             applyWidths();
             save();

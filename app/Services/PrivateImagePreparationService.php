@@ -11,23 +11,23 @@ final class PrivateImagePreparationService
     public function prepare(UploadedFile $image): string
     {
         if (! extension_loaded('gd')) {
-            throw ValidationException::withMessages(['image' => 'Image processing is unavailable on this server. Contact the system administrator.']);
+            throw ValidationException::withMessages(['customImage' => 'Image processing is unavailable on this server. Contact the system administrator.']);
         }
         $bytes = file_get_contents($image->getRealPath());
         if ($bytes === false || strlen($bytes) > 5 * 1024 * 1024) {
-            throw ValidationException::withMessages(['image' => 'The image could not be read or exceeds the 5 MB limit.']);
+            throw ValidationException::withMessages(['customImage' => 'The image could not be read or exceeds the 5 MB limit.']);
         }
         $metadata = @getimagesizefromstring($bytes);
         if ($metadata === false || ! in_array($metadata['mime'] ?? '', ['image/jpeg', 'image/png', 'image/webp'], true)) {
-            throw ValidationException::withMessages(['image' => 'Upload a valid JPEG, PNG, or WebP image.']);
+            throw ValidationException::withMessages(['customImage' => 'Upload a valid JPEG, PNG, or WebP image.']);
         }
         [$width, $height] = [$metadata[0], $metadata[1]];
         if ($width < 1 || $height < 1 || $width > 5000 || $height > 5000) {
-            throw ValidationException::withMessages(['image' => 'Images must be no larger than 5000 by 5000 pixels.']);
+            throw ValidationException::withMessages(['customImage' => 'Images must be no larger than 5000 by 5000 pixels.']);
         }
 
         $source = @imagecreatefromstring($bytes);
-        if (! $source) throw ValidationException::withMessages(['image' => 'The image could not be decoded.']);
+        if (! $source) throw ValidationException::withMessages(['customImage' => 'The image could not be decoded.']);
         $scale = min(1, 1600 / max($width, $height));
         $targetWidth = max(1, (int) floor($width * $scale));
         $targetHeight = max(1, (int) floor($height * $scale));
@@ -41,7 +41,7 @@ final class PrivateImagePreparationService
         $result = ob_get_clean();
         imagedestroy($source);
         imagedestroy($target);
-        if (! is_string($result) || $result === '') throw ValidationException::withMessages(['image' => 'The image could not be prepared for storage.']);
+        if (! is_string($result) || $result === '') throw ValidationException::withMessages(['customImage' => 'The image could not be prepared for storage.']);
         return $result;
     }
 }

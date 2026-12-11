@@ -3,7 +3,8 @@
 - Fixed quotation category corrections so committing a quotation updates the linked MBOQ item's active category through the audited catalog service, subject to `mboq.items.update` permission.
 - Saved quotation category edits now update draft/returned quotations in place; approved quotation edits retain category IDs in the revision draft until commit.
 - Prevented delayed autosaves from raising a server error after the draft has already been committed; the editor opens the committed quotation instead.
-- Production package: `build/elite-v1.3.14.zip`. No deployment performed.
+- Included the migration that adds user profile phone number and photo columns.
+- Production package `build/elite-v1.3.14.zip` passed the archive audit (8,959 entries) and Composer autoload check. No deployment performed.
 
 ## v1.3.13 — 2026-12-11
 

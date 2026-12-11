@@ -327,6 +327,7 @@ class QuotationEditor extends Component
         $this->payload['lines'][$lineIndex]['custom_images'][$columnIndex] = $path;
         $this->customImage = null;
         $this->autosave();
+        $this->dispatch('quotation-custom-image-saved', lineIndex: $lineIndex, columnIndex: $columnIndex);
     }
 
     public function removeCustomImage(int $lineIndex, int $columnIndex): void
@@ -335,6 +336,7 @@ class QuotationEditor extends Component
         $path = $this->payload['lines'][$lineIndex]['custom_images'][$columnIndex] ?? null;
         $prefix = 'private/quotation-drafts/'.$this->draftId.'/';
         if (is_string($path) && str_starts_with($path, $prefix)) Storage::disk('local')->delete($path);
+        $this->customImage = null;
         unset($this->payload['lines'][$lineIndex]['custom_images'][$columnIndex]);
         $this->autosave();
     }
