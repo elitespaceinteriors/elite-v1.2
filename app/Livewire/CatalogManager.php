@@ -449,8 +449,8 @@ class CatalogManager extends Component
             'customFields' => app(ModuleConfigurationService::class)->fields('mboq_items'),
             'formFields' => app(ModuleConfigurationService::class)->formFields('mboq_items'),
             'title' => $title,
-            'canAddToQuotation' => ! $this->itemId && (auth()->user()->hasPermission('quotations.edit_own') || auth()->user()->hasPermission('quotations.edit_all')),
-            'quotationDrafts' => ! $this->itemId && (auth()->user()->hasPermission('quotations.edit_own') || auth()->user()->hasPermission('quotations.edit_all')) ? $this->availableQuotationDrafts() : collect(),
+            'canAddToQuotation' => auth()->user()->hasPermission('quotations.edit_own') || auth()->user()->hasPermission('quotations.edit_all'),
+            'quotationDrafts' => (auth()->user()->hasPermission('quotations.edit_own') || auth()->user()->hasPermission('quotations.edit_all')) ? $this->availableQuotationDrafts() : collect(),
             'canOverrideQuotationRate' => auth()->user()->hasPermission('quotations.override_rate'),
         ])->layout('components.layouts.app', ['title' => $title]);
     }

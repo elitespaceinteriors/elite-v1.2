@@ -1,7 +1,7 @@
 <div>
     @if($itemId)
         @php($item = $items)
-        <div class="page-header"><div><div class="eyebrow">MBOQ / Item details</div><h1 class="page-title">{{ $item->item_code }} · {{ $item->title }}</h1><p class="page-description">Master item values are separate from quotation snapshots. Historical rates are references, not approved selling rates.</p></div><div class="page-actions"><a class="ui-button button button-quiet" href="{{ route('mboq.items') }}">Back to catalog</a>@can('mboq.items.update')<button type="button" class="ui-button button button-secondary" wire:click="startEdit({{ $item->id }})">Edit item</button>@endcan</div></div>
+        <div class="page-header"><div><div class="eyebrow">MBOQ / Item details</div><h1 class="page-title">{{ $item->item_code }} · {{ $item->title }}</h1><p class="page-description">Master item values are separate from quotation snapshots. Historical rates are references, not approved selling rates.</p></div><div class="page-actions">@if($canAddToQuotation)<button type="button" class="ui-button button button-quiet" wire:click="openAddToQuotation({{ $item->id }})">Add</button>@endif<a class="ui-button button button-quiet" href="{{ route('mboq.items') }}">Back to catalog</a>@can('mboq.items.update')<button type="button" class="ui-button button button-secondary" wire:click="startEdit({{ $item->id }})">Edit item</button>@endcan</div></div>
         @if($notice)<div class="notice notice-success" role="status">{{ $notice }}</div>@endif
         @if($editing)@include('livewire.partials.mboq-item-form')@endif
         <div class="grid-2" style="margin-top:14px">
@@ -79,19 +79,6 @@
             </div>
             <div class="panel-content">{{ $items->links() }}</div>
         </section>
-        @if($addToQuotationOpen)
-            <div class="fixed inset-0 z-50 grid place-items-center bg-slate-900/40 p-4" role="presentation">
-                <section class="w-full max-w-xl rounded-lg border border-slate-200 bg-white p-5 shadow-xl" role="dialog" aria-modal="true" aria-labelledby="add-to-quotation-title">
-                    <div class="flex items-start justify-between gap-4"><div><h2 id="add-to-quotation-title" class="text-lg font-semibold">Add item to quotation</h2><p class="mt-1 text-sm text-slate-600">Choose a working draft and review the line details.</p></div><button type="button" wire:click="$set('addToQuotationOpen', false)" class="ui-button rounded px-2 py-1 text-xl text-slate-500 hover:bg-slate-100" aria-label="Close">×</button></div>
-                    <label class="mt-4 block text-sm">Quotation draft<select wire:model="targetDraftId" class="mt-1 h-10 w-full rounded border-slate-300 text-sm">@foreach($quotationDrafts as $draft)@php($draftFamily = $draft->family ?? $draft->sourceRevision?->family)@php($draftLabel = filled($draft->payload['subject'] ?? null) ? $draft->payload['subject'] : (filled($draft->payload['project_name'] ?? null) ? $draft->payload['project_name'] : 'Working draft #'.$draft->id))<option value="{{ $draft->id }}">{{ $draftLabel }} · {{ $draft->updated_at->timezone(config('app.timezone'))->format('d M Y, g:i A') }} · {{ $draft->client?->company_name ?? 'No client' }} · {{ $draftFamily?->quotation_number ?? 'Unnumbered' }}</option>@endforeach</select>@error('targetDraftId')<span class="text-xs text-rose-700">{{ $message }}</span>@enderror</label>
-                    <label class="mt-3 block text-sm">Item / specification<input wire:model="quotationLineTitle" @disabled(!$canOverrideQuotationRate) class="mt-1 h-10 w-full rounded border-slate-300 text-sm">@error('quotationLineTitle')<span class="text-xs text-rose-700">{{ $message }}</span>@enderror</label>
-                    <label class="mt-3 block text-sm">Detailed specification<textarea wire:model="quotationLineDescription" @disabled(!$canOverrideQuotationRate) rows="4" class="mt-1 w-full rounded border-slate-300 text-sm"></textarea>@error('quotationLineDescription')<span class="text-xs text-rose-700">{{ $message }}</span>@enderror</label>
-                    @if(!$canOverrideQuotationRate)<p class="mt-2 text-xs text-slate-500">Changing item specifications or the catalog rate requires quotation rate override permission.</p>@endif
-                    <div class="mt-3 grid gap-3 sm:grid-cols-2"><label class="block text-sm">Quantity<input type="number" min="0.01" step="0.01" wire:model="quotationLineQuantity" class="mt-1 h-10 w-full rounded border-slate-300 text-sm">@error('quotationLineQuantity')<span class="text-xs text-rose-700">{{ $message }}</span>@enderror</label><label class="block text-sm">Rate<input type="number" min="0" step="0.01" wire:model="quotationLineRate" @disabled(!$canOverrideQuotationRate) class="mt-1 h-10 w-full rounded border-slate-300 text-sm">@error('quotationLineRate')<span class="text-xs text-rose-700">{{ $message }}</span>@enderror</label></div>
-                    <div class="mt-5 flex justify-end gap-2"><button type="button" wire:click="$set('addToQuotationOpen', false)" class="ui-button h-9 rounded border border-slate-300 px-3 text-sm">Cancel</button><button type="button" wire:click="addItemToQuotation" wire:loading.attr="disabled" class="ui-button h-9 rounded bg-brand px-4 text-sm font-semibold text-white disabled:opacity-60">Add to quotation</button></div>
-                </section>
-            </div>
-        @endif
         @if($bulkAddToQuotationOpen)
             <div class="fixed inset-0 z-50 grid place-items-center bg-slate-900/40 p-4" role="presentation">
                 <section class="w-full max-w-lg rounded-lg border border-slate-200 bg-white p-5 shadow-xl" role="dialog" aria-modal="true" aria-labelledby="bulk-add-to-quotation-title">
@@ -101,5 +88,18 @@
                 </section>
             </div>
         @endif
+    @endif
+    @if($addToQuotationOpen)
+        <div class="fixed inset-0 z-50 grid place-items-center bg-slate-900/40 p-4" role="presentation">
+            <section class="w-full max-w-xl rounded-lg border border-slate-200 bg-white p-5 shadow-xl" role="dialog" aria-modal="true" aria-labelledby="add-to-quotation-title">
+                <div class="flex items-start justify-between gap-4"><div><h2 id="add-to-quotation-title" class="text-lg font-semibold">Add item to quotation</h2><p class="mt-1 text-sm text-slate-600">Choose a working draft and review the line details.</p></div><button type="button" wire:click="$set('addToQuotationOpen', false)" class="ui-button rounded px-2 py-1 text-xl text-slate-500 hover:bg-slate-100" aria-label="Close">×</button></div>
+                <label class="mt-4 block text-sm">Quotation draft<select wire:model="targetDraftId" class="mt-1 h-10 w-full rounded border-slate-300 text-sm">@foreach($quotationDrafts as $draft)@php($draftFamily = $draft->family ?? $draft->sourceRevision?->family)@php($draftLabel = filled($draft->payload['subject'] ?? null) ? $draft->payload['subject'] : (filled($draft->payload['project_name'] ?? null) ? $draft->payload['project_name'] : 'Working draft #'.$draft->id))<option value="{{ $draft->id }}">{{ $draftLabel }} · {{ $draft->updated_at->timezone(config('app.timezone'))->format('d M Y, g:i A') }} · {{ $draft->client?->company_name ?? 'No client' }} · {{ $draftFamily?->quotation_number ?? 'Unnumbered' }}</option>@endforeach</select>@error('targetDraftId')<span class="text-xs text-rose-700">{{ $message }}</span>@enderror</label>
+                <label class="mt-3 block text-sm">Item / specification<input wire:model="quotationLineTitle" @disabled(!$canOverrideQuotationRate) class="mt-1 h-10 w-full rounded border-slate-300 text-sm">@error('quotationLineTitle')<span class="text-xs text-rose-700">{{ $message }}</span>@enderror</label>
+                <label class="mt-3 block text-sm">Detailed specification<textarea wire:model="quotationLineDescription" @disabled(!$canOverrideQuotationRate) rows="4" class="mt-1 w-full rounded border-slate-300 text-sm"></textarea>@error('quotationLineDescription')<span class="text-xs text-rose-700">{{ $message }}</span>@enderror</label>
+                @if(!$canOverrideQuotationRate)<p class="mt-2 text-xs text-slate-500">Changing item specifications or the catalog rate requires quotation rate override permission.</p>@endif
+                <div class="mt-3 grid gap-3 sm:grid-cols-2"><label class="block text-sm">Quantity<input type="number" min="0.01" step="0.01" wire:model="quotationLineQuantity" class="mt-1 h-10 w-full rounded border-slate-300 text-sm">@error('quotationLineQuantity')<span class="text-xs text-rose-700">{{ $message }}</span>@enderror</label><label class="block text-sm">Rate<input type="number" min="0" step="0.01" wire:model="quotationLineRate" @disabled(!$canOverrideQuotationRate) class="mt-1 h-10 w-full rounded border-slate-300 text-sm">@error('quotationLineRate')<span class="text-xs text-rose-700">{{ $message }}</span>@enderror</label></div>
+                <div class="mt-5 flex justify-end gap-2"><button type="button" wire:click="$set('addToQuotationOpen', false)" class="ui-button h-9 rounded border border-slate-300 px-3 text-sm">Cancel</button><button type="button" wire:click="addItemToQuotation" wire:loading.attr="disabled" class="ui-button h-9 rounded bg-brand px-4 text-sm font-semibold text-white disabled:opacity-60">Add to quotation</button></div>
+            </section>
+        </div>
     @endif
 </div>
