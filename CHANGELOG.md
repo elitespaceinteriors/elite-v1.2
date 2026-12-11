@@ -1,3 +1,13 @@
+## v1.3.10 — 2026-12-11
+
+- Keep quotation tax, quantity and selling-rate values at two decimals in server state before save and across Livewire refreshes.
+- Reapply the shared decimal formatter after Livewire updates so dynamic form fields stay consistent after actions.
+
+## v1.3.9 — 2026-12-11
+
+- Added a shared decimal input handler across the application: decimal fields format to two places and discard fractional digits beyond the second as users type.
+- Existing saved decimal values with additional precision are displayed rounded to two places; server-side validation continues to reject values with more than two decimal places.
+
 ## v1.3.8 — 2026-12-11
 
 - Quotation tax, quantity, and selling-rate inputs now display stored values at two decimal places and trim additional typed decimal digits in both draft and saved quotation editors.

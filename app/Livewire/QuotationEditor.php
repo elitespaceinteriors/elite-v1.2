@@ -81,13 +81,7 @@ class QuotationEditor extends Component
         session(['quotation.last_opened_draft_id' => $draft->id]);
         $this->lockVersion = $draft->lock_version;
         $this->payload = $draft->payload ?: app(QuotationDraftService::class)->emptyPayload();
-        $this->payload['tax_percent'] = $this->formatTwoDecimalInput($this->payload['tax_percent'] ?? '0');
-        foreach ($this->payload['lines'] ?? [] as &$line) {
-            foreach (['quantity', 'selling_rate'] as $field) {
-                if (array_key_exists($field, $line)) $line[$field] = $this->formatTwoDecimalInput($line[$field]);
-            }
-        }
-        unset($line);
+        $this->normalizeDecimalPayload();
         if ($draft->sourceRevision?->review_status === 'returned') {
             // Returned quotations reopen as editable corrections, ready for an explicit resubmission.
             $this->completionMode = 'completed';
@@ -127,6 +121,22 @@ class QuotationEditor extends Component
         if (! is_scalar($value) || trim((string) $value) === '' || ! is_numeric($value)) return $value;
 
         return (string) BigDecimal::of((string) $value)->toScale(2, RoundingMode::HalfUp);
+    }
+
+    private function normalizeDecimalPayload(): void
+    {
+        $this->payload['tax_percent'] = $this->formatTwoDecimalInput($this->payload['tax_percent'] ?? '0');
+        foreach ($this->payload['lines'] ?? [] as &$line) {
+            foreach (['quantity', 'selling_rate'] as $field) {
+                if (array_key_exists($field, $line)) $line[$field] = $this->formatTwoDecimalInput($line[$field]);
+            }
+        }
+        unset($line);
+    }
+
+    public function rendering(): void
+    {
+        $this->normalizeDecimalPayload();
     }
 
     public function updatedPayload(mixed $value = null, ?string $key = null): void
@@ -409,6 +419,7 @@ class QuotationEditor extends Component
     public function autosave(): void
     {
         try {
+            $this->normalizeDecimalPayload();
             $draft = app(QuotationDraftService::class)->save(auth()->user(), QuotationDraft::query()->findOrFail($this->draftId), $this->lockVersion, $this->payload);
             $this->lockVersion = $draft->lock_version;
             $this->saveState = 'Saved';
@@ -444,6 +455,7 @@ class QuotationEditor extends Component
 
     public function saveQuotation(): mixed
     {
+        $this->normalizeDecimalPayload();
         if ($this->completionMode === 'completed') {
             $this->showSubmitConfirmation = true;
 
