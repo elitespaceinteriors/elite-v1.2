@@ -234,7 +234,7 @@ final class QuotationSpreadsheetExporter
         $sheet->freezePane('A18');
         $sheet->getPageSetup()->setOrientation(PageSetup::ORIENTATION_LANDSCAPE)->setPaperSize(PageSetup::PAPERSIZE_A4)->setFitToWidth(1)->setFitToHeight(0);
         $sheet->getPageSetup()->setFitToPage(true);
-        $sheet->getPageMargins()->setTop(0.35)->setRight(0.35)->setBottom(0.45)->setLeft(0.35);
+        $sheet->getPageMargins()->setTop(0.35)->setRight(0.7)->setBottom(0.45)->setLeft(0.7);
         $sheet->getHeaderFooter()->setOddFooter('&L'.$export['company']['name'].' · '.$export['quotationNumber'].'&RPage &P of &N');
 
         return $spreadsheet;

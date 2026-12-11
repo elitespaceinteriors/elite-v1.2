@@ -12,6 +12,12 @@
 - **Reason:** The final term wrapped within only half the terms card and its continuation line did not align consistently with the numbered text.
 - **State:** Implemented locally. PHP syntax and Blade compilation pass; no export preview or release build performed.
 
+## D-032 — Quotation export menu and print margins
+
+- **Decision:** Keep the approved quotation page's Download dropdown for Word, Excel and PDF. Set broader horizontal print margins across the three exports.
+- **Reason:** The user asked to restore the prior export control after trying a preview modal, while retaining the requested document whitespace.
+- **State:** Restored locally; preview route removed. Local syntax/route/view checks pass; no build or deployment performed.
+
 ## D-029 — Personal profile and company document settings
 
 - **Decision:** Each user may update their own phone number and private profile picture. Only a Super Administrator may view or change the My Company settings used in generated documents. Quotation template terms are copied into the editable quotation terms when a template is selected; clearing the template does not erase existing edits.

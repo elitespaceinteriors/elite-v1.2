@@ -257,22 +257,6 @@ class QuotationController extends Controller
         return $this->downloadRenderedPdf($pdf, $filename);
     }
 
-    public function previewPdf(QuotationRevision $revision, QuotationAccessService $access): Response
-    {
-        abort_unless(auth()->user()->hasPermission('quotations.download'), 403);
-        $access->assertMayView(auth()->user(), $revision);
-        abort_if($revision->committed_at === null, 404);
-        abort_unless(in_array($revision->review_status, ['approved', 'po_received'], true), 403, 'Only approved quotations can be previewed.');
-        $revision->load(['family', 'preparer', 'reviewer', 'lines.customValues.column', 'customColumns']);
-        $this->hydratePdfImages($revision);
-        $export = app(QuotationExportPresenter::class)->present($revision);
-        $pdf = Pdf::loadView('quotations.pdf', ['revision' => $revision, 'export' => $export])->setPaper('a4', 'portrait');
-        $pdf->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'defaultFont' => 'DejaVu Sans']);
-        $filename = str_replace(['/', '\\'], '-', $revision->family->quotation_number.'-R'.$revision->revision_number).'-preview.pdf';
-
-        return $this->streamRenderedPdf($pdf, $filename);
-    }
-
     public function download(QuotationRevision $revision, string $format, QuotationAccessService $access): Response
     {
         abort_unless(auth()->user()->hasPermission('quotations.download'), 403);
@@ -328,14 +312,12 @@ class QuotationController extends Controller
     {
         $this->stampRenderedPdf($pdf);
 
-        return $pdf->download($filename);
-    }
+        $response = $pdf->download($filename);
+        $response->headers->set('Cache-Control', 'private, no-store, no-cache, must-revalidate');
+        $response->headers->set('Pragma', 'no-cache');
+        $response->headers->set('Expires', '0');
 
-    private function streamRenderedPdf(\Barryvdh\DomPDF\PDF $pdf, string $filename): Response
-    {
-        $this->stampRenderedPdf($pdf);
-
-        return $pdf->stream($filename);
+        return $response;
     }
 
     private function stampRenderedPdf(\Barryvdh\DomPDF\PDF $pdf): void

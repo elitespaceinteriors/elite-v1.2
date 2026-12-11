@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <title>Quotation {{ $export['quotationNumber'] }} — {{ $export['company']['name'] }}</title>
 <style>
-@page { size: A4; margin: 14mm 18mm 16mm; }
+@page { size: A4; margin: 14mm 0 16mm; }
 * { box-sizing: border-box; }
 body { margin: 0; color: #252329; font: 10pt/1.45 'Plus Jakarta Sans', Arial, sans-serif; }
-.document { border-top: 4px solid #1e2022; }
+.document { margin: 0 18mm; border-top: 4px solid #1e2022; }
 .top-accent { height: 4px; width: 150px; margin-left: auto; margin-top: -4px; background: #932428; }
 .header { padding: 20px 18px 14px; }
 .header-table, .details, .items, .totals, .terms, .footer { width: 100%; border-collapse: collapse; }

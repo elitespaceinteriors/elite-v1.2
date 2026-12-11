@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <title>Quotation {{ $export['quotationNumber'] }} — {{ $export['company']['name'] }}</title>
 <style>
-@page { size: A4 portrait; margin: 12mm 18mm 18mm 18mm; }
+@page { size: A4 portrait; margin: 12mm 0 3mm; }
 * { box-sizing: border-box; }
 html, body { width: 100%; margin: 0; background: #fff; color: #0f172a; font: 10px/1.4 'DejaVu Sans', sans-serif; }
-.document { position: relative; }
+.document { position: relative; margin-left: 3mm; margin-right: 3mm; }
 .top-accent, .header-table, .details, .section-head, .items, .totals-wrap, .terms-box, .footer { width: 100%; border-collapse: collapse; }
 .top-accent { margin: 0 0 16px; }
 .top-accent td { height: 4px; padding: 0; font-size: 0; line-height: 0; border: 0; }
@@ -115,7 +115,7 @@ html, body { width: 100%; margin: 0; background: #fff; color: #0f172a; font: 10p
 .extra h2 { margin: 0 0 5px; color: #1e293b; font-size: 10px; }
 .plain { margin: 0; color: #475569; font-size: 8px; line-height: 1.45; white-space: pre-wrap; }
 
-.footer { position: fixed; bottom: -11mm; left: 0; right: 0; height: 16px; border-top: 1px solid #e2e8f0; color: #64748b; font-size: 8px; }
+.footer { position: fixed; bottom: -11mm; left: 18mm; right: 18mm; height: 16px; border-top: 1px solid #e2e8f0; color: #64748b; font-size: 8px; }
 .footer td { padding-top: 4px; border: 0; }
 .bottom-dot { display: inline-block; width: 5px; height: 5px; margin-right: 2px; border-radius: 3px; font-size: 0; line-height: 0; vertical-align: middle; }
 .draft-watermark { position: fixed; top: 38%; left: -10%; width: 120%; transform: rotate(-38deg); color: #7f2930; font-size: 82px; font-weight: bold; letter-spacing: 18px; opacity: .14; text-align: center; white-space: nowrap; }
@@ -346,7 +346,7 @@ html, body { width: 100%; margin: 0; background: #fff; color: #0f172a; font: 10p
   @endif
 
   @if(filled($export['inclusions']))
-    <section class="extra"><h2>Inclusions</h2><p class="plain">{{ $export['inclusions'] }}</p></section>
+    <section class="extra"><p class="plain">{{ $export['inclusions'] }}</p></section>
   @endif
   @if(filled($export['exclusions']))
     <section class="extra"><h2>Exclusions</h2><p class="plain">{{ $export['exclusions'] }}</p></section>
