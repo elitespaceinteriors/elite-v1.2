@@ -148,7 +148,7 @@ class QuotationController extends Controller
         $access->assertMayView(auth()->user(), $revision);
         abort_if($revision->committed_at === null, 404);
         $revision->load(['family', 'preparer', 'reviewer', 'lines.customValues.column', 'customColumns']);
-        $this->hydratePdfImages($revision);
+        $this->hydrateExportImages($revision);
         $export = app(QuotationExportPresenter::class)->present($revision);
         $pdf = Pdf::loadView('quotations.pdf', ['revision' => $revision, 'export' => $export, 'isDraftDownload' => true])->setPaper('a4', $revision->customColumns->count() > 3 ? 'landscape' : 'portrait');
         $pdf->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'defaultFont' => 'DejaVu Sans']);
@@ -248,7 +248,7 @@ class QuotationController extends Controller
         abort_if($revision->committed_at === null, 404);
         abort_unless(in_array($revision->review_status, ['approved', 'po_received'], true), 403, 'Only approved quotations can be downloaded.');
         $revision->load(['family', 'preparer', 'reviewer', 'lines.customValues.column', 'customColumns']);
-        $this->hydratePdfImages($revision);
+        $this->hydrateExportImages($revision);
         $export = app(QuotationExportPresenter::class)->present($revision);
         $pdf = Pdf::loadView('quotations.pdf', ['revision' => $revision, 'export' => $export])->setPaper('a4', $revision->customColumns->count() > 3 ? 'landscape' : 'portrait');
         $pdf->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'defaultFont' => 'DejaVu Sans']);
@@ -267,7 +267,7 @@ class QuotationController extends Controller
         if ($format === 'pdf') return $this->pdf($revision, $access);
 
         $revision->load(['family', 'client', 'preparer', 'reviewer', 'lines.customValues.column', 'customColumns']);
-        $this->hydratePdfImages($revision);
+        $this->hydrateExportImages($revision);
         $export = app(QuotationExportPresenter::class)->present($revision);
         $baseName = str_replace(['/', '\\'], '-', $revision->family->quotation_number.'-R'.$revision->revision_number);
         if (class_exists(\App\Services\AuditLogger::class)) app(\App\Services\AuditLogger::class)->record('quotation.downloaded', $revision, [], [], ['format' => $format]);
@@ -296,7 +296,7 @@ class QuotationController extends Controller
         return Storage::disk('local')->response($value->private_image_path);
     }
 
-    private function hydratePdfImages(QuotationRevision $revision): void
+    private function hydrateExportImages(QuotationRevision $revision): void
     {
         foreach ($revision->lines as $line) {
             foreach ($line->customValues as $value) {

@@ -1,3 +1,10 @@
+## v1.3.15 — 2026-12-12
+
+- Linked quotation image custom fields to their permission-checked image URLs in PDF, Word, and Excel exports.
+- Sized export columns dynamically, reserving at least 40% of the bill-of-quantities table for Item / Specification.
+- Kept category headings with the first item when page breaks occur in PDF and Word exports.
+- Production package and export layout verification recorded in this release; no deployment performed.
+
 ## v1.3.14 — 2026-12-11
 
 - Fixed quotation category corrections so committing a quotation updates the linked MBOQ item's active category through the audited catalog service, subject to `mboq.items.update` permission.
