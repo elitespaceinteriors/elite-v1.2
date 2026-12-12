@@ -30,7 +30,7 @@ final class QuotationDraftPdfService
             'revision' => $revision,
             'export' => $export,
             'isDraftDownload' => true,
-        ])->setPaper('a4', 'portrait');
+        ])->setPaper('a4', $revision->customColumns->count() > 3 ? 'landscape' : 'portrait');
         $pdf->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'defaultFont' => 'DejaVu Sans']);
         $pdf->render();
 
@@ -121,6 +121,7 @@ final class QuotationDraftPdfService
                     $extension = strtolower(pathinfo($imagePath, PATHINFO_EXTENSION));
                     $mime = match ($extension) { 'png' => 'image/png', 'webp' => 'image/webp', default => 'image/jpeg' };
                     $value->setAttribute('image_data_uri', 'data:'.$mime.';base64,'.base64_encode(Storage::disk('local')->get($imagePath)));
+                    $value->setAttribute('image_url', route('quotations.drafts.images.show', [$draft->id, $index, $columnIndex]));
                 }
 
                 return $value;

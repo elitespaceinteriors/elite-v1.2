@@ -150,7 +150,7 @@ class QuotationController extends Controller
         $revision->load(['family', 'preparer', 'reviewer', 'lines.customValues.column', 'customColumns']);
         $this->hydratePdfImages($revision);
         $export = app(QuotationExportPresenter::class)->present($revision);
-        $pdf = Pdf::loadView('quotations.pdf', ['revision' => $revision, 'export' => $export, 'isDraftDownload' => true])->setPaper('a4', 'portrait');
+        $pdf = Pdf::loadView('quotations.pdf', ['revision' => $revision, 'export' => $export, 'isDraftDownload' => true])->setPaper('a4', $revision->customColumns->count() > 3 ? 'landscape' : 'portrait');
         $pdf->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'defaultFont' => 'DejaVu Sans']);
         app(\App\Services\AuditLogger::class)->record('quotation.draft_pdf_downloaded', $revision, [], [], ['format' => 'pdf']);
         $filename = str_replace(['/', '\\'], '-', $revision->family->quotation_number.'-R'.$revision->revision_number).'-DRAFT.pdf';
@@ -250,7 +250,7 @@ class QuotationController extends Controller
         $revision->load(['family', 'preparer', 'reviewer', 'lines.customValues.column', 'customColumns']);
         $this->hydratePdfImages($revision);
         $export = app(QuotationExportPresenter::class)->present($revision);
-        $pdf = Pdf::loadView('quotations.pdf', ['revision' => $revision, 'export' => $export])->setPaper('a4', 'portrait');
+        $pdf = Pdf::loadView('quotations.pdf', ['revision' => $revision, 'export' => $export])->setPaper('a4', $revision->customColumns->count() > 3 ? 'landscape' : 'portrait');
         $pdf->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'defaultFont' => 'DejaVu Sans']);
         if (class_exists(\App\Services\AuditLogger::class)) app(\App\Services\AuditLogger::class)->record('quotation.pdf_downloaded', $revision, [], [], ['format' => 'pdf']);
         $filename = str_replace(['/', '\\'], '-', $revision->family->quotation_number.'-R'.$revision->revision_number).'.pdf';
@@ -267,6 +267,7 @@ class QuotationController extends Controller
         if ($format === 'pdf') return $this->pdf($revision, $access);
 
         $revision->load(['family', 'client', 'preparer', 'reviewer', 'lines.customValues.column', 'customColumns']);
+        $this->hydratePdfImages($revision);
         $export = app(QuotationExportPresenter::class)->present($revision);
         $baseName = str_replace(['/', '\\'], '-', $revision->family->quotation_number.'-R'.$revision->revision_number);
         if (class_exists(\App\Services\AuditLogger::class)) app(\App\Services\AuditLogger::class)->record('quotation.downloaded', $revision, [], [], ['format' => $format]);
@@ -303,6 +304,9 @@ class QuotationController extends Controller
                     $extension = strtolower(pathinfo($value->private_image_path, PATHINFO_EXTENSION));
                     $mime = match ($extension) { 'png' => 'image/png', 'webp' => 'image/webp', default => 'image/jpeg' };
                     $value->setAttribute('image_data_uri', 'data:'.$mime.';base64,'.base64_encode(Storage::disk('local')->get($value->private_image_path)));
+                }
+                if ($value->exists && $value->getKey() && $value->private_image_path && Storage::disk('local')->exists($value->private_image_path)) {
+                    $value->setAttribute('image_url', route('quotations.image', [$revision->getKey(), $value->getKey()]));
                 }
             }
         }

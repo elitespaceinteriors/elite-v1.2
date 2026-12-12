@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Quotation {{ $export['quotationNumber'] }} — {{ $export['company']['name'] }}</title>
 <style>
-@page { size: A4; margin: 14mm 0 16mm; }
+@page { size: A4 {{ $revision->customColumns->count() > 3 ? 'landscape' : 'portrait' }}; margin: 14mm 0 16mm; }
 * { box-sizing: border-box; }
 body { margin: 0; color: #252329; font: 10pt/1.45 'Plus Jakarta Sans', Arial, sans-serif; }
 .document { margin: 0 18mm; border-top: 4px solid #1e2022; }
@@ -33,11 +33,10 @@ body { margin: 0; color: #252329; font: 10pt/1.45 'Plus Jakarta Sans', Arial, sa
 .items { width: calc(100% - 36px); margin: 0 18px; table-layout: fixed; }
 .items th, .items td { border-bottom: 1px solid #e2e8f0; padding: 8px; text-align: left; vertical-align: top; }
 .items th { background: #f4f1ee; color: #475569; font-size: 8pt; text-transform: uppercase; }
-.items .col-num { width: 7%; white-space: nowrap; }
-.items .col-spec { width: 39%; }
-.items .col-unit { width: 12%; }
-.items .col-qty { width: 10%; }
-.items .col-rate, .items .col-amount { width: 16%; }
+.items .col-num { white-space: nowrap; }
+.category { page-break-inside:avoid; }
+.item-row { page-break-inside:avoid; }
+.category-first-item { page-break-before:avoid; }
 .category td { background:#f1f5f9; border-bottom:1px solid #e2e8f0; font-weight:700; padding:9px 10px; }
 .category-bar { display:table; width:100%; }
 .category-left,.category-subtotal { display:table-cell; vertical-align:middle; }
@@ -65,6 +64,7 @@ body { margin: 0; color: #252329; font: 10pt/1.45 'Plus Jakarta Sans', Arial, sa
 .term-index { display:block; width:21px; padding:1px 2px; border:1px solid #e2e8f0; border-radius:4px; color:#932428; text-align:center; font-size:7pt; font-weight:700; }
 .plain-text { margin: 0; white-space: pre-wrap; }
 .custom { font-size: 8.5pt; color: #475569; }
+.custom img { max-width: 68px; max-height: 54px; }
 .footer { margin-top:20px; border-top:1px solid #e2e8f0; color:#64748b; font-size:8pt; }
 .footer td { border: 0; padding: 8px 18px 0; }
 .dots { color: #802e31; letter-spacing: 2px; }
@@ -114,17 +114,37 @@ body { margin: 0; color: #252329; font: 10pt/1.45 'Plus Jakarta Sans', Arial, sa
   </tr></table>
 
   <div class="section-head"><h1 class="section">Bill of Quantities</h1><div class="section-chips"><span class="chip">{{ count($export['categories']) }} Categories</span><span class="chip">{{ collect($export['categories'])->sum('item_count') }} Items</span></div></div>
+  @php
+    $docCustomColumnCount = $revision->customColumns->count();
+    $docColumnWidths = $docCustomColumnCount === 0
+      ? [5, 40, 10, 10, 17.5, 17.5]
+      : [5, 40, 8, 7, 10, 10, ...array_fill(0, $docCustomColumnCount, 20 / $docCustomColumnCount)];
+  @endphp
   <table class="items">
-    <thead><tr><th class="col-num">#</th><th class="col-spec">Item / Specification</th><th class="col-unit">Unit</th><th class="col-qty numeric">Qty</th><th class="col-rate numeric">Rate (₹)</th><th class="col-amount numeric">Amount (₹)</th>@foreach($revision->customColumns as $column)<th class="custom">{{ $column->label }}</th>@endforeach</tr></thead>
+    <colgroup>@foreach($docColumnWidths as $docColumnWidth)<col width="{{ $docColumnWidth }}%" style="width:{{ $docColumnWidth }}%">@endforeach</colgroup>
+    <thead><tr><th class="col-num" style="width:{{ $docColumnWidths[0] }}%">#</th><th class="col-spec" style="width:{{ $docColumnWidths[1] }}%">Item / Specification</th><th class="col-unit" style="width:{{ $docColumnWidths[2] }}%">Unit</th><th class="col-qty numeric" style="width:{{ $docColumnWidths[3] }}%">Qty</th><th class="col-rate numeric" style="width:{{ $docColumnWidths[4] }}%">Rate (₹)</th><th class="col-amount numeric" style="width:{{ $docColumnWidths[5] }}%">Amount (₹)</th>@foreach($revision->customColumns as $column)<th class="custom" style="width:{{ $docColumnWidths[$loop->index + 6] }}%">{{ $column->label }}</th>@endforeach</tr></thead>
     <tbody>
     @foreach($export['categories'] as $category)
       <tr class="category"><td colspan="{{ 6 + $revision->customColumns->count() }}"><div class="category-bar"><div class="category-left"><span class="category-accent"></span>{{ $category['name'] }}<span class="category-count">{{ $category['item_count'] }} items</span></div><div class="category-subtotal">SUBTOTAL <strong>₹ {{ $category['subtotal'] }}</strong></div></div>@if($category['description'])<div class="category-desc">{{ $category['description'] }}</div>@endif</td></tr>
       @foreach($category['items'] as $item)
-        <tr>
-          <td class="item-index">{{ $item['index'] }}</td>
-          <td><span class="item-title">{{ $item['title'] }}</span>@if($item['description'])<div class="item-description">{{ $item['description'] }}</div>@endif</td>
-          <td>{{ $item['unit'] }}</td><td class="numeric">{{ $item['qty'] }}</td><td class="numeric">{{ $item['rate'] }}</td><td class="numeric">{{ $item['amount'] }}</td>
-          @foreach($revision->customColumns as $column)@php($value = $item['line']->customValues->firstWhere('quotation_custom_column_id', $column->id))<td class="custom">{{ $column->value_type === 'image' ? ($value?->private_image_path ? '[Image attached]' : '') : ($value?->text_value ?? '') }}</td>@endforeach
+        <tr class="item-row @if($loop->first)category-first-item @endif">
+          <td class="item-index" style="width:{{ $docColumnWidths[0] }}%">{{ $item['index'] }}</td>
+          <td style="width:{{ $docColumnWidths[1] }}%"><span class="item-title">{{ $item['title'] }}</span>@if($item['description'])<div class="item-description">{{ $item['description'] }}</div>@endif</td>
+          <td style="width:{{ $docColumnWidths[2] }}%">{{ $item['unit'] }}</td><td class="numeric" style="width:{{ $docColumnWidths[3] }}%">{{ $item['qty'] }}</td><td class="numeric" style="width:{{ $docColumnWidths[4] }}%">{{ $item['rate'] }}</td><td class="numeric" style="width:{{ $docColumnWidths[5] }}%">{{ $item['amount'] }}</td>
+          @foreach($revision->customColumns as $column)
+            @php
+              $value = $item['line']->customValues->firstWhere('quotation_custom_column_id', $column->id);
+            @endphp
+            <td class="custom" style="width:{{ $docColumnWidths[$loop->index + 6] }}%">
+              @if($column->value_type === 'image' && $value?->image_data_uri)
+                @if($value?->image_url)<a href="{{ $value->image_url }}" target="_blank"><img src="{{ $value->image_data_uri }}" alt="Open attached image in browser"></a>@else<img src="{{ $value->image_data_uri }}" alt="Attached image">@endif
+              @elseif($column->value_type === 'image' && $value?->image_url)
+                <a href="{{ $value->image_url }}" target="_blank">Open image</a>
+              @elseif($column->value_type !== 'image')
+                {{ $value?->text_value }}
+              @endif
+            </td>
+          @endforeach
         </tr>
       @endforeach
     @endforeach
@@ -137,7 +157,16 @@ body { margin: 0; color: #252329; font: 10pt/1.45 'Plus Jakarta Sans', Arial, sa
     @if(filled($export[$field]))
       <section class="extra">
         <h2>{{ $heading }}</h2>
-        @if($field === 'terms')@php($termsRows = array_chunk($export['termsItems'], 2))<table class="term-list"><tbody>@foreach($termsRows as $pairIndex => $pair)<tr>@foreach($pair as $termOffset => $term)@php($termNumber = ($pairIndex * 2) + $termOffset + 1)<td @if(count($pair) === 1)class="full-term" colspan="2"@endif><table class="term-row"><tr><td class="term-number-cell"><span class="term-index">{{ str_pad((string) $termNumber, 2, '0', STR_PAD_LEFT) }}</span></td><td>{{ $term }}</td></tr></table></td>@endforeach</tr>@endforeach</tbody></table>
+        @if($field === 'terms')
+          @php
+            $termsRows = array_chunk($export['termsItems'], 2);
+          @endphp
+          <table class="term-list"><tbody>@foreach($termsRows as $pairIndex => $pair)<tr>@foreach($pair as $termOffset => $term)
+            @php
+              $termNumber = ($pairIndex * 2) + $termOffset + 1;
+            @endphp
+            <td @if(count($pair) === 1)class="full-term" colspan="2"@endif><table class="term-row"><tr><td class="term-number-cell"><span class="term-index">{{ str_pad((string) $termNumber, 2, '0', STR_PAD_LEFT) }}</span></td><td>{{ $term }}</td></tr></table></td>
+          @endforeach</tr>@endforeach</tbody></table>
         @else<p class="plain-text">{{ $export[$field] }}</p>@endif
       </section>
     @endif

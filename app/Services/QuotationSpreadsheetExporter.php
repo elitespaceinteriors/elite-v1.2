@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\QuotationRevision;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Cell\Hyperlink;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
@@ -12,6 +13,7 @@ use PhpOffice\PhpSpreadsheet\Style\Color;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\Drawing;
 use PhpOffice\PhpSpreadsheet\Worksheet\PageSetup;
+use Illuminate\Support\Facades\Storage;
 
 final class QuotationSpreadsheetExporter
 {
@@ -153,8 +155,32 @@ final class QuotationSpreadsheetExporter
                 $sheet->setCellValue('F'.$row, $item['numeric_amount']);
                 foreach ($revision->customColumns as $columnIndex => $column) {
                     $value = $item['line']->customValues->firstWhere('quotation_custom_column_id', $column->id);
-                    $cellValue = $column->value_type === 'image' ? ($value?->private_image_path ? '[Image attached]' : '') : ($value?->text_value ?? '');
-                    $this->setText($sheet, Coordinate::stringFromColumnIndex(7 + $columnIndex).$row, (string) $cellValue);
+                    $coordinate = Coordinate::stringFromColumnIndex(7 + $columnIndex).$row;
+                    if ($column->value_type === 'image') {
+                        $this->setText($sheet, $coordinate, $value?->image_url ? 'Open image' : ($value?->private_image_path ? 'Image unavailable' : ''));
+                        if ($value?->image_url) {
+                            $sheet->getCell($coordinate)->setHyperlink(new Hyperlink($value->image_url, 'Open image in browser'));
+                            $sheet->getStyle($coordinate)->getFont()->setUnderline(true)->getColor()->setRGB('0563C1');
+
+                            if ($value->private_image_path && Storage::disk('local')->exists($value->private_image_path)) {
+                                $imagePath = Storage::disk('local')->path($value->private_image_path);
+                                if (is_file($imagePath)) {
+                                    $drawing = new Drawing();
+                                    $drawing->setName('Quotation image');
+                                    $drawing->setDescription('Click to open the attached image in a browser');
+                                    $drawing->setPath($imagePath);
+                                    $drawing->setHeight(42);
+                                    $maxImageWidth = max(12, (20 / $revision->customColumns->count()) * 7);
+                                    if ($drawing->getWidth() > $maxImageWidth) $drawing->setWidth((int) $maxImageWidth);
+                                    $drawing->setCoordinates($coordinate);
+                                    $drawing->setHyperlink(new Hyperlink($value->image_url, 'Open image in browser'));
+                                    $drawing->setWorksheet($sheet);
+                                }
+                            }
+                        }
+                    } else {
+                        $this->setText($sheet, $coordinate, (string) ($value?->text_value ?? ''));
+                    }
                 }
                 $sheet->getStyle('A'.$row.':'.$lastColumn.$row)->applyFromArray([
                     'font' => ['color' => ['rgb' => $ink]],
@@ -226,11 +252,14 @@ final class QuotationSpreadsheetExporter
             }
         }
 
-        $sheet->getColumnDimension('A')->setWidth(8);
-        $sheet->getColumnDimension('B')->setWidth(48);
-        $sheet->getColumnDimension('C')->setWidth(18);
-        foreach (['D', 'E', 'F'] as $column) $sheet->getColumnDimension($column)->setWidth(16);
-        for ($columnIndex = 7; $columnIndex <= $columnCount; $columnIndex++) $sheet->getColumnDimensionByColumn($columnIndex)->setWidth(20);
+        $sheet->getColumnDimension('A')->setWidth(5);
+        $sheet->getColumnDimension('B')->setWidth(40);
+        $sheet->getColumnDimension('C')->setWidth(8);
+        $sheet->getColumnDimension('D')->setWidth(7);
+        $sheet->getColumnDimension('E')->setWidth(10);
+        $sheet->getColumnDimension('F')->setWidth(10);
+        $customWidth = $revision->customColumns->isEmpty() ? 0 : 20 / $revision->customColumns->count();
+        for ($columnIndex = 7; $columnIndex <= $columnCount; $columnIndex++) $sheet->getColumnDimensionByColumn($columnIndex)->setWidth($customWidth);
         $sheet->freezePane('A18');
         $sheet->getPageSetup()->setOrientation(PageSetup::ORIENTATION_LANDSCAPE)->setPaperSize(PageSetup::PAPERSIZE_A4)->setFitToWidth(1)->setFitToHeight(0);
         $sheet->getPageSetup()->setFitToPage(true);

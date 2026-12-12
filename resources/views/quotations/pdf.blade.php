@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Quotation {{ $export['quotationNumber'] }} — {{ $export['company']['name'] }}</title>
 <style>
-@page { size: A4 portrait; margin: 12mm 0 3mm; }
+@page { size: A4 {{ $revision->customColumns->count() > 3 ? 'landscape' : 'portrait' }}; margin: 12mm 0 3mm; }
 * { box-sizing: border-box; }
 html, body { width: 100%; margin: 0; background: #fff; color: #0f172a; font: 10px/1.4 'DejaVu Sans', sans-serif; }
 .document { position: relative; margin-left: 3mm; margin-right: 3mm; }
@@ -67,11 +67,8 @@ html, body { width: 100%; margin: 0; background: #fff; color: #0f172a; font: 10p
 .items thead { display: table-header-group; }
 .items th { padding: 8px 7px; border: 1px solid #1e2022; background-color: #1e2022; color: #e2e8f0; font-size: 8px; font-weight: bold; text-align: left; text-transform: uppercase; }
 .items td { padding: 9px 7px; border-bottom: 1px solid #e2e8f0; background: #fff; vertical-align: top; color: #334155; font-size: 9px; line-height: 1.45; }
-.items .col-num { width: 7%; text-align: center; }
-.items .col-spec { width: 39%; }
-.items .col-unit { width: 12%; }
-.items .col-qty { width: 10%; text-align: right; }
-.items .col-rate, .items .col-amount { width: 16%; text-align: right; }
+.items .col-num { text-align: center; }
+.items .col-qty, .items .col-rate, .items .col-amount { text-align: right; }
 .num { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 .category-row { page-break-inside: avoid; }
@@ -87,11 +84,13 @@ html, body { width: 100%; margin: 0; background: #fff; color: #0f172a; font: 10p
 .category-desc { margin: 4px 0 0 8px; color: #475569; font-size: 8.5px; line-height: 1.4; font-weight: normal; }
 
 .item-row { page-break-inside: avoid; }
+.category-first-item { page-break-before: avoid; }
 .cell-num { color: #64748b !important; font-weight: bold; text-align: center; white-space: nowrap; }
 .item-title { margin: 0 0 3px; color: #0f172a; font-size: 10.5px; font-weight: bold; }
 .item-desc { margin: 0; color: #475569; font-size: 8.5px; line-height: 1.45; white-space: pre-wrap; }
 .cell-amount { color: #0f172a !important; font-weight: bold; text-align: right; white-space: nowrap; }
-.custom { color: #475569 !important; font-size: 8px !important; }
+.custom { color: #475569 !important; font-size: 7.5px !important; overflow-wrap: anywhere; word-wrap: break-word; }
+.items th.custom { color: #e2e8f0 !important; white-space: normal; }
 .custom-image { max-width: 68px; max-height: 54px; }
 
 .totals-wrap { margin-top: 10px; margin-bottom: 12px; page-break-inside: avoid; }
@@ -223,7 +222,9 @@ html, body { width: 100%; margin: 0; background: #fff; color: #0f172a; font: 10p
   </table>
 
   @if(count($revision->custom_fields ?? []))
-    @php($quotationCustomFieldDefinitions = app(\App\Services\ModuleConfigurationService::class)->fields('quotations'))
+    @php
+      $quotationCustomFieldDefinitions = app(\App\Services\ModuleConfigurationService::class)->fields('quotations');
+    @endphp
     <table class="details">
       <tr>
         @foreach($revision->custom_fields as $fieldId => $value)
@@ -247,16 +248,28 @@ html, body { width: 100%; margin: 0; background: #fff; color: #0f172a; font: 10p
     </tr>
   </table>
 
+  @php
+    $pdfCustomColumnCount = $revision->customColumns->count();
+    if ($pdfCustomColumnCount === 0) {
+      $pdfColumnWidths = [5, 40, 10, 10, 17.5, 17.5];
+    } else {
+      $pdfColumnWidths = [5, 40, 8, 7, 10, 10];
+      $pdfColumnWidths = [...$pdfColumnWidths, ...array_fill(0, $pdfCustomColumnCount, 20 / $pdfCustomColumnCount)];
+    }
+  @endphp
   <table class="items">
+    <colgroup>
+      @foreach($pdfColumnWidths as $pdfColumnWidth)<col width="{{ $pdfColumnWidth }}%" style="width: {{ $pdfColumnWidth }}%">@endforeach
+    </colgroup>
     <thead>
       <tr>
-        <th class="col-num">#</th>
-        <th class="col-spec">Item / Specification</th>
-        <th class="col-unit">Unit</th>
-        <th class="col-qty">Qty</th>
-        <th class="col-rate">Rate (₹)</th>
-        <th class="col-amount">Amount (₹)</th>
-        @foreach($revision->customColumns as $column)<th class="custom">{{ $column->label }}</th>@endforeach
+        <th class="col-num" style="width:{{ $pdfColumnWidths[0] }}%">#</th>
+        <th class="col-spec" style="width:{{ $pdfColumnWidths[1] }}%">Item / Specification</th>
+        <th class="col-unit" style="width:{{ $pdfColumnWidths[2] }}%">Unit</th>
+        <th class="col-qty" style="width:{{ $pdfColumnWidths[3] }}%">Qty</th>
+        <th class="col-rate" style="width:{{ $pdfColumnWidths[4] }}%">Rate (₹)</th>
+        <th class="col-amount" style="width:{{ $pdfColumnWidths[5] }}%">Amount (₹)</th>
+        @foreach($revision->customColumns as $column)<th class="custom" style="width:{{ $pdfColumnWidths[$loop->index + 6] }}%">{{ $column->label }}</th>@endforeach
       </tr>
     </thead>
     <tbody>
@@ -277,24 +290,28 @@ html, body { width: 100%; margin: 0; background: #fff; color: #0f172a; font: 10p
         </td>
       </tr>
       @foreach($category['items'] as $item)
-        <tr class="item-row">
-          <td class="cell-num">{{ $item['index'] }}</td>
-          <td>
+        <tr class="item-row @if($loop->first)category-first-item @endif">
+          <td class="cell-num" style="width:{{ $pdfColumnWidths[0] }}%">{{ $item['index'] }}</td>
+          <td style="width:{{ $pdfColumnWidths[1] }}%">
             <div class="item-title">{{ $item['title'] }}</div>
             @if($item['description'])
-              @php($itemDescription = preg_replace('/\R{2,}/', "\n", trim((string) $item['description'])))
+              @php
+                $itemDescription = preg_replace('/\R{2,}/', "\n", trim((string) $item['description']));
+              @endphp
               <div class="item-desc">{{ $itemDescription }}</div>
             @endif
           </td>
-          <td>{{ $item['unit'] }}</td>
-          <td class="num">{{ $item['qty'] }}</td>
-          <td class="num">{{ $item['rate'] }}</td>
-          <td class="cell-amount">{{ $item['amount'] }}</td>
+          <td style="width:{{ $pdfColumnWidths[2] }}%">{{ $item['unit'] }}</td>
+          <td class="num" style="width:{{ $pdfColumnWidths[3] }}%">{{ $item['qty'] }}</td>
+          <td class="num" style="width:{{ $pdfColumnWidths[4] }}%">{{ $item['rate'] }}</td>
+          <td class="cell-amount" style="width:{{ $pdfColumnWidths[5] }}%">{{ $item['amount'] }}</td>
           @foreach($revision->customColumns as $column)
-            @php($customValue = $item['line']->customValues->firstWhere('quotation_custom_column_id', $column->id))
-            <td class="custom">
+            @php
+              $customValue = $item['line']->customValues->firstWhere('quotation_custom_column_id', $column->id);
+            @endphp
+            <td class="custom" style="width:{{ $pdfColumnWidths[$loop->index + 6] }}%">
               @if($column->value_type === 'image' && $customValue?->image_data_uri)
-                <img class="custom-image" src="{{ $customValue->image_data_uri }}">
+                @if($customValue?->image_url)<a href="{{ $customValue->image_url }}" target="_blank"><img class="custom-image" src="{{ $customValue->image_data_uri }}" alt="Open attached image in browser"></a>@else<img class="custom-image" src="{{ $customValue->image_data_uri }}" alt="Attached image">@endif
               @elseif($column->value_type === 'image')
                 Image unavailable
               @else
@@ -321,7 +338,9 @@ html, body { width: 100%; margin: 0; background: #fff; color: #0f172a; font: 10p
   </table>
 
   @if($export['termsItems'])
-    @php($termsRows = array_chunk($export['termsItems'], 2))
+    @php
+      $termsRows = array_chunk($export['termsItems'], 2);
+    @endphp
     <table class="terms-box">
       <tr>
         <td>
@@ -331,7 +350,9 @@ html, body { width: 100%; margin: 0; background: #fff; color: #0f172a; font: 10p
               @foreach($termsRows as $pairIndex => $pair)
                 <tr>
                   @foreach($pair as $termOffset => $term)
-                    @php($termNumber = ($pairIndex * 2) + $termOffset + 1)
+                    @php
+                      $termNumber = ($pairIndex * 2) + $termOffset + 1;
+                    @endphp
                     <td @if(count($pair) === 1)class="full-term" colspan="2"@endif><table class="term-row"><tr><td class="term-number-cell"><span class="term-index">{{ str_pad((string) $termNumber, 2, '0', STR_PAD_LEFT) }}</span></td><td>{{ $term }}</td></tr></table></td>
                   @endforeach
                 </tr>
