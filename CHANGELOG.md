@@ -1,3 +1,17 @@
+## v1.3.20 — 2026-12-12
+
+- Sanitized Livewire's final response payload to replace malformed UTF-8 before JSON encoding.
+- Extended the response sanitizer to cover serializable, JSONable, HTMLable, stringable, arrayable, traversable, and plain objects that may be nested in Livewire effects.
+- Fixed draft PDF downloads from the quotation editor by returning the PDF as a streamed response that Livewire can package as a browser download.
+- Retained the production Composer class maps for application classes missing from the locked dependency snapshot, so host-side `composer dump-autoload` is not required for these classes.
+- The production archive is assembled and verified locally; no deployment performed.
+
+## v1.3.19 — 2026-12-12
+
+- Sanitized Livewire's final response payload to replace malformed UTF-8 before JSON encoding.
+- Completed the production Composer class maps for every application class missing from the locked dependency snapshot, including profile-photo, spreadsheet export, and UTF-8 sanitizer classes. Host-side `composer dump-autoload` is not required for these classes.
+- Package verification and response-sanitizer checks recorded for this release; no deployment performed.
+
 ## v1.3.18 — 2026-12-12
 
 - Read the displayed and backup release version from `VERSION.txt`, including when Laravel has an older cached configuration.

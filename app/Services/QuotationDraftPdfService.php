@@ -53,7 +53,16 @@ final class QuotationDraftPdfService
 
         $number = $revision->family->quotation_number.'-R'.$revision->revision_number;
         $filename = str_replace(['/', '\\'], '-', $number).'-DRAFT.pdf';
-        $response = $pdf->download($filename);
+        // Livewire only converts streamed or binary-file responses into a
+        // browser download effect. DomPDF's download() returns a regular
+        // Response, which Livewire silently serializes instead of downloading.
+        $response = response()->streamDownload(
+            static function () use ($pdf): void {
+                echo $pdf->output();
+            },
+            $filename,
+            ['Content-Type' => 'application/pdf'],
+        );
         $response->headers->set('Cache-Control', 'private, no-store, no-cache, must-revalidate');
         $response->headers->set('Pragma', 'no-cache');
         $response->headers->set('Expires', '0');

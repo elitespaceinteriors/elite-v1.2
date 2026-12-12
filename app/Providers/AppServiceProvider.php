@@ -8,6 +8,7 @@ use App\Mail\SuppressedMailTransport;
 use App\Models\User;
 use App\Services\RuntimeCacheConfiguration;
 use App\Services\RuntimeMailConfiguration;
+use App\Support\Utf8Sanitizer;
 use App\Listeners\RecordRedisCacheFailure;
 use Illuminate\Cache\Events\CacheFailedOver;
 use Illuminate\Support\Facades\Gate;
@@ -33,6 +34,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        \Livewire\Livewire::listen('response', static function (array $responsePayload): callable {
+            return static function (&$payload): void {
+                $payload = Utf8Sanitizer::clean($payload);
+            };
+        });
         config(['livewire.pagination_theme' => 'elite']);
         \Illuminate\Pagination\Paginator::defaultView('pagination.elite');
         Event::listen(CacheFailedOver::class, RecordRedisCacheFailure::class);

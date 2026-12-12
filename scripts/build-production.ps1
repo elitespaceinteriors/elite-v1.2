@@ -40,7 +40,7 @@ function Copy-ZipEntry {
 }
 
 try {
-    if ($version -ne 'v1.3.18') { throw "Expected VERSION.txt to be v1.3.18; found $version" }
+    if ($version -ne 'v1.3.20') { throw "Expected VERSION.txt to be v1.3.20; found $version" }
     if (Test-Path -LiteralPath $archivePath) { throw "Refusing to overwrite an existing release archive: $archivePath" }
     if (-not (Test-Path -LiteralPath $vendorArchivePath -PathType Leaf)) { throw "Production dependency source archive is missing: $vendorArchivePath" }
     if (-not (Test-Path -LiteralPath (Join-Path $root 'public/build/manifest.json') -PathType Leaf)) { throw 'Vite assets are missing; run npm run build first.' }
@@ -113,6 +113,10 @@ try {
     $classMapProfileAnchor = "    'App\\Livewire\\UserManager' => `$baseDir . '/app/Livewire/UserManager.php',"
     $classMapProfileLine = "    'App\\Livewire\\UserProfile' => `$baseDir . '/app/Livewire/UserProfile.php',"
     $classMapExportAnchor = "    'App\\Services\\QuotationNumberingService' => `$baseDir . '/app/Services/QuotationNumberingService.php',"
+    $classMapPhotoAnchor = "    'App\\Http\\Controllers\\QuotationController' => `$baseDir . '/app/Http/Controllers/QuotationController.php',"
+    $classMapPhotoLine = "    'App\\Http\\Controllers\\ProfilePhotoController' => `$baseDir . '/app/Http/Controllers/ProfilePhotoController.php',"
+    $classMapUtf8Anchor = $classMapSupportLine
+    $classMapUtf8Line = "    'App\\Support\\Utf8Sanitizer' => `$baseDir . '/app/Support/Utf8Sanitizer.php',"
     $classMapDraftPdfLine = "    'App\\Services\\QuotationDraftPdfService' => `$baseDir . '/app/Services/QuotationDraftPdfService.php',"
     $classMapExportLine = "    'App\\Services\\QuotationExportPresenter' => `$baseDir . '/app/Services/QuotationExportPresenter.php',"
     $staticMapAnchor = "        'App\\Livewire\\QuotationEditor' => __DIR__ . '/../..' . '/app/Livewire/QuotationEditor.php',"
@@ -124,6 +128,10 @@ try {
     $staticMapProfileAnchor = "        'App\\Livewire\\UserManager' => __DIR__ . '/../..' . '/app/Livewire/UserManager.php',"
     $staticMapProfileLine = "        'App\\Livewire\\UserProfile' => __DIR__ . '/../..' . '/app/Livewire/UserProfile.php',"
     $staticMapExportAnchor = "        'App\\Services\\QuotationNumberingService' => __DIR__ . '/../..' . '/app/Services/QuotationNumberingService.php',"
+    $staticMapPhotoAnchor = "        'App\\Http\\Controllers\\QuotationController' => __DIR__ . '/../..' . '/app/Http/Controllers/QuotationController.php',"
+    $staticMapPhotoLine = "        'App\\Http\\Controllers\\ProfilePhotoController' => __DIR__ . '/../..' . '/app/Http/Controllers/ProfilePhotoController.php',"
+    $staticMapUtf8Anchor = $staticMapSupportLine
+    $staticMapUtf8Line = "        'App\\Support\\Utf8Sanitizer' => __DIR__ . '/../..' . '/app/Support/Utf8Sanitizer.php',"
     $staticMapDraftPdfLine = "        'App\\Services\\QuotationDraftPdfService' => __DIR__ . '/../..' . '/app/Services/QuotationDraftPdfService.php',"
     $staticMapExportLine = "        'App\\Services\\QuotationExportPresenter' => __DIR__ . '/../..' . '/app/Services/QuotationExportPresenter.php',"
 
@@ -167,19 +175,21 @@ try {
         $staticMapText = $staticMapText.Replace($staticMapProfileAnchor, $staticMapProfileAnchor + "`n" + $staticMapProfileLine)
         [IO.File]::WriteAllText($staticMapPath, $staticMapText, [Text.UTF8Encoding]::new($false))
     }
-    foreach ($serviceClass in @(
-        @{ Name = 'App\Services\QuotationDraftPdfService'; Line = $classMapDraftPdfLine },
-        @{ Name = 'App\Services\QuotationExportPresenter'; Line = $classMapExportLine }
+    foreach ($appClass in @(
+        @{ Name = 'App\Services\QuotationDraftPdfService'; Line = $classMapDraftPdfLine; Anchor = $classMapExportAnchor; StaticLine = $staticMapDraftPdfLine; StaticAnchor = $staticMapExportAnchor },
+        @{ Name = 'App\Services\QuotationExportPresenter'; Line = $classMapExportLine; Anchor = $classMapExportAnchor; StaticLine = $staticMapExportLine; StaticAnchor = $staticMapExportAnchor },
+        @{ Name = 'App\Services\QuotationSpreadsheetExporter'; Line = "    'App\\Services\\QuotationSpreadsheetExporter' => `$baseDir . '/app/Services/QuotationSpreadsheetExporter.php',"; Anchor = $classMapExportAnchor; StaticLine = "        'App\\Services\\QuotationSpreadsheetExporter' => __DIR__ . '/../..' . '/app/Services/QuotationSpreadsheetExporter.php',"; StaticAnchor = $staticMapExportAnchor },
+        @{ Name = 'App\Support\Utf8Sanitizer'; Line = $classMapUtf8Line; Anchor = $classMapUtf8Anchor; StaticLine = $staticMapUtf8Line; StaticAnchor = $staticMapUtf8Anchor },
+        @{ Name = 'App\Http\Controllers\ProfilePhotoController'; Line = $classMapPhotoLine; Anchor = $classMapPhotoAnchor; StaticLine = $staticMapPhotoLine; StaticAnchor = $staticMapPhotoAnchor }
     )) {
-        if (-not $classMapText.Contains("'$($serviceClass.Name)'")) {
-            if (-not $classMapText.Contains($classMapExportAnchor)) { throw 'Cannot locate the production quotation service class-map insertion point.' }
-            $classMapText = $classMapText.Replace($classMapExportAnchor, $classMapExportAnchor + "`n" + $serviceClass.Line)
+        if (-not $classMapText.Contains("'$($appClass.Name)'")) {
+            if (-not $classMapText.Contains($appClass.Anchor)) { throw "Cannot locate the production class-map insertion point for $($appClass.Name)." }
+            $classMapText = $classMapText.Replace($appClass.Anchor, $appClass.Anchor + "`n" + $appClass.Line)
             [IO.File]::WriteAllText($classMapPath, $classMapText, [Text.UTF8Encoding]::new($false))
         }
-        $staticLine = if ($serviceClass.Name -eq 'App\Services\QuotationDraftPdfService') { $staticMapDraftPdfLine } else { $staticMapExportLine }
-        if (-not $staticMapText.Contains("'$($serviceClass.Name)'")) {
-            if (-not $staticMapText.Contains($staticMapExportAnchor)) { throw 'Cannot locate the production quotation service static class-map insertion point.' }
-            $staticMapText = $staticMapText.Replace($staticMapExportAnchor, $staticMapExportAnchor + "`n" + $staticLine)
+        if (-not $staticMapText.Contains("'$($appClass.Name)'")) {
+            if (-not $staticMapText.Contains($appClass.StaticAnchor)) { throw "Cannot locate the production static class-map insertion point for $($appClass.Name)." }
+            $staticMapText = $staticMapText.Replace($appClass.StaticAnchor, $appClass.StaticAnchor + "`n" + $appClass.StaticLine)
             [IO.File]::WriteAllText($staticMapPath, $staticMapText, [Text.UTF8Encoding]::new($false))
         }
     }
@@ -202,7 +212,7 @@ Created locally: $((Get-Date).ToString('yyyy-MM-dd'))
 Includes current Laravel source, installer files, production Vite assets, and Composer dependencies.
 Composer lock SHA-256: $localLockHash
 Production dependency source: $([IO.Path]::GetFileName($vendorArchivePath)); its composer.lock SHA-256 was verified identical.
-The optimized Composer class map includes App\Livewire\QuotationLineInlineEditor, App\Livewire\UserProfile, App\Models\QuotationFamilyMember, App\Support\TablePagination, App\Services\QuotationDraftPdfService, and App\Services\QuotationExportPresenter.
+The optimized Composer class map includes all application classes introduced after the dependency snapshot, including App\Livewire\QuotationLineInlineEditor, App\Livewire\UserProfile, App\Models\QuotationFamilyMember, App\Support\TablePagination, App\Support\Utf8Sanitizer, App\Services\QuotationDraftPdfService, App\Services\QuotationExportPresenter, App\Services\QuotationSpreadsheetExporter, and App\Http\Controllers\ProfilePhotoController.
 Deployment: not performed.
 Excluded: local environment files, installation locks, database files and exports, runtime storage data, tests, Git metadata, node_modules, and Composer development packages.
 "@
@@ -238,7 +248,7 @@ Excluded: local environment files, installation locks, database files and export
     }
 
     $php = 'C:\wamp64\bin\php\php8.3.37\php.exe'
-    $autoloadCheck = "require 'vendor/autoload.php'; `$classes = ['App\\Livewire\\QuotationLineInlineEditor', 'App\\Livewire\\UserProfile', 'App\\Models\\QuotationFamilyMember', 'App\\Support\\TablePagination', 'App\\Services\\QuotationDraftPdfService', 'App\\Services\\QuotationExportPresenter', 'App\\Http\\Controllers\\QuotationController']; `$missing = array_values(array_filter(`$classes, fn (`$class) => !class_exists(`$class))); if (`$missing) { fwrite(STDERR, 'Composer could not load: '.implode(', ', `$missing)); exit(1); } echo 'PRODUCTION_AUTOLOAD_VERIFIED';"
+    $autoloadCheck = "require 'vendor/autoload.php'; `$classes = ['App\\Livewire\\QuotationLineInlineEditor', 'App\\Livewire\\UserProfile', 'App\\Models\\QuotationFamilyMember', 'App\\Support\\TablePagination', 'App\\Support\\Utf8Sanitizer', 'App\\Services\\QuotationDraftPdfService', 'App\\Services\\QuotationExportPresenter', 'App\\Services\\QuotationSpreadsheetExporter', 'App\\Http\\Controllers\\QuotationController', 'App\\Http\\Controllers\\ProfilePhotoController']; `$missing = array_values(array_filter(`$classes, fn (`$class) => !class_exists(`$class))); if (`$missing) { fwrite(STDERR, 'Composer could not load: '.implode(', ', `$missing)); exit(1); } echo 'PRODUCTION_AUTOLOAD_VERIFIED';"
     Push-Location $stage
     try {
         & $php -c (Join-Path $root '.tmp-php83.ini') -r $autoloadCheck
