@@ -118,12 +118,10 @@ html, body { width: 100%; margin: 0; background: #fff; color: #0f172a; font: 10p
 .footer { position: fixed; bottom: -11mm; left: 18mm; right: 18mm; height: 16px; border-top: 1px solid #e2e8f0; color: #64748b; font-size: 8px; }
 .footer td { padding-top: 4px; border: 0; }
 .bottom-dot { display: inline-block; width: 5px; height: 5px; margin-right: 2px; border-radius: 3px; font-size: 0; line-height: 0; vertical-align: middle; }
-.draft-watermark { position: fixed; top: 38%; left: -10%; width: 120%; transform: rotate(-38deg); color: #7f2930; font-size: 82px; font-weight: bold; letter-spacing: 18px; opacity: .14; text-align: center; white-space: nowrap; }
+.draft-watermark { position: fixed; z-index: 9999; top: 38%; left: -10%; width: 120%; transform: rotate(-38deg); color: #7f2930; font-size: 82px; font-weight: bold; letter-spacing: 18px; opacity: .14; text-align: center; white-space: nowrap; }
 </style>
 </head>
 <body>
-@if($isDraftDownload ?? false)<div class="draft-watermark">DRAFT</div>@endif
-
 <table class="footer">
   <tr>
     <td>
@@ -352,5 +350,6 @@ html, body { width: 100%; margin: 0; background: #fff; color: #0f172a; font: 10p
     <section class="extra"><h2>Exclusions</h2><p class="plain">{{ $export['exclusions'] }}</p></section>
   @endif
 </div>
+@if($isDraftDownload ?? false)<div class="draft-watermark">DRAFT</div>@endif
 </body>
 </html>
