@@ -6,7 +6,7 @@ The guided installer prepares a new Elite MBOQ workspace. It checks the server, 
 
 1. Provision a production server with PHP **8.3 or newer** and a supported MySQL or MariaDB server. Configure an HTTPS domain and point the web document root at Laravel's `public/` directory or deploy the project root with its protective root `.htaccess`. The v1.2.1 installable ZIP includes `vendor/` and `public/build/`, so Composer and Node.js/npm are not required on the hosting server.
 2. Enable the required PHP extensions: `ctype`, `curl`, `dom`, `fileinfo`, `filter`, `hash`, `mbstring`, `openssl`, `pdo`, `pdo_mysql`, `session`, `tokenizer`, `xml`, and `xmlwriter`.
-3. Composer's CLI needs `proc_open` only when deploying directly from source and running `composer install`. It is commonly disabled on Hostinger shared plans. Use the prebuilt v1.2.1 ZIP and skip Composer on hosting; the complete `vendor/` directory is included.
+3. Use the prebuilt release ZIP on hosting. It includes the production `vendor/` directory and optimized Composer autoload maps, so do not run `composer install` or `composer dump-autoload` on the host. Composer is needed only when preparing dependencies from source on a development/build machine.
 4. The Git release includes the production frontend assets in `public/build/`, so no frontend build command is needed on the hosting server. When preparing a new release from source, build them before publishing:
 
    ```sh

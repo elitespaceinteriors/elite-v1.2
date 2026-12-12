@@ -15,7 +15,7 @@ return [
 
     'name' => env('APP_NAME', 'Laravel'),
 
-    'version' => 'v1.3.13',
+    'version' => trim((string) file_get_contents(base_path('VERSION.txt'))),
 
     'dev_auth_enabled' => (bool) env('DEV_AUTH_ENABLED', false),
     'ui_showcase_enabled' => (bool) env('UI_SHOWCASE_ENABLED', false),

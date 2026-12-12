@@ -1,3 +1,14 @@
+## v1.3.18 — 2026-12-12
+
+- Read the displayed and backup release version from `VERSION.txt`, including when Laravel has an older cached configuration.
+- Kept the release ZIP self-contained with the optimized Composer autoload files and expanded package checks for quotation routes and export services. Composer commands are not required on the hosting server.
+- Production package verification recorded for this release; no deployment performed.
+
+## v1.3.17 — 2026-12-12
+
+- Fixed draft quotation PDF export failing with `Undefined variable $index` when custom image values are present.
+- Verified PHP syntax, Blade compilation, and the production package's optimized Composer autoload map. No deployment performed.
+
 ## v1.3.16 — 2026-12-12
 
 - Rebuilt the production package from the current source and regenerated production frontend assets.

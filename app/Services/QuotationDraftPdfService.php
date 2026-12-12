@@ -107,7 +107,7 @@ final class QuotationDraftPdfService
             ]);
             $line->setAttribute('id', $index);
 
-            $customValues = $columns->map(function (QuotationCustomColumn $column, int $columnIndex) use ($draft, $values): QuotationCustomValue {
+            $customValues = $columns->map(function (QuotationCustomColumn $column, int $columnIndex) use ($draft, $values, $index): QuotationCustomValue {
                 $textValue = $values['custom_values'][$columnIndex] ?? null;
                 $imagePath = $values['custom_images'][$columnIndex] ?? null;
                 $value = new QuotationCustomValue([

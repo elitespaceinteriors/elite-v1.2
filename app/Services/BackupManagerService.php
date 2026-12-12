@@ -279,7 +279,7 @@ final class BackupManagerService
 
     private function manifest(string $kind): string
     {
-        return json_encode(['application' => config('app.name'), 'version' => config('app.version'), 'kind' => $kind, 'created_at' => now()->toIso8601String(), 'timezone' => config('app.timezone'), 'database_driver' => DB::connection()->getDriverName()], JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR);
+        return json_encode(['application' => config('app.name'), 'version' => trim((string) file_get_contents(base_path('VERSION.txt'))), 'kind' => $kind, 'created_at' => now()->toIso8601String(), 'timezone' => config('app.timezone'), 'database_driver' => DB::connection()->getDriverName()], JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR);
     }
 
     /** @return array{ok:bool,message:string,files?:int} */
