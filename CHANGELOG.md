@@ -1,7 +1,7 @@
 ## v1.3.18 — 2026-12-12
 
 - Read the displayed and backup release version from `VERSION.txt`, including when Laravel has an older cached configuration.
-- Kept the release ZIP self-contained with the optimized Composer autoload files and expanded package checks for quotation routes and export services. Composer commands are not required on the hosting server.
+- Kept the release ZIP self-contained with optimized class-map entries for the draft PDF and quotation export services; expanded package checks cover those services and quotation routes. Composer commands are not required on the hosting server.
 - Production package verification recorded for this release; no deployment performed.
 
 ## v1.3.17 — 2026-12-12
