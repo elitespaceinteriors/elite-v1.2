@@ -1,3 +1,8 @@
+## v1.3.16 — 2026-12-12
+
+- Rebuilt the production package from the current source and regenerated production frontend assets.
+- Reverified the optimized Composer autoload files in the packaged archive. No deployment performed.
+
 ## v1.3.15 — 2026-12-12
 
 - Linked quotation image custom fields to their permission-checked image URLs in PDF, Word, and Excel exports.
