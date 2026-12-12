@@ -13,6 +13,7 @@ use App\Models\QuotationNumberSeries;
 use App\Services\QuotationDraftService;
 use App\Services\QuotationWorkflowService;
 use App\Support\TablePagination;
+use App\Support\Utf8Sanitizer;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -146,6 +147,12 @@ class QuotationEditor extends Component
 
     public function rendering(): void
     {
+        $this->payload = Utf8Sanitizer::clean($this->payload);
+        $this->customValues = Utf8Sanitizer::clean($this->customValues);
+        $this->catalogSearch = Utf8Sanitizer::clean($this->catalogSearch);
+        $this->clientSearch = Utf8Sanitizer::clean($this->clientSearch);
+        $this->saveMessage = Utf8Sanitizer::clean($this->saveMessage);
+        Utf8Sanitizer::clean(auth()->user());
         $this->normalizeDecimalPayload();
     }
 
@@ -479,6 +486,7 @@ class QuotationEditor extends Component
     public function autosave(): void
     {
         try {
+            $this->payload = Utf8Sanitizer::clean($this->payload);
             $this->normalizeDecimalPayload();
             $currentDraft = QuotationDraft::query()->findOrFail($this->draftId);
             if ($this->leaveCommittedDraft($currentDraft)) return;
@@ -509,6 +517,29 @@ class QuotationEditor extends Component
         }
     }
 
+    public function downloadDraftPdf(): mixed
+    {
+        $user = auth()->user();
+        abort_unless($user->hasPermission('quotations.download'), 403);
+
+        $draft = QuotationDraft::query()->findOrFail($this->draftId);
+        app(\App\Services\QuotationAccessService::class)->assertMayEditDraft($user, $draft);
+        if ($this->leaveCommittedDraft($draft)) return null;
+
+        // Save the latest Livewire form state before building the PDF so it reflects
+        // the values currently visible in the editor, even if a field has focus.
+        $this->autosave();
+        if ($this->saveState !== 'Saved') {
+            $this->dispatch('application-toast', message: 'Save the highlighted draft changes before downloading its PDF.', tone: 'error');
+            return null;
+        }
+
+        $draft = QuotationDraft::query()->findOrFail($this->draftId);
+        app(\App\Services\QuotationAccessService::class)->assertMayViewDraft($user, $draft);
+
+        return app(\App\Services\QuotationDraftPdfService::class)->download($draft);
+    }
+
     private function leaveCommittedDraft(QuotationDraft $draft): bool
     {
         if ($draft->committed_revision_id === null) return false;
@@ -522,13 +553,15 @@ class QuotationEditor extends Component
 
     private function persistCurrentDraft(): QuotationDraft
     {
+        $this->payload = Utf8Sanitizer::clean($this->payload);
+        $this->clientSearch = Utf8Sanitizer::clean($this->clientSearch);
         if (empty($this->payload['client_id']) && filled($this->clientSearch)) {
             $this->resolveClientName($this->clientSearch, true);
             if (empty($this->payload['client_id'])) {
                 throw ValidationException::withMessages(['client_id' => 'Choose or create a client before saving.']);
             }
         }
-        $this->payload['custom_fields'] = $this->activeCustomValues();
+        $this->payload['custom_fields'] = Utf8Sanitizer::clean($this->activeCustomValues());
         $draft = app(QuotationDraftService::class)->save(
             auth()->user(), QuotationDraft::query()->findOrFail($this->draftId), $this->lockVersion, $this->payload,
         );
@@ -614,7 +647,8 @@ class QuotationEditor extends Component
     {
         $this->authorizeDraftEdit();
         try {
-            $this->payload['custom_fields'] = $this->activeCustomValues();
+            $this->payload = Utf8Sanitizer::clean($this->payload);
+            $this->payload['custom_fields'] = Utf8Sanitizer::clean($this->activeCustomValues());
             $draft = app(QuotationDraftService::class)->save(auth()->user(), QuotationDraft::query()->findOrFail($this->draftId), $this->lockVersion, $this->payload);
             $this->lockVersion = $draft->lock_version;
             $newDraft = app(QuotationDraftService::class)->create(auth()->user());
@@ -631,6 +665,9 @@ class QuotationEditor extends Component
 
     public function render(): mixed
     {
+        $this->payload = Utf8Sanitizer::clean($this->payload);
+        $this->clientSearch = Utf8Sanitizer::clean($this->clientSearch);
+        $this->catalogSearch = Utf8Sanitizer::clean($this->catalogSearch);
         $items = MboqItem::query()->whereNull('archived_at');
         if (! auth()->user()->hasPermission('mboq.items.view')) $items->whereRaw('1 = 0');
         if (trim($this->catalogSearch) !== '') {
@@ -662,28 +699,35 @@ class QuotationEditor extends Component
             // A partial draft has no authoritative totals; its save state remains the source of truth.
         }
 
-        $suggestions = $this->clientSuggestions();
+        $suggestions = Utf8Sanitizer::clean($this->clientSuggestions());
         $canSearchClients = auth()->user()->hasPermission('clients.view') || auth()->user()->hasPermission('clients.manage');
         $exactClient = $canSearchClients && trim($this->clientSearch) !== '' && Client::query()->where('is_active', true)->whereRaw('LOWER(TRIM(company_name)) = ?', [mb_strtolower(trim($this->clientSearch))])->exists();
-        $selectedClientName = $canSearchClients ? Client::query()->whereKey($this->payload['client_id'] ?? null)->value('company_name') : null;
+        $selectedClientName = $canSearchClients ? Utf8Sanitizer::clean(Client::query()->whereKey($this->payload['client_id'] ?? null)->value('company_name')) : null;
         $numberedDraft = QuotationDraft::query()->with(['family', 'sourceRevision.family'])->find($this->draftId);
+        Utf8Sanitizer::clean($numberedDraft);
         $draftNumber = $numberedDraft?->sourceRevision?->family?->quotation_number ?? $numberedDraft?->family?->quotation_number;
+        $commercialTemplates = Utf8Sanitizer::clean(CommercialTemplate::query()->where('is_active', true)->orderByDesc('is_default')->orderBy('name')->get());
+        $numberSeries = Utf8Sanitizer::clean(QuotationNumberSeries::query()->where('is_active', true)->orderBy('series_name')->get());
+        $catalogItems = Utf8Sanitizer::clean($items->with(['category', 'unit', 'latestApprovedRate'])->orderBy('item_code')->paginate(TablePagination::normalize($this->perPage), ['*'], 'catalogPage'));
+        $categories = Utf8Sanitizer::clean(MboqCategory::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'description']));
+        $billingUnits = Utf8Sanitizer::clean(BillingUnit::query()->where('is_active', true)->orderBy('label')->get(['id', 'code', 'label']));
+        $formFields = Utf8Sanitizer::clean(app(\App\Services\ModuleConfigurationService::class)->formFields('quotations'));
 
         return view('livewire.quotation-editor', [
             'clientSuggestions' => $suggestions,
             'canCreateClient' => auth()->user()->hasPermission('clients.manage'),
             'clientExactMatch' => $exactClient,
             'clientSelectionMatches' => $selectedClientName !== null && mb_strtolower(trim($selectedClientName)) === mb_strtolower(trim($this->clientSearch)),
-            'formFields' => app(\App\Services\ModuleConfigurationService::class)->formFields('quotations'),
-            'commercialTemplates' => CommercialTemplate::query()->where('is_active', true)->orderByDesc('is_default')->orderBy('name')->get(),
-            'numberSeries' => QuotationNumberSeries::query()->where('is_active', true)->orderBy('series_name')->get(),
-            'catalogItems' => $items->with(['category', 'unit', 'latestApprovedRate'])->orderBy('item_code')->paginate(TablePagination::normalize($this->perPage), ['*'], 'catalogPage'),
+            'formFields' => $formFields,
+            'commercialTemplates' => $commercialTemplates,
+            'numberSeries' => $numberSeries,
+            'catalogItems' => $catalogItems,
             'totals' => $preview,
             'lineAmounts' => $lineAmounts,
             'hasUnapprovedRates' => $hasUnapprovedRates,
             'draftNumber' => $draftNumber,
-            'categories' => MboqCategory::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'description']),
-            'billingUnits' => BillingUnit::query()->where('is_active', true)->orderBy('label')->get(['id', 'code', 'label']),
+            'categories' => $categories,
+            'billingUnits' => $billingUnits,
         ])->layout('components.layouts.app');
     }
 

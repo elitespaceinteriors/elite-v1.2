@@ -55,7 +55,7 @@ final class SettingsService
             'boolean' => $value === '1',
             'integer' => (int) $value,
             'decimal' => $value,
-            'secret', 'string', 'email', 'choice' => $value,
+            'secret', 'string', 'email', 'choice', 'textarea' => $value,
             default => null,
         };
     }
