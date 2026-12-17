@@ -391,6 +391,18 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--elite-burgundy
 .form-field { display:grid; gap:6px; min-width:0; }
 .form-field > .field-label { display:block; }
 .form-field > .help-text { margin:0; }
+.app-launcher { position:relative; }
+.app-launcher-trigger { width:38px; height:38px; display:grid; place-items:center; padding:6px; border:1px solid transparent; border-radius:9px; background:transparent; cursor:pointer; }
+.app-launcher-trigger:hover,.app-launcher-trigger:focus-visible,.app-launcher-trigger[aria-expanded="true"] { border-color:var(--elite-border); background:var(--elite-surface-soft); }
+.app-launcher-trigger img { display:block; width:24px; height:24px; object-fit:contain; }
+.app-launcher-popover { position:absolute; z-index:80; top:calc(100% + 10px); right:-40px; width:min(340px,calc(100vw - 24px)); padding:18px; border:1px solid var(--elite-border); border-radius:16px; background:var(--elite-surface); box-shadow:0 16px 40px rgb(28 31 36 / .18); }
+.app-launcher-popover h2 { margin:0 0 12px; color:var(--elite-ink); font-family:var(--font-headline); font-size:14px; font-weight:700; }
+.app-launcher-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+.app-launcher-grid a { min-width:0; min-height:82px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; padding:8px 5px; border:1px solid transparent; border-radius:11px; color:var(--elite-ink); text-align:center; text-decoration:none; font-size:11px; line-height:1.25; }
+.app-launcher-grid a:hover,.app-launcher-grid a:focus-visible { border-color:var(--elite-border); background:var(--elite-surface-soft); }
+.app-launcher-grid .material-symbols-outlined { color:var(--elite-burgundy); font-size:24px; }
+.app-launcher-credit { display:block; margin-top:12px; color:var(--elite-ink-muted); font-size:10px; text-align:right; text-decoration:none; }
+.app-launcher-credit:hover { color:var(--elite-burgundy); text-decoration:underline; }
 .account-menu { position:relative; }
 .account-menu-trigger { display:flex; align-items:center; gap:9px; padding:4px 6px; border:1px solid transparent; border-radius:8px; background:transparent; color:var(--elite-ink); cursor:pointer; }
 .account-menu-trigger:hover,.account-menu-trigger:focus-visible { border-color:var(--elite-border); background:var(--elite-surface-soft); }
