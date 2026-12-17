@@ -463,10 +463,33 @@ class QuotationEditor extends Component
         $this->autosave();
     }
 
+    public function updateCategoryDescription(int $lineIndex, ?string $description): void
+    {
+        $this->authorizeDraftEdit();
+        if (! isset($this->payload['lines'][$lineIndex])) abort(404);
+
+        $data = validator(['description' => $description], ['description' => ['nullable', 'string', 'max:10000']])->validate();
+        $line = $this->payload['lines'][$lineIndex];
+        $categoryName = $line['category_name'] ?: 'Uncategorized';
+        foreach ($this->payload['lines'] as &$groupLine) {
+            $groupName = $groupLine['category_name'] ?: 'Uncategorized';
+            if ($groupName !== $categoryName) continue;
+            $groupLine['category_description'] = filled($data['description'] ?? null) ? trim($data['description']) : null;
+        }
+        unset($groupLine);
+
+        $this->autosave();
+    }
+
     public function removeCustomColumn(int $index): void
     {
         $this->authorizeDraftEdit();
         if (! isset($this->payload['custom_columns'][$index])) return;
+        $draftImagePrefix = 'private/quotation-drafts/'.$this->draftId.'/';
+        foreach ($this->payload['lines'] as $line) {
+            $imagePath = $line['custom_images'][$index] ?? null;
+            if (is_string($imagePath) && str_starts_with($imagePath, $draftImagePrefix)) Storage::disk('local')->delete($imagePath);
+        }
         array_splice($this->payload['custom_columns'], $index, 1);
         foreach ($this->payload['lines'] as &$line) {
             foreach (['custom_values', 'custom_images'] as $field) {

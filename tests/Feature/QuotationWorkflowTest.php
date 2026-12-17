@@ -93,6 +93,67 @@ class QuotationWorkflowTest extends TestCase
         self::assertSame($revision->id, $this->workflow->commitDraft($this->creator, $draft, $draft->lock_version)->id);
     }
 
+    public function test_category_description_can_be_edited_in_the_draft_and_kept_in_the_revision_snapshot(): void
+    {
+        $category = $this->item->category;
+        $component = Livewire::actingAs($this->creator)->test(\App\Livewire\QuotationEditor::class)
+            ->set('payload.client_id', $this->client->id)
+            ->set('payload.subject', 'Synthetic category description edit')
+            ->set('payload.lines', [[
+                'mboq_item_id' => $this->item->id,
+                'category_id' => $category->id,
+                'unit_id' => $this->item->unit_id,
+                'item_code' => $this->item->item_code,
+                'title' => $this->item->title,
+                'description' => $this->item->description,
+                'category_name' => $category->name,
+                'category_description' => $category->description,
+                'unit_name' => $this->item->unit->label,
+                'rate_approval_status' => 'pending',
+                'quantity' => '1.00',
+                'selling_rate' => '100.00',
+                'custom_values' => [],
+                'custom_images' => [],
+            ]])
+            ->call('updateCategoryDescription', 0, 'Edited quotation category description')
+            ->assertHasNoErrors()
+            ->assertSet('payload.lines.0.category_description', 'Edited quotation category description');
+
+        $draft = QuotationDraft::query()->findOrFail($component->get('draftId'));
+        $revision = $this->workflow->commitDraft($this->creator, $draft, $draft->lock_version);
+
+        self::assertSame('Edited quotation category description', $revision->lines()->firstOrFail()->category_description);
+        self::assertSame($category->description, $category->fresh()->description, 'Editing a quotation category description must not change the MBOQ category.');
+    }
+
+    public function test_custom_columns_can_be_renamed_and_removed_with_their_values(): void
+    {
+        $component = Livewire::actingAs($this->creator)->test(\App\Livewire\QuotationEditor::class)
+            ->set('payload.custom_columns', [['label' => 'ASD', 'value_type' => 'text'], ['label' => 'Photo', 'value_type' => 'image']])
+            ->set('payload.lines', [[
+                'mboq_item_id' => $this->item->id,
+                'category_id' => $this->item->category_id,
+                'unit_id' => $this->item->unit_id,
+                'item_code' => $this->item->item_code,
+                'title' => $this->item->title,
+                'description' => $this->item->description,
+                'category_name' => $this->item->category->name,
+                'category_description' => $this->item->category->description,
+                'unit_name' => $this->item->unit->label,
+                'quantity' => '1.00',
+                'selling_rate' => '100.00',
+                'custom_values' => [0 => 'Keep me', 1 => 'image-path.jpg'],
+                'custom_images' => [],
+            ]])
+            ->call('renameCustomColumn', 0, 'Reference')
+            ->assertHasNoErrors()
+            ->assertSet('payload.custom_columns.0.label', 'Reference')
+            ->call('removeCustomColumn', 0)
+            ->assertHasNoErrors()
+            ->assertSet('payload.custom_columns.0.label', 'Photo')
+            ->assertSet('payload.lines.0.custom_values.0', 'image-path.jpg');
+    }
+
     public function test_pending_save_keeps_a_draft_and_completed_save_submits_for_review(): void
     {
         $component = Livewire::actingAs($this->creator)->test(\App\Livewire\QuotationEditor::class)

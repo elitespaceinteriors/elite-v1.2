@@ -422,7 +422,7 @@ final class QuotationDraftService
             }
             $line['item_code'] = $item->item_code;
             $line['category_name'] = $item->category?->name;
-            $line['category_description'] = $item->category?->description;
+            if (! array_key_exists('category_description', $line)) $line['category_description'] = $item->category?->description;
             if (! $user->hasPermission('quotations.override_rate')) {
                 $line['title'] = $item->title;
                 $line['description'] = $item->description;

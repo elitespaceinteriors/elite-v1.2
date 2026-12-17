@@ -114,7 +114,7 @@ final class QuotationWorkflowService
                             app(MboqCatalogService::class)->saveItem(['category_id' => $category->id], $item);
                         }
                         $line['category_name'] = $category->name;
-                        $line['category_description'] = $category->description;
+                        if (! array_key_exists('category_description', $line)) $line['category_description'] = $category->description;
                     }
                     continue;
                 }
@@ -144,7 +144,7 @@ final class QuotationWorkflowService
                 $line['mboq_item_id'] = $item->id;
                 $line['item_code'] = $item->item_code;
                 $line['category_name'] = $category->name;
-                $line['category_description'] = $category->description;
+                if (! array_key_exists('category_description', $line)) $line['category_description'] = $category->description;
                 $line['unit_name'] = $unit?->label ?? $unit?->code ?? '';
                 $line['rate_approval_status'] = 'pending';
             }
