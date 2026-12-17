@@ -1,3 +1,10 @@
+## v1.3.21 — 2026-12-17
+
+- Added inline editing for quotation category descriptions and retained the edits in quotation snapshots.
+- Replaced custom-column delete icons with a right-click menu for inline renaming and confirmed deletion.
+- Removed deleted custom-column values and associated draft images safely.
+- Verified the production package and optimized Composer autoload maps locally; no deployment performed.
+
 ## v1.3.20 — 2026-12-12
 
 - Sanitized Livewire's final response payload to replace malformed UTF-8 before JSON encoding.
