@@ -215,3 +215,9 @@
 - **Decision:** Allow recording a customer PO against an internally approved quotation revision, subject to the latest-approved-revision check and the configured approved-rate policy. Do not require the legacy commercial statuses `Submitted` or `Negotiating`, which the current quotation approval workflow does not set.
 - **Reason:** The current quotation page exposes PO recording for approved quotations, while its service previously rejected those quotations because it relied on dormant status transitions.
 - **State:** Implemented locally. Automated tests and live browser submission were not run; no production database or deployment was used.
+
+## D-035 — Customer PO value and GST breakdown
+
+- **Decision:** Store the customer-entered PO value and its GST calculation separately from the accepted quotation snapshot. Offer GST rates of 0%, 5%, 18%, 28%, and 40%, with 18% selected by default. With Included GST enabled, the entered amount is the total and GST is backed out of it; otherwise the entered amount is the subtotal and GST is added. Calculate to two decimal places with half-up rounding, and derive all readonly totals on the server.
+- **Reason:** The customer-issued PO can declare a value and tax treatment different from the accepted quotation totals; both records must remain independently auditable.
+- **State:** Implemented locally with a nullable additive migration for legacy records, a required PO entry form (available as a modal on the approved quotation page), server-side decimal-safe calculation, record display, and export fields. Migration application and browser submission remain unverified; no production database or deployment was used.

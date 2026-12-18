@@ -88,6 +88,7 @@ class QuotationController extends Controller
             'canManageMembers' => $canManageMembers,
             'canEditRevision' => $access->mayEditRevision($user, $revision),
             'canReviewQuotation' => $user->hasPermission('quotations.review') || $user->hasPermission('quotations.approve'),
+            'poModuleEnabled' => $poModuleEnabled,
             'canMarkPoReceived' => $revision->review_status === 'approved'
                 && ($poModuleEnabled
                     ? ($user->hasPermission('add_po_details') && ! $revision->purchaseOrders()->exists())

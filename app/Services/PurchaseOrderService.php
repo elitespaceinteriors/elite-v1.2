@@ -12,6 +12,8 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Throwable;
 use App\Services\ModuleConfigurationService;
 
@@ -19,7 +21,7 @@ final class PurchaseOrderService
 {
     public function __construct(private readonly QuotationAccessService $access, private readonly QuotationNumberingService $numbering) {}
 
-    public function record(User $user, QuotationRevision $revision, string $poNumber, string $receivedDate, ?UploadedFile $attachment = null): PurchaseOrder
+    public function record(User $user, QuotationRevision $revision, string $poNumber, string $receivedDate, ?UploadedFile $attachment = null, ?string $poValue = null, ?string $gstPercentage = null, ?bool $gstIncluded = null): PurchaseOrder
     {
         abort_unless(app(ModuleConfigurationService::class)->isEnabled('purchase_orders'), 404);
         if (! $user->hasPermission('add_po_details')) throw new AuthorizationException('You may not record purchase orders.');
@@ -37,6 +39,10 @@ final class PurchaseOrderService
             throw ValidationException::withMessages(['customer_attachment' => 'Attach a PDF, JPEG, or PNG copy of the customer-issued PO.']);
         }
 
+        $amounts = $poValue !== null && $gstPercentage !== null && $gstIncluded !== null
+            ? $this->calculatePoAmounts($poValue, $gstPercentage, $gstIncluded)
+            : [];
+
         $extension = $attachment ? match ($attachment->getMimeType()) {
             'application/pdf' => 'pdf', 'image/jpeg' => 'jpg', 'image/png' => 'png',
             default => throw ValidationException::withMessages(['customer_attachment' => 'Unsupported customer PO attachment type.']),
@@ -46,7 +52,7 @@ final class PurchaseOrderService
             if ($attachment && $path && ! Storage::disk('local')->put($path, file_get_contents($attachment->getRealPath()))) {
                 throw ValidationException::withMessages(['attachment' => 'The customer PO attachment could not be stored.']);
             }
-            return DB::transaction(function () use ($user, $revision, $number, $poNumber, $receivedDate, $path, $attachment): PurchaseOrder {
+            return DB::transaction(function () use ($user, $revision, $number, $poNumber, $receivedDate, $path, $attachment, $amounts, $poValue, $gstPercentage, $gstIncluded): PurchaseOrder {
                 $lockedRevision = QuotationRevision::query()->lockForUpdate()->findOrFail($revision->id);
                 $this->access->assertMayView($user, $lockedRevision);
                 $this->access->assertMayModifyRevision($user, $lockedRevision);
@@ -73,6 +79,12 @@ final class PurchaseOrderService
                     'uploaded_at' => now(),
                     'status' => 'draft',
                     'commercial_snapshot' => $snapshot,
+                    'po_value' => $poValue,
+                    'gst_percentage' => $gstPercentage,
+                    'gst_included' => $gstIncluded,
+                    'po_subtotal' => $amounts['subtotal'] ?? null,
+                    'po_gst_amount' => $amounts['gst'] ?? null,
+                    'po_total_value' => $amounts['total'] ?? null,
                 ]);
 
                 $from = $lockedRevision->commercial_status;
@@ -95,6 +107,29 @@ final class PurchaseOrderService
             if ($path) Storage::disk('local')->delete($path);
             throw $exception;
         }
+    }
+
+    /** @return array{subtotal:string,gst:string,total:string} */
+    private function calculatePoAmounts(string $value, string $percentage, bool $gstIncluded): array
+    {
+        $entered = BigDecimal::of($value)->toScale(2, RoundingMode::HalfUp);
+        $rate = BigDecimal::of($percentage)->toScale(2, RoundingMode::Unnecessary);
+        $hundred = BigDecimal::of('100');
+        $zero = BigDecimal::zero()->toScale(2);
+
+        if ($gstIncluded) {
+            $subtotal = $rate->isZero()
+                ? $entered
+                : $entered->multipliedBy($hundred)->dividedBy($hundred->plus($rate), 2, RoundingMode::HalfUp);
+            $gst = $entered->minus($subtotal)->toScale(2, RoundingMode::HalfUp);
+            $total = $entered;
+        } else {
+            $subtotal = $entered;
+            $gst = $rate->isZero() ? $zero : $subtotal->multipliedBy($rate)->dividedBy($hundred, 2, RoundingMode::HalfUp);
+            $total = $subtotal->plus($gst)->toScale(2, RoundingMode::HalfUp);
+        }
+
+        return ['subtotal' => (string) $subtotal->toScale(2, RoundingMode::HalfUp), 'gst' => (string) $gst, 'total' => (string) $total];
     }
 
     public function transition(User $user, PurchaseOrder $purchaseOrder, string $action, ?string $note = null): PurchaseOrder

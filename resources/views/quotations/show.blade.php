@@ -1,5 +1,6 @@
 <x-layouts.app>
-<div class="space-y-5">
+@php($poModalHasErrors = $errors->has('po_number') || $errors->has('received_date') || $errors->has('po_value') || $errors->has('gst_percentage') || $errors->has('gst_included') || $errors->has('customer_attachment') || $errors->has('attachment') || $errors->has('revision'))
+<div class="space-y-5" x-data="{ poModalOpen: @js($poModalHasErrors) }">
     <header class="flex flex-wrap items-start justify-between gap-4"><div><p class="text-xs uppercase tracking-wide text-slate-500">Quotations / All Quotations</p><h1 class="mt-1 text-xl font-semibold text-slate-900">{{ $revision->family->quotation_number }}-R{{ $revision->revision_number }}</h1><p class="mt-1 text-sm text-slate-600">{{ $revision->client_snapshot['company_name'] ?? 'Client' }} · {{ $revision->subject ?: $revision->project_name }}</p></div><div class="flex flex-wrap gap-2" x-data="{ shareOpen: false }">
         @if(auth()->user()->hasPermission('quotations.download'))<a href="{{ route('quotations.draft-pdf', $revision) }}" class="ui-button inline-flex h-9 items-center rounded border border-slate-300 px-3 text-sm hover:bg-slate-50">Download Draft</a>@endif
         @if(auth()->user()->hasPermission('quotations.create'))<form method="POST" action="{{ route('quotations.duplicate', $revision) }}">@csrf<button class="ui-button inline-flex h-9 items-center rounded border border-slate-300 px-3 text-sm hover:bg-slate-50">Duplicate</button></form>@endif
@@ -19,9 +20,20 @@
         @if($canReviewQuotation || $canMarkPoReceived)<aside class="rounded-md border border-slate-200 bg-white p-4"><h2 class="text-base font-semibold">Workflow</h2><p class="mt-2 text-sm">Status: <strong>{{ $revision->review_status === 'submitted' && $canReviewQuotation && (int) $revision->prepared_by !== (int) auth()->id() ? 'Waiting for Approval' : ($revision->review_status === 'po_received' ? 'PO Received' : \Illuminate\Support\Str::headline($revision->review_status)) }}</strong></p>
             @if (!$hasViewOnlyShare && $revision->review_status === 'submitted' && auth()->user()->hasPermission('quotations.approve'))<form method="POST" action="{{ route('quotations.approve', $revision) }}" class="mt-3 space-y-2">@csrf<textarea name="comment" placeholder="Reviewer comment (optional)" class="block w-full rounded border-slate-300 text-sm"></textarea><button class="ui-button h-9 w-full rounded bg-emerald-700 px-3 text-sm font-semibold text-white">Approve</button></form>@endif
             @if (!$hasViewOnlyShare && $revision->review_status === 'submitted' && auth()->user()->hasPermission('quotations.review'))<form method="POST" action="{{ route('quotations.return', $revision) }}" class="mt-2 space-y-2">@csrf<textarea required name="comment" placeholder="Reason for return" class="block w-full rounded border-slate-300 text-sm"></textarea><button class="ui-button h-9 w-full rounded border border-amber-400 px-3 text-sm font-semibold text-amber-900">Return for correction</button></form>@endif
-            @if (!$hasViewOnlyShare && $revision->review_status === 'approved' && $canMarkPoReceived)<form method="POST" action="{{ route('quotations.po-received', $revision) }}" class="mt-3">@csrf<button class="ui-button h-9 w-full rounded border border-slate-300 px-3 text-sm">Mark PO Received</button></form>@endif
+            @if (!$hasViewOnlyShare && $revision->review_status === 'approved' && $canMarkPoReceived)
+                @if($poModuleEnabled)<button type="button" @click="poModalOpen = true" class="ui-button mt-3 h-9 w-full rounded border border-slate-300 px-3 text-sm">Mark PO Received</button>
+                @else<form method="POST" action="{{ route('quotations.po-received', $revision) }}" class="mt-3">@csrf<button class="ui-button h-9 w-full rounded border border-slate-300 px-3 text-sm">Mark PO Received</button></form>@endif
+            @endif
         </aside>@endif
     </div>
+    @if($poModuleEnabled && $canMarkPoReceived && !$hasViewOnlyShare)
+        <div x-cloak x-show="poModalOpen" x-transition.opacity class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-3 sm:p-6" @keydown.escape.window="poModalOpen = false" @click.self="poModalOpen = false">
+            <section role="dialog" aria-modal="true" aria-labelledby="record-po-modal-title" class="max-h-[94vh] w-full max-w-3xl overflow-y-auto rounded-lg bg-white shadow-2xl" @click.stop>
+                <header class="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-5 py-4"><div><h2 id="record-po-modal-title" class="text-lg font-semibold">Record Purchase Order</h2><p class="mt-1 text-xs text-slate-500">{{ $revision->family->quotation_number }}-R{{ $revision->revision_number }}</p></div><button type="button" @click="poModalOpen = false" class="ui-button inline-flex shrink-0 items-center justify-center rounded border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-brand" style="width:2.5rem;min-width:2.5rem;height:2.5rem;flex:0 0 2.5rem" aria-label="Close purchase order form" title="Close"><span class="material-symbols-outlined" aria-hidden="true" style="font-size:1.25rem;line-height:1">close</span></button></header>
+                <div class="p-4 sm:p-5">@include('purchase-orders._form', ['revision' => $revision, 'asModal' => true])</div>
+            </section>
+        </div>
+    @endif
     @if (count($revision->custom_fields ?? []))
         <section class="rounded-md border border-slate-200 bg-white p-4"><h2 class="text-base font-semibold">Additional quotation details</h2><dl class="mt-3 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">@foreach ($revision->custom_fields as $fieldId => $value)<div><dt class="text-slate-500">{{ $quotationCustomFieldDefinitions[$fieldId]['label'] ?? 'Additional field' }}</dt><dd>{{ is_bool($value) ? ($value ? 'Yes' : 'No') : ($value ?: '—') }}</dd></div>@endforeach</dl></section>
     @endif

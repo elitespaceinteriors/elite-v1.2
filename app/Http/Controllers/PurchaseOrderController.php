@@ -54,9 +54,12 @@ class PurchaseOrderController extends Controller
         $data = $request->validate([
             'po_number' => ['required', 'string', 'max:100'],
             'received_date' => ['required', 'date_format:d/m/Y'],
+            'po_value' => ['required', 'numeric', 'min:0', 'decimal:0,2', 'max:9999999999999999.99'],
+            'gst_percentage' => ['required', 'in:0,5,18,28,40'],
+            'gst_included' => ['required', 'boolean'],
             'customer_attachment' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
         ]);
-        $purchaseOrder = $orders->record(auth()->user(), $revision, $data['po_number'], $this->normalizePurchaseOrderDate($data['received_date']), $request->file('customer_attachment'));
+        $purchaseOrder = $orders->record(auth()->user(), $revision, $data['po_number'], $this->normalizePurchaseOrderDate($data['received_date']), $request->file('customer_attachment'), (string) $data['po_value'], (string) $data['gst_percentage'], (bool) $data['gst_included']);
         return redirect()->route('purchase-orders.show', $purchaseOrder)->with('status', 'Customer PO recorded against the selected quotation revision.');
     }
 
@@ -125,6 +128,12 @@ class PurchaseOrderController extends Controller
             ['Client', $snapshot['client']['company_name'] ?? $purchaseOrder->client->company_name],
             ['Quotation', $snapshot['quotation_number'] ?? ''],
             ['Project', $snapshot['project_name'] ?? ''],
+            ['Customer PO value', $purchaseOrder->po_value ?? ''],
+            ['GST percentage', $purchaseOrder->gst_percentage ?? ''],
+            ['GST included', $purchaseOrder->gst_included === null ? '' : ($purchaseOrder->gst_included ? 'Yes' : 'No')],
+            ['PO subtotal', $purchaseOrder->po_subtotal ?? ''],
+            ['PO GST amount', $purchaseOrder->po_gst_amount ?? ''],
+            ['PO total value', $purchaseOrder->po_total_value ?? ''],
             [],
             ['#', 'Item code', 'Item / specification', 'Description', 'Unit', 'Quantity', 'Rate', 'Amount'],
         ];
@@ -137,7 +146,8 @@ class PurchaseOrderController extends Controller
             $coordinate = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($columnIndex + 1).($rowIndex + 1);
             $sheet->setCellValueExplicit($coordinate, (string) ($value ?? ''), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
         }
-        $sheet->getStyle('A8:H8')->getFont()->setBold(true);
+        $headerRow = 14;
+        $sheet->getStyle('A'.$headerRow.':H'.$headerRow)->getFont()->setBold(true);
         for ($columnIndex = 1; $columnIndex <= \PhpOffice\PhpSpreadsheet\Cell\Coordinate::columnIndexFromString($sheet->getHighestColumn()); $columnIndex++) $sheet->getColumnDimensionByColumn($columnIndex)->setAutoSize(true);
         return response()->streamDownload(function () use ($spreadsheet): void {
             (new \PhpOffice\PhpSpreadsheet\Writer\Xls($spreadsheet))->save('php://output');
