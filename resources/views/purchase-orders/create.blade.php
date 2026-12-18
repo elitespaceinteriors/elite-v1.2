@@ -7,14 +7,17 @@
     </header>
     @php($poNumberInvalid = $errors->has('po_number'))
     @php($receivedDateInvalid = $errors->has('received_date'))
-    @php($attachmentInvalid = $errors->has('customer_attachment'))
+    @php($attachmentInvalid = $errors->has('customer_attachment') || $errors->has('attachment'))
     @if ($errors->any())
         <div role="alert" class="rounded-md border border-rose-300 bg-rose-50 p-3 text-sm text-rose-800">
             <p class="font-medium">Please correct these fields and submit again:</p>
             <ul class="mt-1 list-inside list-disc">
                 @if ($poNumberInvalid)<li><a class="underline" href="#po-number">Purchase Order Number: {{ $errors->first('po_number') }}</a></li>@endif
                 @if ($receivedDateInvalid)<li><a class="underline" href="#received-date">Purchase Order Date: {{ $errors->first('received_date') }}</a></li>@endif
-                @if ($attachmentInvalid)<li><a class="underline" href="#customer_attachment">Purchase Order Document: {{ $errors->first('customer_attachment') }}</a></li>@endif
+                @if ($errors->has('customer_attachment'))<li><a class="underline" href="#customer_attachment">Purchase Order Document: {{ $errors->first('customer_attachment') }}</a></li>@endif
+                @if ($errors->has('attachment'))<li><a class="underline" href="#customer_attachment">Purchase Order Document: {{ $errors->first('attachment') }}</a></li>@endif
+                @if ($errors->has('revision'))<li>Quotation: {{ $errors->first('revision') }}</li>@endif
+                @if ($errors->has('status'))<li>Purchase Order: {{ $errors->first('status') }}</li>@endif
             </ul>
         </div>
     @endif

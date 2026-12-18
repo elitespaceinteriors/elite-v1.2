@@ -209,3 +209,9 @@
 - **Decision:** When a user commits a quotation with a changed category for a linked MBOQ item, update the active master item's category through the audited catalog service. Require `mboq.items.update`; retain the quotation's historical item-code snapshot and store the selected category name/description in the quotation. For draft or returned quotations edited in place, apply the same synchronization on save. Approved quotation edits stage category IDs in the revision draft and apply them only when that draft is committed.
 - **Reason:** The quotation editor's category selector was changing only the quotation payload, leaving the linked MBOQ item's category unchanged. Applying the catalog permission and service preserves authorization, item-code generation, and audit history.
 - **State:** Implemented locally; PHP syntax checks and `git diff --check` passed. Automated tests and live data/browser verification were not run; no production data was modified.
+
+## D-026 — PO recording eligibility follows quotation approval
+
+- **Decision:** Allow recording a customer PO against an internally approved quotation revision, subject to the latest-approved-revision check and the configured approved-rate policy. Do not require the legacy commercial statuses `Submitted` or `Negotiating`, which the current quotation approval workflow does not set.
+- **Reason:** The current quotation page exposes PO recording for approved quotations, while its service previously rejected those quotations because it relied on dormant status transitions.
+- **State:** Implemented locally. Automated tests and live browser submission were not run; no production database or deployment was used.

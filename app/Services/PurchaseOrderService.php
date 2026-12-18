@@ -27,19 +27,19 @@ final class PurchaseOrderService
         $this->access->assertMayModifyRevision($user, $revision);
         $number = $this->normalizeNumber($poNumber);
         if ($number === '') throw ValidationException::withMessages(['po_number' => 'Enter a customer purchase-order number.']);
-        if ($revision->review_status !== 'approved' || ! in_array($revision->commercial_status, ['Submitted', 'Negotiating'], true)) {
-            throw ValidationException::withMessages(['revision' => 'Record a PO only against an internally approved quotation revision that was issued to the client.']);
+        if ($revision->review_status !== 'approved') {
+            throw ValidationException::withMessages(['revision' => 'Record a PO only against an internally approved quotation revision.']);
         }
         if ($revision->has_unapproved_rates && (bool) app(SettingsService::class)->get('commercial.require_approved_rates_for_issue')) {
             throw ValidationException::withMessages(['revision' => 'This commercial policy requires approved rates before a PO can be recorded.']);
         }
         if (! $attachment || $attachment->getSize() > 10 * 1024 * 1024 || ! in_array($attachment->getMimeType(), ['application/pdf', 'image/jpeg', 'image/png'], true)) {
-            throw ValidationException::withMessages(['attachment' => 'Attach a PDF, JPEG, or PNG copy of the customer-issued PO.']);
+            throw ValidationException::withMessages(['customer_attachment' => 'Attach a PDF, JPEG, or PNG copy of the customer-issued PO.']);
         }
 
         $extension = $attachment ? match ($attachment->getMimeType()) {
             'application/pdf' => 'pdf', 'image/jpeg' => 'jpg', 'image/png' => 'png',
-            default => throw ValidationException::withMessages(['attachment' => 'Unsupported customer PO attachment type.']),
+            default => throw ValidationException::withMessages(['customer_attachment' => 'Unsupported customer PO attachment type.']),
         } : null;
         $path = $attachment ? 'private/customer-pos/'.now()->format('Y/m').'/'.bin2hex(random_bytes(16)).'.'.$extension : null;
         try {
@@ -50,8 +50,8 @@ final class PurchaseOrderService
                 $lockedRevision = QuotationRevision::query()->lockForUpdate()->findOrFail($revision->id);
                 $this->access->assertMayView($user, $lockedRevision);
                 $this->access->assertMayModifyRevision($user, $lockedRevision);
-                if ($lockedRevision->review_status !== 'approved' || ! in_array($lockedRevision->commercial_status, ['Submitted', 'Negotiating'], true)) {
-                    throw ValidationException::withMessages(['revision' => 'This quotation is no longer available for PO recording.']);
+                if ($lockedRevision->review_status !== 'approved') {
+                    throw ValidationException::withMessages(['revision' => 'This quotation is no longer approved for PO recording.']);
                 }
                 $latestApproved = $lockedRevision->family()->firstOrFail()->revisions()->where('review_status', 'approved')->orderByDesc('revision_number')->value('id');
                 if ((int) $latestApproved !== (int) $lockedRevision->id) throw ValidationException::withMessages(['revision' => 'Record the PO against the latest approved quotation revision.']);
