@@ -27,7 +27,8 @@ class PermissionRoleSeeder extends Seeder
             $role = Role::query()->firstOrCreate(['slug' => $attributes['slug']], $attributes + ['description' => 'Initial configurable role.']);
 
             if ($role->is_super_admin) {
-                $role->permissions()->syncWithoutDetaching(Permission::query()->pluck('id'));
+                $granularPoKeys = ['add_po_details', 'view_po_details', 'edit_po_details', 'submit_po_for_approval', 'approve_po', 'reject_po', 'return_po_for_correction', 'self_approve_po', 'manage_po_settings'];
+                $role->permissions()->syncWithoutDetaching(Permission::query()->whereNotIn('key', $granularPoKeys)->pluck('id'));
             }
         }
     }

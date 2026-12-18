@@ -20,22 +20,23 @@ final class ModuleManager extends Component
 
     public function mount(ModuleConfigurationService $configuration): void
     {
-        Gate::authorize('administration.system.manage');
-        $this->selectedModuleKey = array_key_first($configuration->catalog());
+        Gate::authorize('module-configuration.manage');
+        $this->selectedModuleKey = auth()->user()->hasPermission('administration.system.manage')
+            ? array_key_first($configuration->catalog()) : 'purchase_orders';
         $this->loadSelected($configuration);
     }
 
     public function selectModule(string $key, ModuleConfigurationService $configuration): void
     {
-        Gate::authorize('administration.system.manage');
-        abort_unless(array_key_exists($key, $configuration->catalog()), 404);
         $this->selectedModuleKey = $key;
+        $this->authorizeSelectedModule();
+        abort_unless(array_key_exists($key, $configuration->catalog()), 404);
         $this->loadSelected($configuration);
     }
 
     public function addField(): void
     {
-        Gate::authorize('administration.system.manage');
+        $this->authorizeSelectedModule();
         abort_unless(in_array($this->selectedModuleKey, ['mboq_items', 'clients', 'quotations'], true), 403);
         $validated = $this->validate([
             'newFieldLabel' => ['required', 'string', 'min:2', 'max:120'],
@@ -63,7 +64,7 @@ final class ModuleManager extends Component
 
     public function removeField(int $index): void
     {
-        Gate::authorize('administration.system.manage');
+        $this->authorizeSelectedModule();
         abort_unless(in_array($this->selectedModuleKey, ['mboq_items', 'clients', 'quotations'], true), 403);
         abort_unless(isset($this->form['custom_fields'][$index]), 404);
         array_splice($this->form['custom_fields'], $index, 1);
@@ -71,7 +72,7 @@ final class ModuleManager extends Component
 
     public function save(ModuleConfigurationService $configuration): void
     {
-        Gate::authorize('administration.system.manage');
+        $this->authorizeSelectedModule();
         abort_unless(is_string($this->selectedModuleKey) && array_key_exists($this->selectedModuleKey, $configuration->catalog()), 404);
         $validated = $this->validate([
             'form.label' => ['required', 'string', 'min:2', 'max:120'],
@@ -121,8 +122,12 @@ final class ModuleManager extends Component
 
     public function render(ModuleConfigurationService $configuration): mixed
     {
-        Gate::authorize('administration.system.manage');
-        return view('livewire.module-manager', ['modules' => $configuration->catalog()])
+        Gate::authorize('module-configuration.manage');
+        $modules = $configuration->catalog();
+        if (! auth()->user()->hasPermission('administration.system.manage')) {
+            $modules = array_intersect_key($modules, ['purchase_orders' => true]);
+        }
+        return view('livewire.module-manager', ['modules' => $modules])
             ->layout('components.layouts.app', ['title' => 'Modules']);
     }
 
@@ -152,5 +157,14 @@ final class ModuleManager extends Component
                 'order' => (int) ($field['order'] ?? 100), 'options_text' => implode("\n", $field['options'] ?? []),
             ], $fields)),
         ];
+    }
+
+    private function authorizeSelectedModule(): void
+    {
+        if ($this->selectedModuleKey === 'purchase_orders') {
+            abort_unless(auth()->user()->hasPermission('manage_po_settings') || auth()->user()->hasPermission('administration.system.manage'), 403);
+            return;
+        }
+        Gate::authorize('administration.system.manage');
     }
 }

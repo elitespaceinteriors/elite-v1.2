@@ -62,5 +62,6 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('administration.users-or-permissions.manage', fn (User $user): bool => $user->hasPermission('administration.users.manage') || $user->hasPermission('administration.permissions.manage'));
         Gate::define('administration.data.manage', fn (User $user): bool => $user->hasPermission('data.import') || $user->hasPermission('data.export'));
         Gate::define('mboq.catalog_reference.access', fn (User $user): bool => $user->hasPermission('mboq.catalog_reference.view') || $user->hasPermission('administration.system.manage'));
+        Gate::define('module-configuration.manage', fn (User $user): bool => $user->hasPermission('administration.system.manage') || $user->hasPermission('manage_po_settings'));
     }
 }

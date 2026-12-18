@@ -30,4 +30,5 @@ class QuotationRevision extends Model
     public function lines(): HasMany { return $this->hasMany(QuotationLine::class)->orderBy('display_order'); }
     public function customColumns(): HasMany { return $this->hasMany(QuotationCustomColumn::class)->orderBy('display_order'); }
     public function history(): HasMany { return $this->hasMany(QuotationStatusHistory::class); }
+    public function purchaseOrders(): HasMany { return $this->hasMany(PurchaseOrder::class, 'quotation_revision_id'); }
 }

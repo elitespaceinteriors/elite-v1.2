@@ -150,7 +150,11 @@ final class ModuleConfigurationService
     /** @param array<string, mixed> $changes */
     public function update(string $module, array $changes): void
     {
-        Gate::authorize('administration.system.manage');
+        if ($module === 'purchase_orders') {
+            abort_unless(auth()->user()?->hasPermission('manage_po_settings') || auth()->user()?->hasPermission('administration.system.manage'), 403);
+        } else {
+            Gate::authorize('administration.system.manage');
+        }
         $catalog = self::MODULES[$module] ?? abort(404);
         Validator::make($changes, [
             'label' => ['required', 'string', 'min:2', 'max:120'],

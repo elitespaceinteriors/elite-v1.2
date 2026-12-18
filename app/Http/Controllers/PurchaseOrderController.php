@@ -11,13 +11,27 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use App\Services\ModuleConfigurationService;
 use Symfony\Component\HttpFoundation\Response;
 
 class PurchaseOrderController extends Controller
 {
+    public function create(QuotationRevision $revision, QuotationAccessService $access, ModuleConfigurationService $modules): Response
+    {
+        abort_unless($modules->isEnabled('purchase_orders'), 404);
+        abort_unless(auth()->user()->hasPermission('add_po_details'), 403);
+        $access->assertMayView(auth()->user(), $revision);
+        $access->assertMayModifyRevision(auth()->user(), $revision);
+        abort_unless($revision->review_status === 'approved' && ! $revision->purchaseOrders()->exists(), 409);
+        $revision->load('family');
+        return response()->view('purchase-orders.create', ['revision' => $revision]);
+    }
+
     public function index(Request $request): Response
     {
         $user = auth()->user();
+        abort_unless($user->hasPermission('view_po_details') || $user->hasPermission('purchase_orders.view'), 403);
+        abort_unless(app(ModuleConfigurationService::class)->isEnabled('purchase_orders'), 404);
         $query = PurchaseOrder::query()->with(['client', 'revision.family', 'recorder']);
         if (! $user->hasPermission('quotations.view_all')) {
             if (! $user->hasPermission('quotations.view_own')) $query->whereRaw('1 = 0');
@@ -39,10 +53,19 @@ class PurchaseOrderController extends Controller
         $data = $request->validate([
             'po_number' => ['required', 'string', 'max:100'],
             'received_date' => ['required', 'date'],
-            'customer_attachment' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
+            'customer_attachment' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
         ]);
         $purchaseOrder = $orders->record(auth()->user(), $revision, $data['po_number'], $data['received_date'], $request->file('customer_attachment'));
         return redirect()->route('purchase-orders.show', $purchaseOrder)->with('status', 'Customer PO recorded against the selected quotation revision.');
+    }
+
+    public function transition(Request $request, PurchaseOrder $purchaseOrder, string $action, PurchaseOrderService $orders): RedirectResponse
+    {
+        abort_unless(in_array($action, ['submit', 'approve', 'reject', 'return'], true), 404);
+        $data = $request->validate(['note' => [$action === 'reject' || $action === 'return' ? 'required' : 'nullable', 'string', 'max:2000']]);
+        $this->authorizeView($purchaseOrder);
+        $orders->transition(auth()->user(), $purchaseOrder, $action, $data['note'] ?? null);
+        return back()->with('status', 'Purchase order '.match ($action) { 'submit' => 'submitted for approval.', 'approve' => 'approved.', 'reject' => 'rejected.', 'return' => 'returned for correction.' });
     }
 
     public function show(PurchaseOrder $purchaseOrder): Response
@@ -59,9 +82,20 @@ class PurchaseOrderController extends Controller
         return back()->with('status', 'PO amendment recorded.');
     }
 
+    public function updateDetails(Request $request, PurchaseOrder $purchaseOrder, PurchaseOrderService $orders): RedirectResponse
+    {
+        $data = $request->validate([
+            'po_number' => ['required', 'string', 'max:100'],
+            'received_date' => ['required', 'date'],
+            'customer_attachment' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
+        ]);
+        $orders->updateDetails(auth()->user(), $purchaseOrder, $data, $request->file('customer_attachment'));
+        return back()->with('status', 'PO details updated.');
+    }
+
     public function pdf(PurchaseOrder $purchaseOrder): Response
     {
-        abort_unless(auth()->user()->hasPermission('purchase_orders.download'), 403);
+        abort_unless(auth()->user()->hasPermission('purchase_orders.download') || auth()->user()->hasPermission('view_po_details'), 403);
         $this->authorizeView($purchaseOrder);
         $purchaseOrder->load(['revision.family']);
         $pdf = Pdf::loadView('purchase-orders.pdf', ['purchaseOrder' => $purchaseOrder])->setPaper('a4', 'portrait');
@@ -72,7 +106,7 @@ class PurchaseOrderController extends Controller
 
     public function download(PurchaseOrder $purchaseOrder, string $format): Response
     {
-        abort_unless(auth()->user()->hasPermission('purchase_orders.download'), 403);
+        abort_unless(auth()->user()->hasPermission('purchase_orders.download') || auth()->user()->hasPermission('view_po_details'), 403);
         $this->authorizeView($purchaseOrder);
         abort_unless(in_array($format, ['pdf', 'xls'], true), 404);
         if ($format === 'pdf') return $this->pdf($purchaseOrder);
@@ -110,7 +144,7 @@ class PurchaseOrderController extends Controller
 
     public function customerAttachment(PurchaseOrder $purchaseOrder): Response
     {
-        abort_unless(auth()->user()->hasPermission('purchase_orders.download'), 403);
+        abort_unless(auth()->user()->hasPermission('purchase_orders.download') || auth()->user()->hasPermission('view_po_details'), 403);
         $this->authorizeView($purchaseOrder);
         abort_unless($purchaseOrder->customer_attachment_path && Storage::disk('local')->exists($purchaseOrder->customer_attachment_path), 404);
         if (class_exists(\App\Services\AuditLogger::class)) app(\App\Services\AuditLogger::class)->record('purchase_order.customer_attachment_downloaded', $purchaseOrder, [], [], ['format' => 'customer-original']);
@@ -119,7 +153,8 @@ class PurchaseOrderController extends Controller
 
     private function authorizeView(PurchaseOrder $purchaseOrder): void
     {
-        abort_unless(auth()->user()->hasPermission('purchase_orders.view'), 403);
+        abort_unless(auth()->user()->hasPermission('view_po_details') || auth()->user()->hasPermission('purchase_orders.view'), 403);
+        abort_unless(app(ModuleConfigurationService::class)->isEnabled('purchase_orders'), 404);
         $canSeeQuote = auth()->user()->hasPermission('quotations.view_all')
             || (auth()->user()->hasPermission('quotations.view_own') && (int) $purchaseOrder->revision->prepared_by === (int) auth()->id());
         abort_unless($canSeeQuote, 403);

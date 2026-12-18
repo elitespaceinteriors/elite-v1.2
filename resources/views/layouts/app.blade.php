@@ -40,7 +40,7 @@
                     @can('administration.users.manage') <a x-show="menuLinkMatches($el)" class="nav-sub {{ request()->routeIs('admin.users') ? 'is-active' : '' }}" href="{{ route('admin.users') }}">Users & permissions</a>@endcan
                     @can('administration.roles.manage') <a x-show="menuLinkMatches($el)" class="nav-sub {{ request()->routeIs('admin.roles') ? 'is-active' : '' }}" href="{{ route('admin.roles') }}">Roles</a>@endcan
                     @can('administration.system.manage') <a x-show="menuLinkMatches($el)" class="nav-sub" href="{{ route('admin.settings') }}">System settings</a>@endcan
-                    @can('administration.system.manage') <a x-show="menuLinkMatches($el)" class="nav-sub {{ request()->routeIs('admin.modules') ? 'is-active' : '' }}" href="{{ route('admin.modules') }}">Modules</a>@endcan
+                    @if(auth()->user()->can('administration.system.manage') || auth()->user()->can('manage_po_settings')) <a x-show="menuLinkMatches($el)" class="nav-sub {{ request()->routeIs('admin.modules') ? 'is-active' : '' }}" href="{{ route('admin.modules') }}">Modules</a>@endif
                 </details>
             @endif
             @if(config('app.ui_showcase_enabled') && auth()->user()->can('administration.system.manage'))

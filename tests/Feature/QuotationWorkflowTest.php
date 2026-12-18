@@ -11,6 +11,7 @@ use App\Models\QuotationFamily;
 use App\Models\QuotationRevision;
 use App\Models\PurchaseOrder;
 use App\Models\Role;
+use App\Models\Permission;
 use App\Models\User;
 use App\Services\QuotationAccessService;
 use App\Services\QuotationDraftService;
@@ -22,6 +23,7 @@ use Brick\Math\BigDecimal;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Http\UploadedFile;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -627,6 +629,10 @@ class QuotationWorkflowTest extends TestCase
             ->assertOk()->assertSee('Waiting for Approval');
 
         $approved = $this->workflow->approve($reviewer, $resubmitted->fresh(), 'Corrected and approved.');
+        app(\App\Services\ModuleConfigurationService::class)->update('purchase_orders', [
+            'label' => 'Purchase Orders', 'description' => 'Disabled for legacy workflow assertion.', 'is_enabled' => false,
+            'custom_fields' => [], 'field_settings' => [],
+        ]);
         $this->actingAs($this->creator);
         $this->workflow->markPoReceived($this->creator, $approved);
         self::assertSame('po_received', $approved->fresh()->review_status);
@@ -666,14 +672,18 @@ class QuotationWorkflowTest extends TestCase
         $this->workflow->submitForReview($this->creator, $revision);
         $revision = $this->workflow->approve($reviewer, $revision, 'Reviewed synthetic quote.');
         $revision = $this->workflow->changeCommercialStatus($reviewer, $revision, 'Submitted', null);
+        $reviewer->roles()->firstOrFail()->permissions()->syncWithoutDetaching([Permission::query()->where('key', 'add_po_details')->value('id')]);
+        app(\App\Auth\PermissionResolver::class)->forget();
         $service = app(PurchaseOrderService::class);
-        $po = $service->record($reviewer, $revision, '  po  2026-01 ', now()->toDateString());
+        $po = $service->record($reviewer, $revision, '  po  2026-01 ', now()->toDateString(), UploadedFile::fake()->create('customer-po.pdf', 20, 'application/pdf'));
 
         self::assertSame($revision->id, $po->quotation_revision_id);
         self::assertSame('PO 2026-01', $po->normalized_po_number);
         self::assertSame($revision->family->quotation_number.'-R0', $po->commercial_snapshot['quotation_number']);
         self::assertTrue(BigDecimal::of((string) $po->commercial_snapshot['grand_total'])->isEqualTo('118'));
         self::assertSame('PO Received', $revision->fresh()->commercial_status);
+        self::assertSame('po_received', $revision->fresh()->review_status);
+        self::assertSame('draft', $po->status);
 
         // A stale browser payload cannot reopen the quote after the PO transaction.
         try {
@@ -682,6 +692,25 @@ class QuotationWorkflowTest extends TestCase
         } catch (ValidationException) {
             self::assertSame('PO Received', $revision->fresh()->commercial_status);
         }
+
+        $reviewer->roles()->firstOrFail()->permissions()->syncWithoutDetaching([
+            Permission::query()->where('key', 'submit_po_for_approval')->value('id'),
+            Permission::query()->where('key', 'approve_po')->value('id'),
+        ]);
+        app(\App\Auth\PermissionResolver::class)->forget();
+        $po = $service->transition($reviewer, $po, 'submit');
+        self::assertSame('submitted', $po->status);
+        try {
+            $service->transition($reviewer, $po, 'approve');
+            self::fail('A PO submitter cannot approve their own PO without explicit self-approval permission.');
+        } catch (\Illuminate\Auth\Access\AuthorizationException) {
+            self::assertSame('submitted', $po->fresh()->status);
+        }
+        $approver = $this->makeUser(Role::query()->where('slug', 'super-administrator')->firstOrFail());
+        $approver->roles()->firstOrFail()->permissions()->syncWithoutDetaching([Permission::query()->where('key', 'approve_po')->value('id')]);
+        app(\App\Auth\PermissionResolver::class)->forget();
+        $po = $service->transition($approver, $po, 'approve');
+        self::assertSame('approved', $po->status);
 
         $amendment = $service->amend($reviewer, $po, ['po_number' => 'PO-2026-01-A', 'received_date' => now()->toDateString()], 'Customer provided a corrected PO number.');
         self::assertSame('PO 2026-01', $amendment->before_snapshot['normalized_po_number']);

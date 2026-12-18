@@ -29,6 +29,7 @@ class QuotationController extends Controller
     {
         $request->validate(['status' => ['nullable', 'in:draft,submitted,approved,returned,waiting_for_approval,po_received'], 'q' => ['nullable', 'string', 'max:200']]);
         $user = auth()->user();
+        $poModuleEnabled = app(\App\Services\ModuleConfigurationService::class)->isEnabled('purchase_orders');
         $hasShareTable = Schema::hasTable('quotation_family_members');
         abort_unless($user->hasPermission('quotations.view_all') || $user->hasPermission('quotations.view_own') || $user->hasPermission('quotations.edit_own')
             || $user->hasPermission('quotations.review') || $user->hasPermission('quotations.approve')
@@ -88,9 +89,11 @@ class QuotationController extends Controller
             'canEditRevision' => $access->mayEditRevision($user, $revision),
             'canReviewQuotation' => $user->hasPermission('quotations.review') || $user->hasPermission('quotations.approve'),
             'canMarkPoReceived' => $revision->review_status === 'approved'
-                && ((int) $revision->family->created_by === (int) $user->id
+                && ($poModuleEnabled
+                    ? ($user->hasPermission('add_po_details') && ! $revision->purchaseOrders()->exists())
+                    : ((int) $revision->family->created_by === (int) $user->id
                     || ((int) $revision->reviewed_by === (int) $user->id
-                        && ($user->hasPermission('quotations.review') || $user->hasPermission('quotations.approve')))),
+                        && ($user->hasPermission('quotations.review') || $user->hasPermission('quotations.approve'))))),
             'hasViewOnlyShare' => $revision->family->members->contains(fn ($member) => (int) $member->user_id === (int) $user->id && $member->access_level === 'view'),
             'teamMembers' => $canManageMembers ? User::query()->where('status', 'active')
                 ->whereNotIn('id', array_values(array_unique([$user->id, (int) $revision->family->created_by])))
@@ -235,8 +238,12 @@ class QuotationController extends Controller
         return back()->with('status', 'Quotation returned for correction.');
     }
 
-    public function markPoReceived(QuotationRevision $revision, QuotationWorkflowService $workflow): RedirectResponse
+    public function markPoReceived(QuotationRevision $revision, QuotationWorkflowService $workflow, \App\Services\ModuleConfigurationService $modules): RedirectResponse
     {
+        if ($modules->isEnabled('purchase_orders')) {
+            abort_unless(auth()->user()->hasPermission('add_po_details'), 403);
+            return redirect()->route('quotations.purchase-orders.create', $revision);
+        }
         $workflow->markPoReceived(auth()->user(), $revision);
         return back()->with('status', 'Quotation status updated to PO Received.');
     }

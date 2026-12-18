@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Throwable;
+use App\Services\ModuleConfigurationService;
 
 final class PurchaseOrderService
 {
@@ -20,8 +21,10 @@ final class PurchaseOrderService
 
     public function record(User $user, QuotationRevision $revision, string $poNumber, string $receivedDate, ?UploadedFile $attachment = null): PurchaseOrder
     {
-        if (! $user->hasPermission('purchase_orders.create')) throw new AuthorizationException('You may not record purchase orders.');
+        abort_unless(app(ModuleConfigurationService::class)->isEnabled('purchase_orders'), 404);
+        if (! $user->hasPermission('add_po_details')) throw new AuthorizationException('You may not record purchase orders.');
         $this->access->assertMayView($user, $revision);
+        $this->access->assertMayModifyRevision($user, $revision);
         $number = $this->normalizeNumber($poNumber);
         if ($number === '') throw ValidationException::withMessages(['po_number' => 'Enter a customer purchase-order number.']);
         if ($revision->review_status !== 'approved' || ! in_array($revision->commercial_status, ['Submitted', 'Negotiating'], true)) {
@@ -30,7 +33,7 @@ final class PurchaseOrderService
         if ($revision->has_unapproved_rates && (bool) app(SettingsService::class)->get('commercial.require_approved_rates_for_issue')) {
             throw ValidationException::withMessages(['revision' => 'This commercial policy requires approved rates before a PO can be recorded.']);
         }
-        if ($attachment && ($attachment->getSize() > 10 * 1024 * 1024 || ! in_array($attachment->getMimeType(), ['application/pdf', 'image/jpeg', 'image/png'], true))) {
+        if (! $attachment || $attachment->getSize() > 10 * 1024 * 1024 || ! in_array($attachment->getMimeType(), ['application/pdf', 'image/jpeg', 'image/png'], true)) {
             throw ValidationException::withMessages(['attachment' => 'Attach a PDF, JPEG, or PNG copy of the customer-issued PO.']);
         }
 
@@ -43,12 +46,15 @@ final class PurchaseOrderService
             if ($attachment && $path && ! Storage::disk('local')->put($path, file_get_contents($attachment->getRealPath()))) {
                 throw ValidationException::withMessages(['attachment' => 'The customer PO attachment could not be stored.']);
             }
-            return DB::transaction(function () use ($user, $revision, $number, $poNumber, $receivedDate, $path): PurchaseOrder {
+            return DB::transaction(function () use ($user, $revision, $number, $poNumber, $receivedDate, $path, $attachment): PurchaseOrder {
                 $lockedRevision = QuotationRevision::query()->lockForUpdate()->findOrFail($revision->id);
                 $this->access->assertMayView($user, $lockedRevision);
+                $this->access->assertMayModifyRevision($user, $lockedRevision);
                 if ($lockedRevision->review_status !== 'approved' || ! in_array($lockedRevision->commercial_status, ['Submitted', 'Negotiating'], true)) {
                     throw ValidationException::withMessages(['revision' => 'This quotation is no longer available for PO recording.']);
                 }
+                $latestApproved = $lockedRevision->family()->firstOrFail()->revisions()->where('review_status', 'approved')->orderByDesc('revision_number')->value('id');
+                if ((int) $latestApproved !== (int) $lockedRevision->id) throw ValidationException::withMessages(['revision' => 'Record the PO against the latest approved quotation revision.']);
                 if (PurchaseOrder::query()->where('client_id', $lockedRevision->client_id)->where('normalized_po_number', $number)->exists()) {
                     throw ValidationException::withMessages(['po_number' => 'This client already has a purchase order with that number.']);
                 }
@@ -61,14 +67,22 @@ final class PurchaseOrderService
                     'received_date' => $receivedDate,
                     'recorded_by' => $user->id,
                     'customer_attachment_path' => $path,
+                    'customer_attachment_name' => $attachment?->getClientOriginalName(),
+                    'customer_attachment_mime' => $attachment?->getMimeType(),
+                    'customer_attachment_size' => $attachment?->getSize(),
+                    'uploaded_at' => now(),
+                    'status' => 'draft',
                     'commercial_snapshot' => $snapshot,
                 ]);
 
                 $from = $lockedRevision->commercial_status;
                 $lockedRevision->commercial_status = 'PO Received';
+                $lockedRevision->review_status = 'po_received';
                 $lockedRevision->save();
                 $lockedRevision->history()->create(['status_type' => 'commercial', 'from_status' => $from, 'to_status' => 'PO Received', 'changed_by' => $user->id, 'remark' => 'Customer PO recorded: '.trim($poNumber)]);
+                $lockedRevision->history()->create(['status_type' => 'review', 'from_status' => 'approved', 'to_status' => 'po_received', 'changed_by' => $user->id, 'remark' => 'Customer PO details recorded.']);
                 $this->audit('purchase_order.recorded', $po, [], ['po_number' => $number, 'quotation_revision_id' => $lockedRevision->id]);
+                $this->audit('purchase_order.document_uploaded', $po, [], ['filename' => $po->customer_attachment_name, 'mime' => $po->customer_attachment_mime, 'size' => $po->customer_attachment_size]);
                 return $po;
             });
         } catch (QueryException $exception) {
@@ -77,6 +91,94 @@ final class PurchaseOrderService
                 throw ValidationException::withMessages(['po_number' => 'This customer PO number has already been recorded.']);
             }
             throw $exception;
+        } catch (Throwable $exception) {
+            if ($path) Storage::disk('local')->delete($path);
+            throw $exception;
+        }
+    }
+
+    public function transition(User $user, PurchaseOrder $purchaseOrder, string $action, ?string $note = null): PurchaseOrder
+    {
+        abort_unless(app(ModuleConfigurationService::class)->isEnabled('purchase_orders'), 404);
+        $permission = match ($action) {
+            'submit' => 'submit_po_for_approval', 'approve' => 'approve_po', 'reject' => 'reject_po', 'return' => 'return_po_for_correction',
+            default => throw new \InvalidArgumentException('Unknown purchase order action.'),
+        };
+        if (! $user->hasPermission($permission)) throw new AuthorizationException('You may not perform this purchase-order action.');
+        $this->access->assertMayView($user, $purchaseOrder->revision);
+        if (in_array($action, ['reject', 'return'], true) && trim((string) $note) === '') throw ValidationException::withMessages(['note' => 'Enter a reason for this decision.']);
+
+        return DB::transaction(function () use ($user, $purchaseOrder, $action, $note, $permission): PurchaseOrder {
+            $po = PurchaseOrder::query()->lockForUpdate()->findOrFail($purchaseOrder->id);
+            $this->access->assertMayView($user, $po->revision);
+            if ($action === 'submit') {
+                if (! in_array($po->status, ['draft', 'returned'], true)) throw ValidationException::withMessages(['status' => 'Only a draft or returned PO can be submitted.']);
+                $from = $po->status;
+                $po->status = 'submitted';
+                $po->submitted_by = $user->id;
+                $po->submitted_at = now();
+                $po->decided_by = null;
+                $po->decided_at = null;
+                $po->decision_note = null;
+            } else {
+                if ($po->status !== 'submitted') throw ValidationException::withMessages(['status' => 'Only a submitted PO can receive a decision.']);
+                if ($action === 'approve' && ((int) $po->recorded_by === (int) $user->id || (int) $po->submitted_by === (int) $user->id) && ! $user->hasPermission('self_approve_po')) {
+                    throw new AuthorizationException('You cannot approve a PO you created or submitted without self-approval permission.');
+                }
+                $from = $po->status;
+                $po->status = match ($action) { 'approve' => 'approved', 'reject' => 'rejected', 'return' => 'returned' };
+                $po->decided_by = $user->id;
+                $po->decided_at = now();
+                $po->decision_note = trim((string) $note) ?: null;
+            }
+            $po->save();
+            $this->audit('purchase_order.'.$action, $po, ['status' => $from], ['status' => $po->status, 'note' => $po->decision_note, 'permission' => $permission]);
+            return $po->refresh();
+        });
+    }
+
+    /** @param array{po_number:string,received_date:string} $changes */
+    public function updateDetails(User $user, PurchaseOrder $purchaseOrder, array $changes, ?UploadedFile $attachment = null): PurchaseOrder
+    {
+        abort_unless(app(ModuleConfigurationService::class)->isEnabled('purchase_orders'), 404);
+        if (! $user->hasPermission('edit_po_details')) throw new AuthorizationException('You may not edit PO details.');
+        $this->access->assertMayView($user, $purchaseOrder->revision);
+        $this->access->assertMayModifyRevision($user, $purchaseOrder->revision);
+        $number = $this->normalizeNumber($changes['po_number']);
+        if ($number === '') throw ValidationException::withMessages(['po_number' => 'Enter a customer purchase-order number.']);
+        if ($attachment && ($attachment->getSize() > 10 * 1024 * 1024 || ! in_array($attachment->getMimeType(), ['application/pdf', 'image/jpeg', 'image/png'], true))) throw ValidationException::withMessages(['customer_attachment' => 'Attach a PDF, JPEG, or PNG copy of the customer-issued PO.']);
+        $path = null;
+        if ($attachment) {
+            $extension = match ($attachment->getMimeType()) { 'application/pdf' => 'pdf', 'image/jpeg' => 'jpg', 'image/png' => 'png' };
+            $path = 'private/customer-pos/'.now()->format('Y/m').'/'.bin2hex(random_bytes(16)).'.'.$extension;
+            if (! Storage::disk('local')->put($path, file_get_contents($attachment->getRealPath()))) throw ValidationException::withMessages(['customer_attachment' => 'The customer PO attachment could not be stored.']);
+        }
+        $oldPath = null;
+        try {
+            $updated = DB::transaction(function () use ($user, $purchaseOrder, $changes, $number, $attachment, $path, &$oldPath): PurchaseOrder {
+                $po = PurchaseOrder::query()->lockForUpdate()->findOrFail($purchaseOrder->id);
+                $this->access->assertMayView($user, $po->revision);
+                $this->access->assertMayModifyRevision($user, $po->revision);
+                if (! in_array($po->status, ['draft', 'returned'], true)) throw ValidationException::withMessages(['status' => 'PO details cannot be changed after submission.']);
+                if (PurchaseOrder::query()->where('client_id', $po->client_id)->where('normalized_po_number', $number)->where('id', '!=', $po->id)->exists()) throw ValidationException::withMessages(['po_number' => 'This client already has a purchase order with that number.']);
+                $before = ['po_number' => $po->po_number, 'received_date' => $po->received_date->format('Y-m-d'), 'attachment' => $po->customer_attachment_name];
+                $po->po_number = trim($changes['po_number']);
+                $po->normalized_po_number = $number;
+                $po->received_date = $changes['received_date'];
+                if ($attachment && $path) {
+                    $oldPath = $po->customer_attachment_path;
+                    $po->customer_attachment_path = $path;
+                    $po->customer_attachment_name = $attachment->getClientOriginalName();
+                    $po->customer_attachment_mime = $attachment->getMimeType();
+                    $po->customer_attachment_size = $attachment->getSize();
+                    $po->uploaded_at = now();
+                }
+                $po->save();
+                $this->audit($attachment ? 'purchase_order.document_replaced' : 'purchase_order.details_updated', $po, $before, ['po_number' => $po->po_number, 'received_date' => $po->received_date->format('Y-m-d'), 'attachment' => $po->customer_attachment_name]);
+                return $po->refresh();
+            });
+            if ($oldPath) Storage::disk('local')->delete($oldPath);
+            return $updated;
         } catch (Throwable $exception) {
             if ($path) Storage::disk('local')->delete($path);
             throw $exception;

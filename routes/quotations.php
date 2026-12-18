@@ -16,6 +16,7 @@ Route::middleware(['auth', 'approved'])->group(function (): void {
     Route::post('/quotations/{revision}/approve', [QuotationController::class, 'approve'])->whereNumber('revision')->name('quotations.approve');
     Route::post('/quotations/{revision}/return', [QuotationController::class, 'returnForCorrection'])->whereNumber('revision')->name('quotations.return');
     Route::post('/quotations/{revision}/po-received', [QuotationController::class, 'markPoReceived'])->whereNumber('revision')->name('quotations.po-received');
+    Route::get('/quotations/{revision}/record-purchase-order', [\App\Http\Controllers\PurchaseOrderController::class, 'create'])->whereNumber('revision')->name('quotations.purchase-orders.create');
     Route::post('/quotations/{revision}/revise', [QuotationController::class, 'revise'])->whereNumber('revision')->name('quotations.revise');
     Route::get('/quotations/{revision}/correct', [QuotationController::class, 'correctReturned'])->whereNumber('revision')->name('quotations.correct');
     Route::post('/quotations/{revision}/duplicate', [QuotationController::class, 'duplicate'])->whereNumber('revision')->name('quotations.duplicate');

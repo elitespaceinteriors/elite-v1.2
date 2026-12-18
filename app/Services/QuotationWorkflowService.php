@@ -406,6 +406,7 @@ final class QuotationWorkflowService
 
     public function markPoReceived(User $user, QuotationRevision $revision): QuotationRevision
     {
+        abort_if(app(ModuleConfigurationService::class)->isEnabled('purchase_orders'), 409, 'Record the customer PO details through the Purchase Orders module.');
         return DB::transaction(function () use ($user, $revision): QuotationRevision {
             $locked = QuotationRevision::query()->lockForUpdate()->findOrFail($revision->id);
             $this->access->assertMayView($user, $locked);
