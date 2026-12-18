@@ -29,7 +29,6 @@ class QuotationController extends Controller
     {
         $request->validate(['status' => ['nullable', 'in:draft,submitted,approved,returned,waiting_for_approval,po_received'], 'q' => ['nullable', 'string', 'max:200']]);
         $user = auth()->user();
-        $poModuleEnabled = app(\App\Services\ModuleConfigurationService::class)->isEnabled('purchase_orders');
         $hasShareTable = Schema::hasTable('quotation_family_members');
         abort_unless($user->hasPermission('quotations.view_all') || $user->hasPermission('quotations.view_own') || $user->hasPermission('quotations.edit_own')
             || $user->hasPermission('quotations.review') || $user->hasPermission('quotations.approve')
@@ -82,6 +81,7 @@ class QuotationController extends Controller
         if (Schema::hasTable('quotation_family_members')) $revision->family->setRelation('members', $revision->family->members()->with('user')->get());
         else $revision->family->setRelation('members', collect());
         $user = auth()->user();
+        $poModuleEnabled = app(\App\Services\ModuleConfigurationService::class)->isEnabled('purchase_orders');
         $canManageMembers = $access->mayManageMembers($user, (int) $revision->quotation_family_id);
         return response()->view('quotations.show', [
             'revision' => $revision,

@@ -4,7 +4,7 @@
 
 - **Decision:** Keep the existing persisted Purchase Orders module switch. When enabled, record required customer PO metadata and a private attachment against the latest approved quotation revision; create an initial draft PO and require a separate permission-controlled approval transition. When disabled, retain the legacy quotation status action. Use explicit PO permission keys and do not seed those granular permissions onto the super-administrator role.
 - **Reason:** Capture the customer PO without altering quotation snapshots, separate collection from approval, and support role or direct-user assignment through existing authorization.
-- **State:** Implemented locally with migration and synthetic workflow assertions updated. PHP syntax and diff checks passed. PHPUnit and authenticated browser verification remain unconfirmed because the local WAMP PHPUnit bootstrap fails to open `vendor/autoload.php` and the available browser tab is at sign-in. No production database, build, or deployment used.
+- **State:** Implemented locally with a migration and synthetic workflow assertions updated. PHP syntax, Blade caching, route discovery, the full migration sequence on in-memory SQLite, and diff checks passed. PHPUnit and authenticated browser verification remain unconfirmed because the local WAMP PHP runner reports `is_readable()` false for its bootstrap and the available browser tab is at sign-in. No production database, build, or deployment used.
 
 ## D-033 — Preserve new Livewire classes in production autoload maps
 
