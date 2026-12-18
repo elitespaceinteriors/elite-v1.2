@@ -23,7 +23,25 @@
     <form method="POST" enctype="multipart/form-data" action="{{ route('quotations.purchase-orders.store', $revision) }}" class="space-y-6 rounded-lg border border-slate-200 bg-white p-5 shadow-sm sm:p-6">@csrf
         <div class="grid gap-5 sm:grid-cols-2">
             <label class="block text-sm font-medium sm:col-span-2">Purchase Order Number <span class="text-rose-700">*</span><input id="po-number" name="po_number" required maxlength="100" value="{{ old('po_number') }}" aria-invalid="{{ $poNumberInvalid ? 'true' : 'false' }}" class="mt-1 block h-10 w-full rounded {{ $poNumberInvalid ? 'border-rose-500 ring-1 ring-rose-300' : 'border-slate-300' }}" placeholder="Enter customer PO number">@error('po_number')<span class="mt-1 block text-xs text-rose-700">{{ $message }}</span>@enderror</label>
-            <label class="block text-sm font-medium sm:col-span-2">Purchase Order Date <span class="text-rose-700">*</span><span class="mt-1 flex"><input id="received-date" type="text" name="received_date" required value="{{ old('received_date', now('Asia/Kolkata')->format('d/m/Y')) }}" class="block h-10 min-w-0 flex-1 rounded-l border-r-0 {{ $receivedDateInvalid ? 'border-rose-500 ring-1 ring-rose-300' : 'border-slate-300' }}" placeholder="DD/MM/YYYY" inputmode="numeric" autocomplete="off" maxlength="10" pattern="(0[1-9]|[12][0-9]|3[01])/(0[1-9]|1[0-2])/[0-9]{4}" aria-describedby="po-date-format" aria-invalid="{{ $receivedDateInvalid ? 'true' : 'false' }}"><button id="po-date-picker-trigger" type="button" class="ui-button inline-flex h-10 w-11 items-center justify-center rounded-r border border-slate-300 bg-white text-slate-600 hover:bg-slate-50" aria-label="Choose purchase order date" title="Choose date"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span></button></span><input id="po-date-picker" type="date" value="{{ now('Asia/Kolkata')->format('Y-m-d') }}" style="position:fixed;left:-10000px;top:0;width:1px;height:1px;opacity:0;pointer-events:none" tabindex="-1" aria-hidden="true"><span id="po-date-format" class="mt-1 block text-xs font-normal text-slate-500">Enter date as DD/MM/YYYY. Defaults to today (IST).</span>@error('received_date')<span class="mt-1 block text-xs text-rose-700">{{ $message }}</span>@enderror</label>
+            <div class="relative block text-sm font-medium sm:col-span-2">
+                <label for="received-date">Purchase Order Date <span class="text-rose-700">*</span></label>
+                <div class="mt-1 flex">
+                    <input id="received-date" type="text" name="received_date" required value="{{ old('received_date', now('Asia/Kolkata')->format('d/m/Y')) }}" class="block h-10 min-w-0 flex-1 rounded-l border-r-0 {{ $receivedDateInvalid ? 'border-rose-500 ring-1 ring-rose-300' : 'border-slate-300' }}" placeholder="DD/MM/YYYY" inputmode="numeric" autocomplete="off" maxlength="10" pattern="(0[1-9]|[12][0-9]|3[01])/(0[1-9]|1[0-2])/[0-9]{4}" aria-describedby="po-date-format" aria-invalid="{{ $receivedDateInvalid ? 'true' : 'false' }}">
+                    <button id="po-date-picker-trigger" type="button" class="ui-button inline-flex h-10 w-11 shrink-0 items-center justify-center rounded-r border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-brand" aria-label="Choose purchase order date" aria-haspopup="dialog" aria-expanded="false" aria-controls="po-date-calendar" title="Choose date"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span></button>
+                </div>
+                <div id="po-date-calendar" class="fixed z-[60] hidden rounded-lg border border-slate-200 bg-white p-3 text-slate-800 shadow-xl" style="width:min(18rem, calc(100vw - 2rem))" role="dialog" aria-label="Choose purchase order date" aria-modal="false">
+                    <div class="mb-2 flex items-center justify-between">
+                        <button type="button" data-calendar-shift="-1" class="ui-button inline-flex h-8 w-8 items-center justify-center rounded border border-slate-200 text-lg" aria-label="Previous month">‹</button>
+                        <h3 id="po-calendar-month" class="text-sm font-semibold"></h3>
+                        <button type="button" data-calendar-shift="1" class="ui-button inline-flex h-8 w-8 items-center justify-center rounded border border-slate-200 text-lg" aria-label="Next month">›</button>
+                    </div>
+                    <div class="mb-1 grid grid-cols-7 text-center text-xs font-medium text-slate-500" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr))" aria-hidden="true"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span></div>
+                    <div id="po-calendar-days" class="grid grid-cols-7 gap-1" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.25rem" role="grid" aria-label="Calendar days"></div>
+                    <div class="mt-2 flex justify-end border-t border-slate-100 pt-2"><button id="po-calendar-today" type="button" class="ui-button rounded px-2 py-1 text-xs font-medium text-brand hover:bg-slate-50">Today</button></div>
+                </div>
+                <span id="po-date-format" class="mt-1 block text-xs font-normal text-slate-500">Enter date as DD/MM/YYYY. Defaults to today (IST).</span>
+                @error('received_date')<span class="mt-1 block text-xs text-rose-700">{{ $message }}</span>@enderror
+            </div>
             <section class="space-y-4 rounded-md border border-slate-200 bg-slate-50 p-4 sm:col-span-2" aria-labelledby="po-value-heading">
                 <h2 id="po-value-heading" class="text-sm font-semibold">Purchase Order Value</h2>
                 <div class="grid gap-4 sm:grid-cols-2">
@@ -40,19 +58,105 @@
 </div>
 <script>
     const poDateInput = document.getElementById('received-date');
-    const poDatePicker = document.getElementById('po-date-picker');
-    document.getElementById('po-date-picker-trigger').addEventListener('click', () => {
-        const parts = poDateInput.value.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-        if (parts) poDatePicker.value = `${parts[3]}-${parts[2]}-${parts[1]}`;
-        if (typeof poDatePicker.showPicker === 'function') {
-            try { poDatePicker.showPicker(); } catch (error) { /* The visible DD/MM/YYYY field remains usable if the browser blocks its picker. */ }
+    const poDateTrigger = document.getElementById('po-date-picker-trigger');
+    const poDateCalendar = document.getElementById('po-date-calendar');
+    const poCalendarDays = document.getElementById('po-calendar-days');
+    const poCalendarMonth = document.getElementById('po-calendar-month');
+    const poTodayIso = @js(now('Asia/Kolkata')->format('Y-m-d'));
+    const parsePoDate = value => {
+        const parts = value.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+        if (!parts) return null;
+        const date = new Date(Number(parts[3]), Number(parts[2]) - 1, Number(parts[1]), 12);
+        return date.getFullYear() === Number(parts[3]) && date.getMonth() === Number(parts[2]) - 1 && date.getDate() === Number(parts[1]) ? date : null;
+    };
+    const parsePoIso = value => {
+        const [year, month, day] = value.split('-').map(Number);
+        return new Date(year, month - 1, day, 12);
+    };
+    let poCalendarView = parsePoDate(poDateInput.value) || parsePoIso(poTodayIso);
+    const poDateKey = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    function renderPoCalendar() {
+        const year = poCalendarView.getFullYear();
+        const month = poCalendarView.getMonth();
+        poCalendarMonth.textContent = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' }).format(poCalendarView);
+        poCalendarDays.replaceChildren();
+        const firstDay = new Date(year, month, 1, 12);
+        const offset = (firstDay.getDay() + 6) % 7;
+        const selected = parsePoDate(poDateInput.value);
+        const selectedKey = selected ? poDateKey(selected) : '';
+        const todayKey = poTodayIso;
+        for (let index = 0; index < 42; index++) {
+            const date = new Date(year, month, 1 - offset + index, 12);
+            const key = poDateKey(date);
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.dataset.calendarDate = key;
+            button.setAttribute('role', 'gridcell');
+            button.setAttribute('aria-label', new Intl.DateTimeFormat('en', { dateStyle: 'full' }).format(date));
+            button.textContent = String(date.getDate());
+            button.className = 'ui-button h-8 rounded text-sm hover:bg-slate-100';
+            if (date.getMonth() !== month) button.className += ' text-slate-300';
+            if (key === todayKey) button.className += ' ring-1 ring-brand';
+            if (key === selectedKey) {
+                button.className += ' bg-brand font-semibold text-white hover:bg-brand';
+                button.setAttribute('aria-selected', 'true');
+            }
+            poCalendarDays.append(button);
+        }
+    }
+    function closePoCalendar({ restoreFocus = false } = {}) {
+        poDateCalendar.classList.add('hidden');
+        poDateTrigger.setAttribute('aria-expanded', 'false');
+        if (restoreFocus) poDateTrigger.focus();
+    }
+    poDateTrigger.addEventListener('click', () => {
+        if (!poDateCalendar.classList.contains('hidden')) return closePoCalendar();
+        poCalendarView = parsePoDate(poDateInput.value) || parsePoIso(poTodayIso);
+        renderPoCalendar();
+        poDateCalendar.classList.remove('hidden');
+        const triggerRect = poDateTrigger.getBoundingClientRect();
+        const calendarWidth = Math.min(288, window.innerWidth - 32);
+        const calendarHeight = 340;
+        const left = Math.max(16, Math.min(triggerRect.right - calendarWidth, window.innerWidth - calendarWidth - 16));
+        const top = window.innerHeight - triggerRect.bottom >= calendarHeight + 12
+            ? triggerRect.bottom + 8
+            : Math.max(16, triggerRect.top - calendarHeight - 8);
+        poDateCalendar.style.left = `${left}px`;
+        poDateCalendar.style.top = `${top}px`;
+        poDateTrigger.setAttribute('aria-expanded', 'true');
+        const selectedDate = parsePoDate(poDateInput.value) || parsePoIso(poTodayIso);
+        poDateCalendar.querySelector(`[data-calendar-date="${poDateKey(selectedDate)}"]`)?.focus({ preventScroll: true });
+    });
+    poDateCalendar.addEventListener('click', event => {
+        const shift = event.target.closest('[data-calendar-shift]');
+        if (shift) {
+            poCalendarView = new Date(poCalendarView.getFullYear(), poCalendarView.getMonth() + Number(shift.dataset.calendarShift), 1, 12);
+            renderPoCalendar();
+            return;
+        }
+        const day = event.target.closest('[data-calendar-date]');
+        if (day) {
+            const date = parsePoIso(day.dataset.calendarDate);
+            poDateInput.value = `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}/${date.getFullYear()}`;
+            poDateInput.dispatchEvent(new Event('change', { bubbles: true }));
+            closePoCalendar();
+            poDateInput.focus();
         }
     });
-    poDatePicker.addEventListener('change', () => {
-        if (poDatePicker.value) {
-            const [year, month, day] = poDatePicker.value.split('-');
-            poDateInput.value = `${day}/${month}/${year}`;
-        }
+    document.getElementById('po-calendar-today').addEventListener('click', () => {
+        const date = parsePoIso(poTodayIso);
+        poDateInput.value = `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}/${date.getFullYear()}`;
+        poDateInput.dispatchEvent(new Event('change', { bubbles: true }));
+        closePoCalendar();
+        poDateInput.focus();
+    });
+    const poModalBoundary = poDateInput.closest('form')?.closest('[role="dialog"][aria-modal="true"]');
+    const poCalendarOutsideBoundaries = new Set([document, poModalBoundary].filter(Boolean));
+    poCalendarOutsideBoundaries.forEach(boundary => boundary.addEventListener('click', event => {
+        if (!poDateCalendar.classList.contains('hidden') && !poDateCalendar.contains(event.target) && event.target !== poDateTrigger && !poDateTrigger.contains(event.target)) closePoCalendar();
+    }));
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && !poDateCalendar.classList.contains('hidden')) closePoCalendar({ restoreFocus: true });
     });
     function showPoFile(file) {
         const preview = document.getElementById('po-file-preview');

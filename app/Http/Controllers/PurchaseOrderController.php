@@ -99,6 +99,19 @@ class PurchaseOrderController extends Controller
         return back()->with('status', 'PO details updated.');
     }
 
+    public function updateReconciliation(Request $request, PurchaseOrder $purchaseOrder, PurchaseOrderService $orders): RedirectResponse
+    {
+        $data = $request->validate([
+            'line_reconciliation' => ['required', 'array'],
+            'line_reconciliation.*' => ['required', 'array:unit,quantity,rate'],
+            'line_reconciliation.*.unit' => ['required', 'string', 'max:80'],
+            'line_reconciliation.*.quantity' => ['nullable', 'numeric', 'min:0', 'decimal:0,2', 'max:9999999999999.99'],
+            'line_reconciliation.*.rate' => ['nullable', 'numeric', 'min:0', 'decimal:0,2', 'max:9999999999999.99'],
+        ]);
+        $orders->saveLineReconciliation(auth()->user(), $purchaseOrder, $data['line_reconciliation']);
+        return redirect()->route('purchase-orders.show', $purchaseOrder)->with('status', 'PO line details saved for approval review.');
+    }
+
     public function pdf(PurchaseOrder $purchaseOrder): Response
     {
         abort_unless(auth()->user()->hasPermission('purchase_orders.download') || auth()->user()->hasPermission('view_po_details'), 403);

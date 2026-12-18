@@ -11,7 +11,7 @@ Laravel 13 / PHP 8.3+, Blade, Livewire 4, Tailwind CSS, Vite and Eloquent. SQLit
 - **Identity and access:** Microsoft Entra OIDC, pending user onboarding, role and user permission resolution, administrator protections.
 - **MBOQ and clients:** catalog, categories/units, sources, reviewed rates and history, clients and contacts.
 - **Quotations:** draft state/versioning, exact-decimal calculation, numbering, immutable revisions, approval, status history, PDF rendering.
-- **Purchase orders:** record against an exact quotation revision, private customer attachment, amendment snapshots.
+- **Purchase orders:** record against an exact quotation revision, private customer attachment, amendment snapshots, and separately stored PO-line reconciliation against the immutable accepted quotation snapshot. Reconciliation writes require PO-detail and quotation access permissions and are read-only after submission.
 - **Resources:** private internal reference document listing, upload and download.
 - **Operations:** typed settings, encrypted SMTP/Redis secrets, allowlisted diagnostics, safe runtime configuration, audit, queue/health views, request IDs and security headers.
 

@@ -172,6 +172,50 @@ final class PurchaseOrderService
         });
     }
 
+    /** @param array<int|string, array{unit:string,quantity?:string|null,rate?:string|null}> $entries */
+    public function saveLineReconciliation(User $user, PurchaseOrder $purchaseOrder, array $entries): PurchaseOrder
+    {
+        abort_unless(app(ModuleConfigurationService::class)->isEnabled('purchase_orders'), 404);
+        if (! $user->hasPermission('edit_po_details')) throw new AuthorizationException('You may not edit PO line details.');
+        $this->access->assertMayView($user, $purchaseOrder->revision);
+        $this->access->assertMayModifyRevision($user, $purchaseOrder->revision);
+
+        return DB::transaction(function () use ($user, $purchaseOrder, $entries): PurchaseOrder {
+            $po = PurchaseOrder::query()->lockForUpdate()->findOrFail($purchaseOrder->id);
+            $this->access->assertMayView($user, $po->revision);
+            $this->access->assertMayModifyRevision($user, $po->revision);
+            if (! in_array($po->status, ['draft', 'returned'], true)) {
+                throw ValidationException::withMessages(['status' => 'PO line details can only be changed while the PO is a draft or returned for correction.']);
+            }
+
+            $quotedLines = $po->commercial_snapshot['lines'] ?? [];
+            if (count($entries) !== count($quotedLines)) {
+                throw ValidationException::withMessages(['line_reconciliation' => 'Submit one PO entry for each accepted quotation line.']);
+            }
+
+            $normalized = [];
+            foreach ($quotedLines as $index => $line) {
+                $entry = $entries[$index] ?? null;
+                if (! is_array($entry)) {
+                    throw ValidationException::withMessages(['line_reconciliation' => 'The PO line entries do not match the accepted quotation. Reload and try again.']);
+                }
+                $unit = trim((string) ($entry['unit'] ?? ''));
+                if ($unit === '') throw ValidationException::withMessages(["line_reconciliation.$index.unit" => 'Enter the unit shown on the customer PO.']);
+                $normalized[$index] = [
+                    'unit' => mb_substr($unit, 0, 80),
+                    'quantity' => ($entry['quantity'] ?? null) === null || trim((string) $entry['quantity']) === '' ? null : (string) $entry['quantity'],
+                    'rate' => ($entry['rate'] ?? null) === null || trim((string) $entry['rate']) === '' ? null : (string) $entry['rate'],
+                ];
+            }
+
+            $before = $po->line_reconciliation ?? [];
+            $po->line_reconciliation = $normalized;
+            $po->save();
+            $this->audit('purchase_order.line_reconciliation_saved', $po, ['lines' => $before], ['lines' => $normalized]);
+            return $po->refresh();
+        });
+    }
+
     /** @param array{po_number:string,received_date:string} $changes */
     public function updateDetails(User $user, PurchaseOrder $purchaseOrder, array $changes, ?UploadedFile $attachment = null): PurchaseOrder
     {

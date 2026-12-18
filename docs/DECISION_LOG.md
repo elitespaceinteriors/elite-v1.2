@@ -221,3 +221,10 @@
 - **Decision:** Store the customer-entered PO value and its GST calculation separately from the accepted quotation snapshot. Offer GST rates of 0%, 5%, 18%, 28%, and 40%, with 18% selected by default. With Included GST enabled, the entered amount is the total and GST is backed out of it; otherwise the entered amount is the subtotal and GST is added. Calculate to two decimal places with half-up rounding, and derive all readonly totals on the server.
 - **Reason:** The customer-issued PO can declare a value and tax treatment different from the accepted quotation totals; both records must remain independently auditable.
 - **State:** Implemented locally with a nullable additive migration for legacy records, a required PO entry form (available as a modal on the approved quotation page), server-side decimal-safe calculation, record display, and export fields. Migration application and browser submission remain unverified; no production database or deployment was used.
+
+## D-036 — PO line reconciliation is review evidence
+
+- **Decision:** Show accepted quotation line values beside customer PO unit, quantity, and rate on the PO record page before the existing approval workflow. Store reconciliation separately from the immutable accepted quotation snapshot. Editing is available only for draft and returned records; submitted and decided records are read-only. Display rate differences but do not gate submission or approval.
+- **Reason:** The PO approval process needs a direct line-by-line comparison while preserving the approved quotation as the historical source of truth.
+- **State:** Implemented locally with a nullable JSON column migration and permission-checked update action. Migration and browser workflow have not been exercised; no existing database or deployment was used.
+- **Decisions still needed:** Whether missing PO line values or rate variances should block submission/approval, and what unit equivalence or conversion rules apply. Current behavior does not invent these policies.
