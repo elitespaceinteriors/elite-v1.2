@@ -40,7 +40,7 @@ function Copy-ZipEntry {
 }
 
 try {
-    if ($version -ne 'v1.3.21') { throw "Expected VERSION.txt to be v1.3.21; found $version" }
+    if ($version -ne 'v1.3.22') { throw "Expected VERSION.txt to be v1.3.22; found $version" }
     if (Test-Path -LiteralPath $archivePath) { throw "Refusing to overwrite an existing release archive: $archivePath" }
     if (-not (Test-Path -LiteralPath $vendorArchivePath -PathType Leaf)) { throw "Production dependency source archive is missing: $vendorArchivePath" }
     if (-not (Test-Path -LiteralPath (Join-Path $root 'public/build/manifest.json') -PathType Leaf)) { throw 'Vite assets are missing; run npm run build first.' }
@@ -213,6 +213,7 @@ Includes current Laravel source, installer files, production Vite assets, and Co
 Composer lock SHA-256: $localLockHash
 Production dependency source: $([IO.Path]::GetFileName($vendorArchivePath)); its composer.lock SHA-256 was verified identical.
 The optimized Composer class map includes all application classes introduced after the dependency snapshot, including App\Livewire\QuotationLineInlineEditor, App\Livewire\UserProfile, App\Models\QuotationFamilyMember, App\Support\TablePagination, App\Support\Utf8Sanitizer, App\Services\QuotationDraftPdfService, App\Services\QuotationExportPresenter, App\Services\QuotationSpreadsheetExporter, and App\Http\Controllers\ProfilePhotoController.
+PHP upload limits: public/.user.ini sets upload_max_filesize to 16M and post_max_size to 32M.
 Deployment: not performed.
 Excluded: local environment files, installation locks, database files and exports, runtime storage data, tests, Git metadata, node_modules, and Composer development packages.
 "@
@@ -226,7 +227,7 @@ Excluded: local environment files, installation locks, database files and export
         $names = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
         foreach ($entry in $package.Entries) { [void] $names.Add($entry.FullName) }
         $entryCount = $package.Entries.Count
-        foreach ($required in @('artisan', 'VERSION.txt', '.env.example', '.htaccess', 'INSTALLATION.txt', 'bootstrap/prepare-installer-environment.php', 'database/migrations/2026_12_07_000001_add_quotation_category_descriptions_and_permissions.php', 'database/migrations/2026_12_08_000001_add_family_to_quotation_drafts.php', 'database/migrations/2026_12_08_000001_add_quotation_family_member_access.php', 'database/migrations/2026_12_11_000001_allow_multiple_correction_drafts_per_quotation_revision.php', 'database/migrations/2026_12_11_000002_add_phone_and_profile_photo_to_users.php', 'app/Livewire/QuotationLineInlineEditor.php', 'app/Livewire/UserProfile.php', 'app/Models/QuotationFamilyMember.php', 'app/Support/TablePagination.php', 'vendor/autoload.php', 'vendor/composer/autoload_classmap.php', 'vendor/composer/autoload_static.php', 'public/index.php', 'public/build/manifest.json', 'public/images/elite-space-interiors-logo.jpeg', 'BUILD_MANIFEST.txt')) {
+        foreach ($required in @('artisan', 'VERSION.txt', '.env.example', '.htaccess', 'INSTALLATION.txt', 'bootstrap/prepare-installer-environment.php', 'database/migrations/2026_12_07_000001_add_quotation_category_descriptions_and_permissions.php', 'database/migrations/2026_12_08_000001_add_family_to_quotation_drafts.php', 'database/migrations/2026_12_08_000001_add_quotation_family_member_access.php', 'database/migrations/2026_12_11_000001_allow_multiple_correction_drafts_per_quotation_revision.php', 'database/migrations/2026_12_11_000002_add_phone_and_profile_photo_to_users.php', 'database/migrations/2026_12_18_000002_ensure_purchase_order_permissions_registered.php', 'app/Livewire/QuotationLineInlineEditor.php', 'app/Livewire/UserProfile.php', 'app/Models/QuotationFamilyMember.php', 'app/Support/TablePagination.php', 'vendor/autoload.php', 'vendor/composer/autoload_classmap.php', 'vendor/composer/autoload_static.php', 'public/index.php', 'public/.user.ini', 'public/build/manifest.json', 'public/images/elite-space-interiors-logo.jpeg', 'BUILD_MANIFEST.txt')) {
             if (-not $names.Contains($required)) { throw "Required release file is missing: $required" }
         }
         foreach ($name in $names) {
