@@ -8,6 +8,7 @@ use App\Services\PurchaseOrderService;
 use App\Services\QuotationAccessService;
 use App\Support\TablePagination;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -52,10 +53,10 @@ class PurchaseOrderController extends Controller
         $access->assertMayModifyRevision(auth()->user(), $revision);
         $data = $request->validate([
             'po_number' => ['required', 'string', 'max:100'],
-            'received_date' => ['required', 'date'],
+            'received_date' => ['required', 'date_format:d/m/Y'],
             'customer_attachment' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
         ]);
-        $purchaseOrder = $orders->record(auth()->user(), $revision, $data['po_number'], $data['received_date'], $request->file('customer_attachment'));
+        $purchaseOrder = $orders->record(auth()->user(), $revision, $data['po_number'], $this->normalizePurchaseOrderDate($data['received_date']), $request->file('customer_attachment'));
         return redirect()->route('purchase-orders.show', $purchaseOrder)->with('status', 'Customer PO recorded against the selected quotation revision.');
     }
 
@@ -77,7 +78,8 @@ class PurchaseOrderController extends Controller
 
     public function amend(Request $request, PurchaseOrder $purchaseOrder, PurchaseOrderService $orders): RedirectResponse
     {
-        $data = $request->validate(['po_number' => ['required', 'string', 'max:100'], 'received_date' => ['required', 'date'], 'reason' => ['required', 'string', 'max:500']]);
+        $data = $request->validate(['po_number' => ['required', 'string', 'max:100'], 'received_date' => ['required', 'date_format:d/m/Y'], 'reason' => ['required', 'string', 'max:500']]);
+        $data['received_date'] = $this->normalizePurchaseOrderDate($data['received_date']);
         $orders->amend(auth()->user(), $purchaseOrder, $data, $data['reason']);
         return back()->with('status', 'PO amendment recorded.');
     }
@@ -86,9 +88,10 @@ class PurchaseOrderController extends Controller
     {
         $data = $request->validate([
             'po_number' => ['required', 'string', 'max:100'],
-            'received_date' => ['required', 'date'],
+            'received_date' => ['required', 'date_format:d/m/Y'],
             'customer_attachment' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
         ]);
+        $data['received_date'] = $this->normalizePurchaseOrderDate($data['received_date']);
         $orders->updateDetails(auth()->user(), $purchaseOrder, $data, $request->file('customer_attachment'));
         return back()->with('status', 'PO details updated.');
     }
@@ -158,5 +161,10 @@ class PurchaseOrderController extends Controller
         $canSeeQuote = auth()->user()->hasPermission('quotations.view_all')
             || (auth()->user()->hasPermission('quotations.view_own') && (int) $purchaseOrder->revision->prepared_by === (int) auth()->id());
         abort_unless($canSeeQuote, 403);
+    }
+
+    private function normalizePurchaseOrderDate(string $date): string
+    {
+        return CarbonImmutable::createFromFormat('!d/m/Y', $date)->toDateString();
     }
 }

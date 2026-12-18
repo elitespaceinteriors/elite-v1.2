@@ -2,7 +2,9 @@
 <html lang="en">
 <head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="csrf-token" content="{{ csrf_token() }}">
+    @php($launcherHoverAsset = asset('images/app-launcher-hover.png').'?v='.filemtime(public_path('images/app-launcher-hover.png')))
     <title>@yield('title', 'Elite MBOQ') · Elite Space Interiors</title>
+    <link rel="preload" as="image" href="{{ $launcherHoverAsset }}">
     <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Manrope:wght@600;700&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
@@ -53,8 +55,8 @@
                 <div class="app-launcher" x-data="{ open: false, hovering: false }" @click.outside="open = false" @keydown.escape.window="open = false">
                     <button type="button" class="app-launcher-trigger" @click="open = !open" @mouseenter="hovering = true" @mouseleave="hovering = false" @focus="hovering = true" @blur="hovering = false" :aria-expanded="open.toString()" aria-controls="internal-app-launcher" aria-label="Open internal apps and tools" title="Internal apps and tools">
                         <span class="app-launcher-icon" aria-hidden="true">
-                            <img x-show="!hovering" src="https://img.icons8.com/?size=50&amp;id=7ug4Wa1wp9vf&amp;format=png" alt="" width="25" height="25" loading="lazy">
-                            <template x-if="hovering"><img src="{{ asset('images/app-launcher-hover.png') }}" alt="" width="25" height="25"></template>
+                            <img x-show="!hovering" src="https://img.icons8.com/?size=50&amp;id=7ug4Wa1wp9vf&amp;format=png" alt="" width="25" height="25">
+                            <img x-show="hovering" src="{{ $launcherHoverAsset }}" alt="" width="25" height="25" decoding="async">
                         </span>
                     </button>
                     <section id="internal-app-launcher" class="app-launcher-popover" x-show="open" x-transition x-cloak aria-label="Internal apps and tools">
