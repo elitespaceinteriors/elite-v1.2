@@ -73,12 +73,16 @@ class PurchaseOrderController extends Controller
         return back()->with('status', 'Purchase order '.match ($action) { 'submit' => 'submitted for approval.', 'approve' => 'approved.', 'reject' => 'rejected.', 'return' => 'returned for correction.' });
     }
 
-    public function show(PurchaseOrder $purchaseOrder): Response
+    public function show(PurchaseOrder $purchaseOrder, PurchaseOrderService $orders): Response
     {
         $this->authorizeView($purchaseOrder);
         $purchaseOrder->load(['client', 'revision.family', 'recorder', 'amendments.actor']);
         $billingUnits = BillingUnit::query()->where('is_active', true)->orderBy('label')->get(['code', 'label']);
-        return response()->view('purchase-orders.show', ['purchaseOrder' => $purchaseOrder, 'billingUnits' => $billingUnits]);
+        return response()->view('purchase-orders.show', [
+            'purchaseOrder' => $purchaseOrder,
+            'billingUnits' => $billingUnits,
+            'lineReconciliationState' => $orders->lineReconciliationValueState($purchaseOrder),
+        ]);
     }
 
     public function amend(Request $request, PurchaseOrder $purchaseOrder, PurchaseOrderService $orders): RedirectResponse

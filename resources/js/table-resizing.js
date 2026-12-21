@@ -8,7 +8,9 @@ function storageKey(table, index, userId) {
         .join('|');
     const signature = headings || `table-${index}`;
 
-    return `elite.table-columns.v1.${userId}.${location.pathname}.${index}.${signature}`;
+    const version = table.dataset.columnStorageVersion || 'v1';
+
+    return `elite.table-columns.${version}.${userId}.${location.pathname}.${index}.${signature}`;
 }
 
 function readWidths(key, count, minimumWidths) {
@@ -30,7 +32,15 @@ function readDefaultWidths(table, count, minimumWidths) {
     const availableWidth = table.parentElement?.clientWidth || 0;
     if (!availableWidth) return null;
 
-    return values.map((percentage, index) => Math.max(minimumWidths[index], Math.round(availableWidth * percentage / 100)));
+    const widths = values.map((percentage, index) => Math.max(minimumWidths[index], Math.round(availableWidth * percentage / 100)));
+    const roundingAdjustment = availableWidth - widths.reduce((sum, width) => sum + width, 0);
+    const lastIndex = widths.length - 1;
+
+    if (widths[lastIndex] + roundingAdjustment >= minimumWidths[lastIndex]) {
+        widths[lastIndex] += roundingAdjustment;
+    }
+
+    return widths;
 }
 
 function initializeTable(table, index, userId) {

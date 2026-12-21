@@ -44,16 +44,16 @@
         <div role="alert" class="m-4 rounded border border-rose-300 bg-rose-50 px-3 py-2 text-sm text-rose-800">{{ $errors->first('line_reconciliation') ?: $errors->first('line_reconciliation.*.unit') ?: $errors->first('line_reconciliation.*.quantity') ?: $errors->first('line_reconciliation.*.rate') }}</div>
     @endif
     <div class="overflow-x-auto fit-workspace-scroll">
-        <table class="fit-workspace-table w-full min-w-[920px] text-left text-sm">
+        <table class="fit-workspace-table w-full min-w-[920px] text-left text-sm" data-column-storage-version="v2" data-default-column-widths="20,13,26,10,11,10,10" data-customer-po-value="{{ $lineReconciliationState['customer_value'] ?? '' }}">
             <thead class="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
                 <tr>
-                    <th scope="col" class="px-4 py-3">Item</th>
-                    <th scope="col" class="px-3 py-3">Quoted unit / qty</th>
-                    <th scope="col" class="px-3 py-3">PO unit / qty</th>
-                    <th scope="col" class="px-3 py-3 text-left">Quoted rate</th>
-                    <th scope="col" class="px-3 py-3 text-left">PO rate</th>
-                    <th scope="col" class="px-3 py-3 text-left">Rate change</th>
-                    <th scope="col" class="px-4 py-3">Result</th>
+                    <th scope="col" data-min-width="160" class="px-4 py-3">Item</th>
+                    <th scope="col" data-min-width="120" class="px-3 py-3">Quoted unit / qty</th>
+                    <th scope="col" data-min-width="248" class="px-3 py-3">PO unit / qty</th>
+                    <th scope="col" data-min-width="90" class="px-3 py-3 text-left">Quoted rate</th>
+                    <th scope="col" data-min-width="100" class="px-3 py-3 text-left">PO rate</th>
+                    <th scope="col" data-min-width="90" class="px-3 py-3 text-left">PO line total</th>
+                    <th scope="col" data-min-width="90" class="px-4 py-3">Result</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-200">
@@ -68,10 +68,23 @@
                         $poRate = trim((string) $poRateValue);
                         $rateChange = $poRate !== '' && $quotedRate > 0 ? (((float) $poRate - $quotedRate) / $quotedRate) * 100 : null;
                         $rateMatched = $rateChange !== null && abs($rateChange) < 0.05;
+                        $poLineTotal = null;
+                        if (trim((string) $quantityValue) !== '' && $poRate !== '') {
+                            try {
+                                $poLineTotal = (string) \Brick\Math\BigDecimal::of((string) $quantityValue)
+                                    ->multipliedBy($poRate)
+                                    ->toScale(2, \Brick\Math\RoundingMode::HalfUp);
+                            } catch (\Throwable) {
+                                $poLineTotal = null;
+                            }
+                        }
                     @endphp
                     <tr class="po-reconciliation-row transition-colors hover:bg-slate-50" data-quoted-rate="{{ $quotedRate }}" data-default-unit="{{ $line['unit'] ?? '' }}">
                         <td class="max-w-[300px] px-4 py-3.5 align-top"><div class="font-semibold text-slate-800">{{ $line['title'] ?? $line['item_code'] ?? 'Quotation item' }}</div>@if (!empty($line['item_code']))<span class="mt-1 block font-mono text-xs text-slate-500">{{ $line['item_code'] }}</span>@endif</td>
-                        <td class="px-3 py-3.5 align-middle tabular-nums text-slate-700">{{ $line['unit'] ?? '—' }} / {{ number_format((float) ($line['quantity'] ?? 0), 2) }}</td>
+                        <td class="px-3 py-3.5 align-middle tabular-nums text-slate-700">
+                            <span class="block">{{ $line['unit'] ?? '—' }} / {{ number_format((float) ($line['quantity'] ?? 0), 2) }}</span>
+                            <span class="po-line-rate-change mt-1 block text-xs {{ $rateChange === null ? 'text-slate-500' : ($rateMatched ? 'text-emerald-700' : 'text-amber-700') }}">{{ $rateChange === null ? 'Rate change: —' : 'Rate change: '.(($rateChange > 0 ? '+' : '').number_format($rateChange, 1).'%') }}</span>
+                        </td>
                         <td class="px-3 py-3 align-top">
                             @if ($canEditReconciliation)
                                 <div class="inline-flex items-center gap-1.5">
@@ -101,13 +114,26 @@
                                 <span class="tabular-nums">{{ $poRate !== '' ? number_format((float) $poRate, 2) : '—' }}</span>
                             @endif
                         </td>
-                        <td class="px-3 py-3 text-right align-top tabular-nums"><span class="po-line-rate-change {{ $rateChange === null ? 'text-slate-500' : ($rateMatched ? 'text-emerald-700' : 'text-amber-700') }}">{{ $rateChange === null ? '—' : (($rateChange > 0 ? '+' : '').number_format($rateChange, 1).'%') }}</span></td>
+                        <td class="px-3 py-3 text-left align-top font-medium tabular-nums text-slate-800"><span class="po-line-total">{{ $poLineTotal === null ? '—' : number_format((float) $poLineTotal, 2) }}</span></td>
                         <td class="px-4 py-3 align-top"><span class="po-line-result inline-flex rounded-full px-2.5 py-1 text-xs {{ $rateChange === null ? 'bg-slate-100 text-slate-600' : ($rateMatched ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800') }}">{{ $rateChange === null ? 'Pending' : ($rateMatched ? 'Matched' : 'Changed') }}</span></td>
                     </tr>
                 @empty
                     <tr><td colspan="7" class="px-4 py-8 text-center text-slate-500">The accepted quotation has no line items to reconcile.</td></tr>
                 @endforelse
             </tbody>
+            @if ($snapshotLines !== [])
+                <tfoot class="border-t-2 border-slate-300 bg-slate-50">
+                    <tr>
+                        <td colspan="5" class="px-4 py-3 text-right font-semibold text-slate-800">Total PO line amount</td>
+                        <td class="px-3 py-3 font-semibold tabular-nums text-slate-900"><span id="po-reconciliation-line-total">{{ number_format((float) $lineReconciliationState['line_total'], 2) }}</span></td>
+                        <td class="px-4 py-3 align-top">
+                            <span id="po-reconciliation-total-status" role="status" aria-live="polite" class="block text-xs font-semibold {{ $lineReconciliationState['matches'] ? 'text-emerald-700' : 'text-amber-700' }}">{{ $lineReconciliationState['matches'] ? 'Matches' : ($lineReconciliationState['complete'] ? 'Does not match' : 'Incomplete') }}</span>
+                            <span class="mt-1 block text-[11px] text-slate-600">Customer value: <span id="po-reconciliation-customer-value" class="tabular-nums">{{ $lineReconciliationState['customer_value'] !== null ? number_format((float) $lineReconciliationState['customer_value'], 2) : '—' }}</span></span>
+                            <span id="po-reconciliation-match-detail" class="mt-1 block text-[11px] text-slate-500">{{ $lineReconciliationState['matches'] ? 'Ready to submit' : ($lineReconciliationState['complete'] ? 'Line total must match customer value' : 'Complete every PO line') }}</span>
+                        </td>
+                    </tr>
+                </tfoot>
+            @endif
         </table>
     </div>
     @if ($canEditReconciliation)
@@ -119,10 +145,30 @@
                 const rows = Array.from(form.querySelectorAll('.po-reconciliation-row'));
                 const filledCount = document.getElementById('po-reconciliation-filled-count');
                 const varianceCount = document.getElementById('po-reconciliation-variance-count');
+                const lineTotal = document.getElementById('po-reconciliation-line-total');
+                const table = form.querySelector('.fit-workspace-table');
+                const totalStatus = document.getElementById('po-reconciliation-total-status');
+                const matchDetail = document.getElementById('po-reconciliation-match-detail');
+                const submitButton = document.getElementById('submit-po-for-approval');
+                let hasUnsavedChanges = false;
                 const formatPercent = value => `${value > 0 ? '+' : ''}${value.toFixed(1)}%`;
+                const decimalToCents = raw => {
+                    const value = raw.trim();
+                    if (!/^\d+(?:\.\d{0,2})?$/.test(value)) return null;
+                    const [whole, fraction = ''] = value.split('.');
+                    return BigInt(whole) * 100n + BigInt((fraction + '00').slice(0, 2));
+                };
+                const customerValue = decimalToCents(table?.dataset.customerPoValue ?? '');
+                const formatCents = cents => {
+                    const digits = cents.toString().padStart(3, '0');
+                    const whole = digits.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+                    return `${whole}.${digits.slice(-2)}`;
+                };
                 function updateSummary() {
                     let filled = 0;
                     let variances = 0;
+                    let computedTotal = 0n;
+                    let allComplete = rows.length > 0;
                     rows.forEach(row => {
                         const quotedRate = Number(row.dataset.quotedRate || 0);
                         const quantity = row.querySelector('.po-line-quantity')?.value.trim() ?? '';
@@ -130,32 +176,61 @@
                         const rateText = rateInput?.value.trim() ?? '';
                         const change = row.querySelector('.po-line-rate-change');
                         const result = row.querySelector('.po-line-result');
+                        const total = row.querySelector('.po-line-total');
+                        const quantityCents = decimalToCents(quantity);
+                        const rateCents = decimalToCents(rateText);
+                        if (quantityCents === null || rateCents === null || !row.querySelector('.po-line-unit')?.value) {
+                            allComplete = false;
+                            total.textContent = '—';
+                        } else {
+                            const lineAmount = (quantityCents * rateCents + 50n) / 100n;
+                            computedTotal += lineAmount;
+                            total.textContent = formatCents(lineAmount);
+                        }
                         if (quantity !== '' && rateText !== '') filled++;
                         if (rateText === '' || quotedRate <= 0 || !Number.isFinite(Number(rateText))) {
-                            change.textContent = '—';
-                            change.className = 'po-line-rate-change text-slate-500';
+                            change.textContent = 'Rate change: —';
+                            change.className = 'po-line-rate-change mt-1 block text-xs text-slate-500';
                             result.textContent = rateText !== '' && quotedRate <= 0 ? 'No quoted rate' : 'Pending';
                             result.className = 'po-line-result inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-600';
                             return;
                         }
                         const difference = ((Number(rateText) - quotedRate) / quotedRate) * 100;
                         if (Math.abs(difference) < 0.05) {
-                            change.textContent = '0.0%';
-                            change.className = 'po-line-rate-change text-emerald-700';
+                            change.textContent = 'Rate change: 0.0%';
+                            change.className = 'po-line-rate-change mt-1 block text-xs text-emerald-700';
                             result.textContent = 'Matched';
                             result.className = 'po-line-result inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-xs text-emerald-800';
                         } else {
                             variances++;
-                            change.textContent = formatPercent(difference);
-                            change.className = 'po-line-rate-change text-amber-700';
+                            change.textContent = `Rate change: ${formatPercent(difference)}`;
+                            change.className = 'po-line-rate-change mt-1 block text-xs text-amber-700';
                             result.textContent = 'Changed';
                             result.className = 'po-line-result inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-xs text-amber-800';
                         }
                     });
                     filledCount.textContent = String(filled);
                     varianceCount.textContent = String(variances);
+                    lineTotal.textContent = formatCents(computedTotal);
+                    const matches = allComplete && customerValue !== null && computedTotal === customerValue;
+                    totalStatus.textContent = customerValue === null ? 'No customer value' : (matches ? 'Matches' : (allComplete ? 'Does not match' : 'Incomplete'));
+                    totalStatus.className = `block text-xs font-semibold ${matches ? 'text-emerald-700' : 'text-amber-700'}`;
+                    matchDetail.textContent = matches
+                        ? (hasUnsavedChanges ? 'Save PO details before submitting' : 'Ready to submit')
+                        : (customerValue === null
+                            ? 'Customer PO value not recorded'
+                            : (allComplete
+                            ? `${computedTotal > customerValue ? 'Over by' : 'Short by'} ${formatCents(computedTotal > customerValue ? computedTotal - customerValue : customerValue - computedTotal)}`
+                            : 'Complete every PO line'));
+                    if (submitButton) {
+                        submitButton.disabled = !matches || hasUnsavedChanges;
+                        submitButton.title = submitButton.disabled
+                            ? 'Complete every PO line, save any edits, and match the line total to the customer PO value before submitting.'
+                            : 'PO line total matches the customer PO value.';
+                    }
                 }
-                form.addEventListener('input', updateSummary);
+                form.addEventListener('input', () => { hasUnsavedChanges = true; updateSummary(); });
+                form.addEventListener('change', () => { hasUnsavedChanges = true; updateSummary(); });
                 document.getElementById('clear-po-reconciliation')?.addEventListener('click', () => {
                     rows.forEach(row => {
                         const unit = row.querySelector('.po-line-unit');
@@ -165,6 +240,7 @@
                         if (quantity) quantity.value = '';
                         if (rate) rate.value = '';
                     });
+                    hasUnsavedChanges = true;
                     updateSummary();
                 });
                 updateSummary();

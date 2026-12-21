@@ -267,6 +267,7 @@ summary.inline-flex {
 .table-column-reset:hover { color: #1c478d; }
 thead th.is-resizable-column { position: sticky; }
 .table-column-resize-handle { position: absolute; z-index: 2; top: 0; right: -4px; width: 8px; height: 100%; cursor: col-resize; touch-action: none; user-select: none; }
+.fit-workspace-table thead th:last-child > .table-column-resize-handle { right: 0; }
 .table-column-resize-handle::after { position: absolute; top: 20%; bottom: 20%; left: 3px; width: 2px; border-radius: 2px; background: #d4dce7; content: ''; }
 .table-column-resize-handle:hover::after,.table-column-resize-handle:focus-visible::after,.table-column-resize-handle.is-dragging::after { background: #1674d1; }
 .table-column-resize-handle:focus-visible { outline: 2px solid #1674d1; outline-offset: -1px; }

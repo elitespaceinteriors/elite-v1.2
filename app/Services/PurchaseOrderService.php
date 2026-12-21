@@ -148,6 +148,13 @@ final class PurchaseOrderService
             $this->access->assertMayView($user, $po->revision);
             if ($action === 'submit') {
                 if (! in_array($po->status, ['draft', 'returned'], true)) throw ValidationException::withMessages(['status' => 'Only a draft or returned PO can be submitted.']);
+                $reconciliation = $this->lineReconciliationValueState($po);
+                if (! $reconciliation['complete']) {
+                    throw ValidationException::withMessages(['line_reconciliation' => 'Enter a unit, quantity, and rate for every PO line before submitting for approval.']);
+                }
+                if (! $reconciliation['matches']) {
+                    throw ValidationException::withMessages(['line_reconciliation' => 'The total of the PO line amounts must match the customer PO value before submitting for approval.']);
+                }
                 $from = $po->status;
                 $po->status = 'submitted';
                 $po->submitted_by = $user->id;
@@ -170,6 +177,53 @@ final class PurchaseOrderService
             $this->audit('purchase_order.'.$action, $po, ['status' => $from], ['status' => $po->status, 'note' => $po->decision_note, 'permission' => $permission]);
             return $po->refresh();
         });
+    }
+
+    /** @return array{line_total:string, customer_value:?string, complete:bool, matches:bool} */
+    public function lineReconciliationValueState(PurchaseOrder $purchaseOrder): array
+    {
+        $quotedLines = $purchaseOrder->commercial_snapshot['lines'] ?? [];
+        $entries = $purchaseOrder->line_reconciliation ?? [];
+        $lineTotal = BigDecimal::zero()->toScale(2, RoundingMode::HalfUp);
+        $complete = $quotedLines !== []
+            && is_array($entries)
+            && count($entries) === count($quotedLines)
+            && $purchaseOrder->po_value !== null;
+
+        foreach ($quotedLines as $index => $_line) {
+            $entry = $entries[$index] ?? null;
+            if (! is_array($entry)
+                || trim((string) ($entry['unit'] ?? '')) === ''
+                || trim((string) ($entry['quantity'] ?? '')) === ''
+                || trim((string) ($entry['rate'] ?? '')) === '') {
+                $complete = false;
+                continue;
+            }
+
+            try {
+                $quantity = BigDecimal::of((string) $entry['quantity']);
+                $rate = BigDecimal::of((string) $entry['rate']);
+                if ($quantity->isNegative() || $rate->isNegative()) {
+                    $complete = false;
+                    continue;
+                }
+                $lineTotal = $lineTotal->plus($quantity->multipliedBy($rate)->toScale(2, RoundingMode::HalfUp));
+            } catch (Throwable) {
+                $complete = false;
+            }
+        }
+
+        $lineTotal = $lineTotal->toScale(2, RoundingMode::HalfUp);
+        $customerValue = $purchaseOrder->po_value === null
+            ? null
+            : (string) BigDecimal::of((string) $purchaseOrder->po_value)->toScale(2, RoundingMode::HalfUp);
+
+        return [
+            'line_total' => (string) $lineTotal,
+            'customer_value' => $customerValue,
+            'complete' => $complete,
+            'matches' => $complete && $customerValue !== null && $lineTotal->compareTo(BigDecimal::of($customerValue)) === 0,
+        ];
     }
 
     /** @param array<int|string, array{unit:string,quantity?:string|null,rate?:string|null}> $entries */

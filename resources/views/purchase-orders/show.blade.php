@@ -33,7 +33,7 @@
                 </details>
             @endif
             @if (in_array($status, ['draft', 'returned'], true) && auth()->user()->hasPermission('submit_po_for_approval'))
-                <form method="POST" action="{{ route('purchase-orders.transition', [$purchaseOrder, 'submit']) }}">@csrf<button class="ui-button inline-flex h-10 items-center gap-2 rounded-md bg-brand px-4 text-sm font-semibold text-white"><span class="material-symbols-outlined text-[17px]" aria-hidden="true">send</span>Submit for approval</button></form>
+                <form method="POST" action="{{ route('purchase-orders.transition', [$purchaseOrder, 'submit']) }}">@csrf<button id="submit-po-for-approval" @disabled(! $lineReconciliationState['matches']) title="{{ $lineReconciliationState['matches'] ? 'PO line total matches the customer PO value.' : 'Complete all PO lines and match their total to the customer PO value before submitting.' }}" class="ui-button inline-flex h-10 items-center gap-2 rounded-md bg-brand px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"><span class="material-symbols-outlined text-[17px]" aria-hidden="true">send</span>Submit for approval</button></form>
             @elseif ($status === 'submitted' && auth()->user()->hasPermission('approve_po') && (((int) $purchaseOrder->recorded_by !== (int) auth()->id() && (int) $purchaseOrder->submitted_by !== (int) auth()->id()) || auth()->user()->hasPermission('self_approve_po')))
                 <form method="POST" action="{{ route('purchase-orders.transition', [$purchaseOrder, 'approve']) }}">@csrf<button class="ui-button h-10 rounded-md bg-emerald-700 px-4 text-sm font-semibold text-white">Approve PO</button></form>
             @endif
@@ -100,7 +100,7 @@
         </section>
     @endif
 
-    <section aria-label="PO details and amendment management" class="grid items-start gap-4 xl:grid-cols-2">
+    <section aria-label="PO details and amendment management" class="grid items-start gap-4 {{ $canEditDetails ? 'xl:grid-cols-2' : '' }}">
         @if ($canEditDetails)
             <article class="elite-panel-shadow rounded-xl border border-slate-200 bg-white p-5">
                 <div><h2 class="font-semibold text-slate-900">Edit PO details</h2><p class="mt-1 text-sm text-slate-500">Update the PO number, received date, or replace the customer attachment.</p></div>
@@ -114,28 +114,30 @@
             </article>
         @endif
 
+        <div class="space-y-4 {{ $canEditDetails ? '' : 'xl:col-span-2' }}">
         @if (auth()->user()->hasPermission('purchase_orders.amend'))
-                <section class="elite-panel-shadow rounded-xl border border-slate-200 bg-white p-4" aria-labelledby="po-amend-heading">
-                    <h2 id="po-amend-heading" class="font-semibold text-slate-900">Record an amendment</h2>
-                    <form method="POST" action="{{ route('purchase-orders.amend', $purchaseOrder) }}" class="mt-3 grid gap-3 sm:grid-cols-2">@csrf
-                        <label class="block text-sm font-medium">PO number<input name="po_number" required maxlength="100" value="{{ old('po_number', $purchaseOrder->po_number) }}" class="mt-1 h-9 w-full rounded-md border-slate-300 text-sm"></label>
-                        <label class="block text-sm font-medium">Received date<input type="text" name="received_date" required value="{{ old('received_date', $purchaseOrder->received_date->format('d/m/Y')) }}" placeholder="DD/MM/YYYY" inputmode="numeric" autocomplete="off" maxlength="10" pattern="(0[1-9]|[12][0-9]|3[01])/(0[1-9]|1[0-2])/[0-9]{4}" class="mt-1 h-9 w-full rounded-md border-slate-300 text-sm tabular-nums"></label>
-                        <label class="block text-sm font-medium sm:col-span-2">Reason<input name="reason" required maxlength="500" value="{{ old('reason') }}" placeholder="Describe the PO amendment reason" class="mt-1 h-9 w-full rounded-md border-slate-300 text-sm"></label>
-                        <button class="ui-button h-9 justify-self-start rounded-md bg-brand px-3 text-sm font-semibold text-white sm:col-span-2">Record amendment</button>
-                    </form>
-                </section>
+            <section class="elite-panel-shadow rounded-xl border border-slate-200 bg-white p-4" aria-labelledby="po-amend-heading">
+                <h2 id="po-amend-heading" class="font-semibold text-slate-900">Record an amendment</h2>
+                <form method="POST" action="{{ route('purchase-orders.amend', $purchaseOrder) }}" class="mt-3 grid gap-3 sm:grid-cols-2">@csrf
+                    <label class="block text-sm font-medium">PO number<input name="po_number" required maxlength="100" value="{{ old('po_number', $purchaseOrder->po_number) }}" class="mt-1 h-9 w-full rounded-md border-slate-300 text-sm"></label>
+                    <label class="block text-sm font-medium">Received date<input type="text" name="received_date" required value="{{ old('received_date', $purchaseOrder->received_date->format('d/m/Y')) }}" placeholder="DD/MM/YYYY" inputmode="numeric" autocomplete="off" maxlength="10" pattern="(0[1-9]|[12][0-9]|3[01])/(0[1-9]|1[0-2])/[0-9]{4}" class="mt-1 h-9 w-full rounded-md border-slate-300 text-sm tabular-nums"></label>
+                    <label class="block text-sm font-medium sm:col-span-2">Reason<input name="reason" required maxlength="500" value="{{ old('reason') }}" placeholder="Describe the PO amendment reason" class="mt-1 h-9 w-full rounded-md border-slate-300 text-sm"></label>
+                    <button class="ui-button h-9 justify-self-start rounded-md bg-brand px-3 text-sm font-semibold text-white sm:col-span-2">Record amendment</button>
+                </form>
+            </section>
         @endif
 
-        <section class="elite-panel-shadow rounded-xl border border-slate-200 bg-white p-4" aria-labelledby="po-amendments-heading">
-        <h2 id="po-amendments-heading" class="font-semibold text-slate-900">Amendment history</h2>
-        <ol class="mt-3 divide-y divide-slate-200 text-sm">
-            @forelse ($purchaseOrder->amendments as $amendment)
-                <li class="py-3 first:pt-0"><p><strong>Amendment {{ $amendment->amendment_number }}</strong> · {{ $amendment->created_at->format('d M Y, g:i A') }} · {{ $amendment->actor->name }}</p><p class="mt-1 text-slate-600">{{ $amendment->before_snapshot['po_number'] }} → {{ $amendment->after_snapshot['po_number'] }} · {{ $amendment->reason }}</p></li>
-            @empty
-                <li class="pt-2 text-slate-500">No amendments recorded.</li>
-            @endforelse
-        </ol>
-        </section>
+            <section class="elite-panel-shadow rounded-xl border border-slate-200 bg-white p-4" aria-labelledby="po-amendments-heading">
+                <h2 id="po-amendments-heading" class="font-semibold text-slate-900">Amendment history</h2>
+                <ol class="mt-3 divide-y divide-slate-200 text-sm">
+                    @forelse ($purchaseOrder->amendments as $amendment)
+                        <li class="py-3 first:pt-0"><p><strong>Amendment {{ $amendment->amendment_number }}</strong> · {{ $amendment->created_at->format('d M Y, g:i A') }} · {{ $amendment->actor->name }}</p><p class="mt-1 text-slate-600">{{ $amendment->before_snapshot['po_number'] }} → {{ $amendment->after_snapshot['po_number'] }} · {{ $amendment->reason }}</p></li>
+                    @empty
+                        <li class="pt-2 text-slate-500">No amendments recorded.</li>
+                    @endforelse
+                </ol>
+            </section>
+        </div>
     </section>
 </div>
 </x-layouts.app>

@@ -241,3 +241,17 @@
 - **Reason:** Shared-hosting releases must not depend on terminal access for schema or cache maintenance.
 - **State:** Implemented and packaged locally in v1.3.25. PHP syntax passed and the production autoload/archive audit passed; no database migration, browser verification, or deployment was performed.
 - **Operational note:** Migrations run with the configured database and require that account to have the schema permissions needed by each pending migration. The first request after deployment can wait for migration completion.
+
+## D-039 — PO record comparison and management layout
+
+- **Decision:** Show the PO line total beside quoted rate and PO rate, move the rate variance under the quoted unit and quantity, set the item column to 20% by default, and place PO detail editing beside a stacked amendment form and history on desktop. Set control-sized minimum widths so resized columns do not allow their contents to overlap.
+- **Reason:** The supplied PO record UI organizes variance and total information with each item and keeps related amendment controls together.
+- **State:** Implemented locally and visually reviewed in the authenticated local browser. The item column measured 194 px of 968 px (20.04%); select, input, total and result contents stayed within their cells. The comparison table remains resizable, and the final resize handle is kept inside the table boundary to avoid a stray 4 px desktop scrollbar.
+- **Rules:** Line totals are products of entered PO quantity and rate, each rounded half-up to two decimals. Approval submission requires every line to have a unit, quantity and rate, and the summed line amounts to match the customer PO value exactly. The server enforces this check under the locked transition transaction; the UI prevents submission while values do not match or have unsaved changes.
+
+## D-040 — Match PO lines to the customer PO value before approval
+
+- **Decision:** Add a summed PO line amount to the reconciliation table and require it to equal the entered customer PO value before a draft or returned PO can be submitted for approval.
+- **Reason:** Reviewers need the customer PO line entries and total to reconcile to the recorded commercial amount before the approval workflow begins.
+- **State:** Implemented locally. UI and server checks use two-decimal, half-up line rounding. Browser rendering showed 12,802.00 against a 13,676.00 customer PO value and disabled submission. The server rejection path was inspected in code but not exercised by submitting an unmatched PO.
+- **Rules:** Each line must have a unit, quantity and rate. The compare target is the entered `po_value`; customer GST handling continues to use the stored PO value fields. The locked server transition is authoritative even if a request bypasses the disabled UI button.
