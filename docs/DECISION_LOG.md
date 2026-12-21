@@ -251,7 +251,7 @@
 
 ## D-040 — Match PO lines to the customer PO value before approval
 
-- **Decision:** Add a summed PO line amount to the reconciliation table and require it to equal the entered customer PO value before a draft or returned PO can be submitted for approval.
+- **Decision:** Add a summed PO line amount to the reconciliation table, place the customer value and match status in a full-width summary below the table, and require the sum to equal the entered customer PO value before a draft or returned PO can be submitted for approval.
 - **Reason:** Reviewers need the customer PO line entries and total to reconcile to the recorded commercial amount before the approval workflow begins.
-- **State:** Implemented locally. UI and server checks use two-decimal, half-up line rounding. Browser rendering showed 12,802.00 against a 13,676.00 customer PO value and disabled submission. The server rejection path was inspected in code but not exercised by submitting an unmatched PO.
+- **State:** Implemented locally. UI and server checks use two-decimal, half-up line rounding. Browser review confirmed the customer PO value/match status is below the table. The saved line total matched 13,676.00 and submission was enabled; no submission was made. The server rejection path was inspected in code but not exercised by submitting an unmatched PO.
 - **Rules:** Each line must have a unit, quantity and rate. The compare target is the entered `po_value`; customer GST handling continues to use the stored PO value fields. The locked server transition is authoritative even if a request bypasses the disabled UI button.

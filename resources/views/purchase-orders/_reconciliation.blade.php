@@ -126,16 +126,21 @@
                     <tr>
                         <td colspan="5" class="px-4 py-3 text-right font-semibold text-slate-800">Total PO line amount</td>
                         <td class="px-3 py-3 font-semibold tabular-nums text-slate-900"><span id="po-reconciliation-line-total">{{ number_format((float) $lineReconciliationState['line_total'], 2) }}</span></td>
-                        <td class="px-4 py-3 align-top">
-                            <span id="po-reconciliation-total-status" role="status" aria-live="polite" class="block text-xs font-semibold {{ $lineReconciliationState['matches'] ? 'text-emerald-700' : 'text-amber-700' }}">{{ $lineReconciliationState['matches'] ? 'Matches' : ($lineReconciliationState['complete'] ? 'Does not match' : 'Incomplete') }}</span>
-                            <span class="mt-1 block text-[11px] text-slate-600">Customer value: <span id="po-reconciliation-customer-value" class="tabular-nums">{{ $lineReconciliationState['customer_value'] !== null ? number_format((float) $lineReconciliationState['customer_value'], 2) : '—' }}</span></span>
-                            <span id="po-reconciliation-match-detail" class="mt-1 block text-[11px] text-slate-500">{{ $lineReconciliationState['matches'] ? 'Ready to submit' : ($lineReconciliationState['complete'] ? 'Line total must match customer value' : 'Complete every PO line') }}</span>
-                        </td>
+                        <td class="px-4 py-3"></td>
                     </tr>
                 </tfoot>
             @endif
         </table>
     </div>
+    @if ($snapshotLines !== [])
+        <div aria-label="Customer PO value match" class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white px-4 py-3">
+            <p class="text-sm text-slate-600">Customer PO value: <span id="po-reconciliation-customer-value" class="font-semibold tabular-nums text-slate-900">{{ $lineReconciliationState['customer_value'] !== null ? number_format((float) $lineReconciliationState['customer_value'], 2) : '—' }}</span></p>
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span id="po-reconciliation-total-status" role="status" aria-live="polite" class="text-sm font-semibold {{ $lineReconciliationState['matches'] ? 'text-emerald-700' : 'text-amber-700' }}">{{ $lineReconciliationState['matches'] ? 'Matches' : ($lineReconciliationState['customer_value'] === null ? 'No customer value' : ($lineReconciliationState['complete'] ? 'Does not match' : 'Incomplete')) }}</span>
+                <span id="po-reconciliation-match-detail" class="text-sm text-slate-500">{{ $lineReconciliationState['matches'] ? 'Ready to submit' : ($lineReconciliationState['customer_value'] === null ? 'Customer PO value not recorded' : ($lineReconciliationState['complete'] ? 'Line total must match customer value' : 'Complete every PO line')) }}</span>
+            </div>
+        </div>
+    @endif
     @if ($canEditReconciliation)
         </form>
         <script>
