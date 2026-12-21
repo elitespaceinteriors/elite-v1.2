@@ -135,9 +135,9 @@
     @if ($snapshotLines !== [])
         <div aria-label="Customer PO value match" class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white px-4 py-3">
             <p class="text-sm text-slate-600">Customer PO value: <span id="po-reconciliation-customer-value" class="font-semibold tabular-nums text-slate-900">{{ $lineReconciliationState['customer_value'] !== null ? number_format((float) $lineReconciliationState['customer_value'], 2) : '—' }}</span></p>
-            <div class="flex min-w-0 flex-col items-start gap-1 sm:items-end">
+            <div class="flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1">
                 <span id="po-reconciliation-total-status" role="status" aria-live="polite" class="inline-flex max-w-full rounded-full px-2.5 py-1 text-xs font-semibold {{ $lineReconciliationState['matches'] ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800' }}">{{ $lineReconciliationState['matches'] ? 'Matches' : ($lineReconciliationState['customer_value'] === null ? 'No customer value' : ($lineReconciliationState['complete'] ? 'Does not match' : 'Incomplete')) }}</span>
-                <span id="po-reconciliation-match-detail" class="max-w-full text-right text-xs leading-5 text-slate-500">{{ $lineReconciliationState['matches'] ? 'Ready to submit' : ($lineReconciliationState['customer_value'] === null ? 'Customer PO value not recorded' : ($lineReconciliationState['complete'] ? 'Line total must match customer value' : 'Complete every PO line')) }}</span>
+                <span id="po-reconciliation-match-detail" class="max-w-full text-xs leading-5 text-slate-500">{{ $lineReconciliationState['matches'] ? 'Ready to submit' : ($lineReconciliationState['customer_value'] === null ? 'Customer PO value not recorded' : ($lineReconciliationState['complete'] ? 'Line total must match customer value' : 'Complete every PO line')) }}</span>
             </div>
         </div>
     @endif
