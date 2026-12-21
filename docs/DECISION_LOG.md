@@ -228,3 +228,9 @@
 - **Reason:** The PO approval process needs a direct line-by-line comparison while preserving the approved quotation as the historical source of truth.
 - **State:** Implemented locally with a nullable JSON column migration and permission-checked update action. Migration and browser workflow have not been exercised; no existing database or deployment was used.
 - **Decisions still needed:** Whether missing PO line values or rate variances should block submission/approval, and what unit equivalence or conversion rules apply. Current behavior does not invent these policies.
+
+## D-037 — Show linked PO summary on quotation workflow
+
+- **Decision:** Once a customer PO is linked to a quotation revision, show its PO number, approval status, and entered PO value in the quotation workflow card. Only users authorized to view PO details and the quotation scope see the summary and record link.
+- **Reason:** Users need to confirm the recorded PO and its approval state from the quotation workflow without searching the separate PO register.
+- **State:** Implemented locally. Controller PHP lint and `git diff --check` passed. Blade view caching did not finish in this environment; no database connection, migration application, browser workflow, build, or deployment was used for this change.

@@ -82,9 +82,16 @@ class QuotationController extends Controller
         else $revision->family->setRelation('members', collect());
         $user = auth()->user();
         $poModuleEnabled = app(\App\Services\ModuleConfigurationService::class)->isEnabled('purchase_orders');
+        $linkedPurchaseOrder = $poModuleEnabled ? $revision->purchaseOrders()->latest('id')->first() : null;
+        $canViewLinkedPurchaseOrder = $linkedPurchaseOrder !== null
+            && ($user->hasPermission('view_po_details') || $user->hasPermission('purchase_orders.view'))
+            && ($user->hasPermission('quotations.view_all')
+                || ($user->hasPermission('quotations.view_own') && (int) $revision->prepared_by === (int) $user->id));
         $canManageMembers = $access->mayManageMembers($user, (int) $revision->quotation_family_id);
         return response()->view('quotations.show', [
             'revision' => $revision,
+            'linkedPurchaseOrder' => $linkedPurchaseOrder,
+            'canViewLinkedPurchaseOrder' => $canViewLinkedPurchaseOrder,
             'canManageMembers' => $canManageMembers,
             'canEditRevision' => $access->mayEditRevision($user, $revision),
             'canReviewQuotation' => $user->hasPermission('quotations.review') || $user->hasPermission('quotations.approve'),
