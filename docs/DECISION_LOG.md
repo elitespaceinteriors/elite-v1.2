@@ -234,3 +234,10 @@
 - **Decision:** Once a customer PO is linked to a quotation revision, show its PO number, approval status, and entered PO value in the quotation workflow card. Only users authorized to view PO details and the quotation scope see the summary and record link.
 - **Reason:** Users need to confirm the recorded PO and its approval state from the quotation workflow without searching the separate PO register.
 - **State:** Implemented locally. Controller PHP lint and `git diff --check` passed. Blade view caching did not finish in this environment; no database connection, migration application, browser workflow, build, or deployment was used for this change.
+
+## D-038 — Apply release migrations and clear caches through web startup
+
+- **Decision:** On the first request after a new release version is installed, serialize an automatic Laravel migration and clear config, route, application, and optimization caches. Persist completion only after every operation succeeds; keep returning a generic temporary-unavailable response and retry on later requests after failure.
+- **Reason:** Shared-hosting releases must not depend on terminal access for schema or cache maintenance.
+- **State:** Implemented and packaged locally in v1.3.25. PHP syntax passed and the production autoload/archive audit passed; no database migration, browser verification, or deployment was performed.
+- **Operational note:** Migrations run with the configured database and require that account to have the schema permissions needed by each pending migration. The first request after deployment can wait for migration completion.

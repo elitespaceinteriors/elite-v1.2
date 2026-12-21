@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\PurchaseOrder;
+use App\Models\BillingUnit;
 use App\Models\QuotationRevision;
 use App\Services\PurchaseOrderService;
 use App\Services\QuotationAccessService;
@@ -76,7 +77,8 @@ class PurchaseOrderController extends Controller
     {
         $this->authorizeView($purchaseOrder);
         $purchaseOrder->load(['client', 'revision.family', 'recorder', 'amendments.actor']);
-        return response()->view('purchase-orders.show', ['purchaseOrder' => $purchaseOrder]);
+        $billingUnits = BillingUnit::query()->where('is_active', true)->orderBy('label')->get(['code', 'label']);
+        return response()->view('purchase-orders.show', ['purchaseOrder' => $purchaseOrder, 'billingUnits' => $billingUnits]);
     }
 
     public function amend(Request $request, PurchaseOrder $purchaseOrder, PurchaseOrderService $orders): RedirectResponse
