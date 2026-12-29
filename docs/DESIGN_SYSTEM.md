@@ -24,6 +24,8 @@ Warm, restrained enterprise workspace. Use burgundy as the primary action and se
 | `status.success` | `#2E6F4E` | Approved/success with pale green container |
 | `status.warning` | `#9A5B13` | Review/warning with pale amber container |
 | `status.error` | `#BA1A1A` | Error/deny with pale red container |
+| `--elite-scrim` | `rgb(29 26 31 / .52)` | Dialog backdrop |
+| `--elite-scrim-subtle` | `rgb(29 26 31 / .38)` | Nested dialog backdrop |
 
 ## Typography and geometry
 

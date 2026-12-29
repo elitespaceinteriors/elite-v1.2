@@ -272,10 +272,10 @@
 
 - **Decision:** Let each active signed-in user add, edit, hide, and remove personal utility links from the workspace launcher. Store each personal catalog under a user-specific settings key. Keep administrator-managed links read-only to ordinary users; only the existing administration permission can change that catalog.
 - **Reason:** Users need to personalize their launcher without changing or hiding approved shared destinations.
-- **State:** Implemented locally with owner-scoped service methods, audit events, and launcher controls. No migration is required. PHP lint, frontend build, package-map validation, and browser flow are pending; no production data or deployment is involved.
+- **State:** Implemented locally with owner-scoped service methods, audit events, and launcher controls. No migration is required. PHP lint, frontend build, and the browser add/remove flow passed; no production data or deployment was involved.
 
 ## D-042 — Simplify personal utility tool setup
 
 - **Decision:** Assign the next display position automatically when a user adds a tool. Use a searchable in-app Material Symbols picker and link to the full Google icon catalog. Default new personal tools to visible; expose the personal visibility toggle only when editing an existing personal tool.
 - **Reason:** Reduce form clutter and make icon selection discoverable while keeping visibility changes tied to editing a saved personal link.
-- **State:** Implemented locally. Frontend build and browser verification are pending; no production data or deployment was used.
+- **State:** Implemented locally. PHP lint and frontend build passed. Browser review confirmed the add form has no display-order or visibility toggle, the searchable icon picker selects an icon, and edit mode exposes the personal visibility toggle. Added and documented shared design-system tokens for layered modal backdrops. A temporary sample link was added and removed; no production data or deployment was used.

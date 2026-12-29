@@ -21,6 +21,8 @@
   --elite-ink-muted: #6E6970;                /* Secondary / helper / table metadata ink */
   --elite-outline: #6E6970;
   --elite-border: #E7E2DE;                   /* 1px hairline border on cards, rails, inputs */
+  --elite-scrim: rgb(29 26 31 / .52);       /* Dialog backdrop */
+  --elite-scrim-subtle: rgb(29 26 31 / .38); /* Nested dialog backdrop */
 
   /* Semantic Status Colors */
   --elite-success: #2E6F4E;

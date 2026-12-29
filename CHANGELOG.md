@@ -1,8 +1,13 @@
+## v1.3.30 — 2026-12-29
+
+- Fixed the Material Symbols picker so its icon grid scrolls within the dialog while the title and search field stay visible.
+
 ## v1.3.29 — 2026-12-29
 
 - Removed the personal tool display-order field; new links follow the user's existing order.
 - Added a searchable Material Symbols picker and a link to browse the full icon catalog.
 - Show the personal visibility toggle when editing a saved tool; new tools are visible by default.
+- Added shared design tokens for the utility manager's layered dialog backdrops.
 
 ## v1.3.28 — 2026-12-29
 
