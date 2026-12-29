@@ -1,5 +1,11 @@
 # Decision log
 
+## D-037 — Keep Livewire reset actions separate from internal helpers
+
+- **Decision:** Livewire action methods that receive container-injected services should delegate to a private helper for internal calls. Do not call the public action as a normal method unless all required arguments are supplied.
+- **Reason:** A utility-tool save succeeded, then the page raised `ArgumentCountError` when it called `resetForm()` without the injected catalog service.
+- **State:** Fixed locally in v1.3.27. Browser reload confirmed the page renders and the saved tool remains listed; the Clear form action completed without an error. No deployment or release archive was produced.
+
 ## D-036 — Managed workspace utility tools
 
 - **Decision:** Store workspace launcher links as a JSON catalog in the existing system settings table. Only enabled HTTPS links appear for signed-in users. Users with `administration.system.manage` may create, update, order, hide, and remove entries. Use the existing SiteSnap IOS and SiteSnap APK links as defaults. Keep audit entries for create/update/remove actions.
@@ -261,3 +267,15 @@
 - **Reason:** Reviewers need the customer PO line entries and total to reconcile to the recorded commercial amount before the approval workflow begins.
 - **State:** Implemented locally. UI and server checks use two-decimal, half-up line rounding. Browser review confirmed the customer PO value/match status is below the table. The saved line total matched 13,676.00 and submission was enabled; no submission was made. The server rejection path was inspected in code but not exercised by submitting an unmatched PO.
 - **Rules:** Each line must have a unit, quantity and rate. The compare target is the entered `po_value`; customer GST handling continues to use the stored PO value fields. The locked server transition is authoritative even if a request bypasses the disabled UI button.
+
+## D-041 — Keep personal utility links separate from managed tools
+
+- **Decision:** Let each active signed-in user add, edit, hide, and remove personal utility links from the workspace launcher. Store each personal catalog under a user-specific settings key. Keep administrator-managed links read-only to ordinary users; only the existing administration permission can change that catalog.
+- **Reason:** Users need to personalize their launcher without changing or hiding approved shared destinations.
+- **State:** Implemented locally with owner-scoped service methods, audit events, and launcher controls. No migration is required. PHP lint, frontend build, package-map validation, and browser flow are pending; no production data or deployment is involved.
+
+## D-042 — Simplify personal utility tool setup
+
+- **Decision:** Assign the next display position automatically when a user adds a tool. Use a searchable in-app Material Symbols picker and link to the full Google icon catalog. Default new personal tools to visible; expose the personal visibility toggle only when editing an existing personal tool.
+- **Reason:** Reduce form clutter and make icon selection discoverable while keeping visibility changes tied to editing a saved personal link.
+- **State:** Implemented locally. Frontend build and browser verification are pending; no production data or deployment was used.

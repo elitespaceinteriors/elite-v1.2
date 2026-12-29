@@ -34,6 +34,7 @@ Route middleware and application services enforce permissions server-side. Recor
 | `administration.smtp.manage`, `administration.redis.manage` | Mail and cache settings/diagnostics |
 | `administration.audit.view` | Audit event search |
 | `administration.system.manage` | Approved application settings, system administration, and utility tool catalog management |
+| Personal utility tools | Any active signed-in user may create, update, hide, or remove only the links stored under that user's own settings key. Administrator-managed catalog entries remain read-only in the launcher. |
 
 ## High-risk checks
 

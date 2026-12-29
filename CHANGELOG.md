@@ -1,3 +1,19 @@
+## v1.3.29 — 2026-12-29
+
+- Removed the personal tool display-order field; new links follow the user's existing order.
+- Added a searchable Material Symbols picker and a link to browse the full icon catalog.
+- Show the personal visibility toggle when editing a saved tool; new tools are visible by default.
+
+## v1.3.28 — 2026-12-29
+
+- Added private utility links per signed-in user with add, edit, hide, and remove controls.
+- Kept administrator-managed utility links view-only in the launcher and separated from personal tools.
+- Added per-user settings persistence and audit events without requiring a database migration.
+
+## v1.3.27 — 2026-12-29
+
+- Fixed the utility tools form reset after save and remove so Livewire actions do not call a dependency-injected action method directly.
+
 ## v1.3.26 — 2026-12-29
 
 - Added Administration > Utility tools management for creating, updating, ordering, enabling or hiding, and removing launcher links.

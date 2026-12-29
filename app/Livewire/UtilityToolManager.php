@@ -57,7 +57,7 @@ final class UtilityToolManager extends Component
 
         $catalog->save($validated['form'], $this->editingId);
 
-        $this->resetForm();
+        $this->clearForm($catalog);
         $this->dispatch('application-toast', message: 'Utility tool saved.', tone: 'success');
     }
 
@@ -67,7 +67,7 @@ final class UtilityToolManager extends Component
         $catalog->remove($id);
 
         if ($this->editingId === $id) {
-            $this->resetForm();
+            $this->clearForm($catalog);
         }
         $this->dispatch('application-toast', message: 'Utility tool removed.', tone: 'success');
     }
@@ -75,6 +75,11 @@ final class UtilityToolManager extends Component
     public function resetForm(UtilityToolCatalog $catalog): void
     {
         Gate::authorize('administration.system.manage');
+        $this->clearForm($catalog);
+    }
+
+    private function clearForm(UtilityToolCatalog $catalog): void
+    {
         $this->editingId = null;
         $this->form = [
             'label' => '',

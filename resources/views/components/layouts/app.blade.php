@@ -53,22 +53,7 @@
     <div class="app-main">
         <header class="topbar"><button class="ui-button mobile-menu" type="button" @click="mobileNav = !mobileNav" aria-label="Open navigation"><span class="material-symbols-outlined" aria-hidden="true">menu</span></button><div class="topbar-context">Elite Space Interiors <span>/</span> <strong>Workspace</strong></div>
             <div class="topbar-actions">
-                <div class="app-launcher" x-data="{ open: false, hovering: false }" @click.outside="open = false" @keydown.escape.window="open = false">
-                    <button type="button" class="app-launcher-trigger" @click="open = !open" @mouseenter="hovering = true" @mouseleave="hovering = false" @focus="hovering = true" @blur="hovering = false" :aria-expanded="open.toString()" aria-controls="internal-app-launcher" aria-label="Open utility tools" title="Utility tools">
-                        <span class="app-launcher-icon" aria-hidden="true">
-                            <img x-show="!hovering" src="https://img.icons8.com/?size=50&amp;id=7ug4Wa1wp9vf&amp;format=png" alt="" width="25" height="25">
-                            <img x-show="hovering" src="{{ $launcherHoverAsset }}" alt="" width="25" height="25" decoding="async">
-                        </span>
-                    </button>
-                    <section id="internal-app-launcher" class="app-launcher-popover" x-show="open" x-transition x-cloak aria-label="Utility tools">
-                        <h2>Utility tools</h2>
-                        <div class="app-launcher-grid">
-                            @foreach(app(\App\Services\UtilityToolCatalog::class)->enabledForLauncher() as $tool)
-                                <a href="{{ $tool['url'] }}" target="_blank" rel="noopener noreferrer"><span class="material-symbols-outlined" aria-hidden="true">{{ $tool['icon'] }}</span><span>{{ $tool['label'] }}</span></a>
-                            @endforeach
-                        </div>
-                    </section>
-                </div>
+                <livewire:utility-tool-launcher />
                 <div class="account-menu" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.window="open = false"><button type="button" class="account-menu-trigger" @click="open = !open" :aria-expanded="open.toString()" aria-label="Open account menu"><span class="user-name">{{ auth()->user()->name }}</span>@if(auth()->user()->profile_photo_path)<img class="avatar" src="{{ route('profile.photo') }}" alt="">@else<span class="avatar" aria-hidden="true">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</span>@endif<span class="material-symbols-outlined account-chevron" aria-hidden="true">expand_more</span></button><div class="account-menu-popover" x-show="open" x-transition x-cloak><a href="{{ route('profile.show') }}">My profile</a>@if(auth()->user()->isSuperAdministrator())<a href="{{ route('admin.my-company') }}">My Company</a>@endif<form method="POST" action="{{ route('logout') }}">@csrf<button type="submit">Sign out</button></form></div></div>
             </div>
         </header>
