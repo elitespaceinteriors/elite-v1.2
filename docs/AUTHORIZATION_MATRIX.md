@@ -33,7 +33,7 @@ Route middleware and application services enforce permissions server-side. Recor
 | `administration.permissions.manage` | Direct user permission overrides |
 | `administration.smtp.manage`, `administration.redis.manage` | Mail and cache settings/diagnostics |
 | `administration.audit.view` | Audit event search |
-| `administration.system.manage` | Approved application settings and system administration |
+| `administration.system.manage` | Approved application settings, system administration, and utility tool catalog management |
 
 ## High-risk checks
 

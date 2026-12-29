@@ -1,3 +1,9 @@
+## v1.3.26 — 2026-12-29
+
+- Added Administration > Utility tools management for creating, updating, ordering, enabling or hiding, and removing launcher links.
+- Renamed the workspace launcher to Utility tools and loaded enabled entries from the managed catalog.
+- Kept the existing SiteSnap IOS and SiteSnap APK destinations as the initial catalog defaults.
+
 ## v1.3.21 — 2026-12-17
 
 - Added inline editing for quotation category descriptions and retained the edits in quotation snapshots.

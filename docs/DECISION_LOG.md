@@ -1,5 +1,11 @@
 # Decision log
 
+## D-036 — Managed workspace utility tools
+
+- **Decision:** Store workspace launcher links as a JSON catalog in the existing system settings table. Only enabled HTTPS links appear for signed-in users. Users with `administration.system.manage` may create, update, order, hide, and remove entries. Use the existing SiteSnap IOS and SiteSnap APK links as defaults. Keep audit entries for create/update/remove actions.
+- **Reason:** Let an authorized administrator maintain the launcher without a source-code edit while preserving safe external-link handling and the current two destinations.
+- **State:** Implemented locally in v1.3.26 with no new database migration and a role-protected Livewire management page. Browser inspection confirmed the two defaults and form render; create/update/delete submissions were not exercised. No release archive or deployment was performed.
+
 ## D-034 — PO module permission-gated collection and review
 
 - **Decision:** Keep the existing persisted Purchase Orders module switch. When enabled, record required customer PO metadata and a private attachment against the latest approved quotation revision; create an initial draft PO and require a separate permission-controlled approval transition. When disabled, retain the legacy quotation status action. Use explicit PO permission keys and do not seed those granular permissions onto the super-administrator role.

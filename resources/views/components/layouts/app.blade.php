@@ -31,13 +31,14 @@
             @endif
             @if($moduleFlags['clients']['is_enabled']) @can('clients.view') <a x-show="menuLinkMatches($el)" class="nav-link" href="{{ route('clients') }}"><span class="nav-icon material-symbols-outlined" aria-hidden="true">groups</span><span>Clients</span></a>@endcan @endif
             @if($moduleFlags['sources']['is_enabled']) @can('mboq.sources.review') <a x-show="menuLinkMatches($el)" class="nav-link" href="{{ route('sources') }}"><span class="nav-icon material-symbols-outlined" aria-hidden="true">source</span><span>Source management</span></a>@endcan @endif
-            @if(auth()->user()->can('administration.users-or-permissions.manage') || auth()->user()->can('administration.roles.manage') || auth()->user()->can('administration.system.manage') || auth()->user()->can('administration.smtp.manage') || auth()->user()->can('administration.redis.manage') || auth()->user()->can('administration.audit.view') || auth()->user()->can('data.import') || auth()->user()->can('data.export'))
+                    @if(auth()->user()->can('administration.users-or-permissions.manage') || auth()->user()->can('administration.roles.manage') || auth()->user()->can('administration.system.manage') || auth()->user()->can('administration.smtp.manage') || auth()->user()->can('administration.redis.manage') || auth()->user()->can('administration.audit.view') || auth()->user()->can('data.import') || auth()->user()->can('data.export'))
                 <details class="nav-group" open x-show="menuGroupMatches($el)" :open="menuSearch.trim() !== '' || $el.open">
                     <summary><span class="nav-icon material-symbols-outlined" aria-hidden="true">settings</span><span>Administration</span><span class="nav-chevron material-symbols-outlined" aria-hidden="true">expand_more</span></summary>
                     @if($moduleFlags['data_management']['is_enabled'] && auth()->user()->can('administration.data.manage')) <a x-show="menuLinkMatches($el)" class="nav-sub {{ request()->routeIs('admin.data-management') ? 'is-active' : '' }}" href="{{ route('admin.data-management') }}">Data Management</a>@endif
                     @if(auth()->user()->can('administration.system.manage') || auth()->user()->can('manage_po_settings')) <a x-show="menuLinkMatches($el)" class="nav-sub {{ request()->routeIs('admin.modules') ? 'is-active' : '' }}" href="{{ route('admin.modules') }}">Modules</a>@endif
                     @can('administration.users-or-permissions.manage') <a x-show="menuLinkMatches($el)" class="nav-sub {{ request()->routeIs('admin.users') ? 'is-active' : '' }}" href="{{ route('admin.users') }}">Users & permissions</a>@endcan
                     @can('administration.roles.manage') <a x-show="menuLinkMatches($el)" class="nav-sub {{ request()->routeIs('admin.roles') ? 'is-active' : '' }}" href="{{ route('admin.roles') }}">Roles</a>@endcan
+                    @can('administration.system.manage') <a x-show="menuLinkMatches($el)" class="nav-sub {{ request()->routeIs('admin.utility-tools') ? 'is-active' : '' }}" href="{{ route('admin.utility-tools') }}">Utility tools management</a>@endcan
                     @can('administration.system.manage') <a x-show="menuLinkMatches($el)" class="nav-sub {{ request()->routeIs('admin.commercial.templates') ? 'is-active' : '' }}" href="{{ route('admin.commercial.templates') }}">Commercial terms</a><a x-show="menuLinkMatches($el)" class="nav-sub {{ request()->routeIs('admin.commercial.quotation-series') ? 'is-active' : '' }}" href="{{ route('admin.commercial.quotation-series') }}">Quotation numbering</a>@endcan
                     @if(auth()->user()->can('administration.system.manage') || auth()->user()->can('administration.smtp.manage') || auth()->user()->can('administration.redis.manage')) <a x-show="menuLinkMatches($el)" class="nav-sub {{ request()->routeIs('admin.operations.settings') ? 'is-active' : '' }}" href="{{ route('admin.operations.settings') }}">Administration settings</a>@endif
                     @if(auth()->user()->isSuperAdministrator()) <a x-show="menuLinkMatches($el)" class="nav-sub {{ request()->routeIs('admin.my-company') ? 'is-active' : '' }}" href="{{ route('admin.my-company') }}">My Company</a>@endif
@@ -53,17 +54,18 @@
         <header class="topbar"><button class="ui-button mobile-menu" type="button" @click="mobileNav = !mobileNav" aria-label="Open navigation"><span class="material-symbols-outlined" aria-hidden="true">menu</span></button><div class="topbar-context">Elite Space Interiors <span>/</span> <strong>Workspace</strong></div>
             <div class="topbar-actions">
                 <div class="app-launcher" x-data="{ open: false, hovering: false }" @click.outside="open = false" @keydown.escape.window="open = false">
-                    <button type="button" class="app-launcher-trigger" @click="open = !open" @mouseenter="hovering = true" @mouseleave="hovering = false" @focus="hovering = true" @blur="hovering = false" :aria-expanded="open.toString()" aria-controls="internal-app-launcher" aria-label="Open internal apps and tools" title="Internal apps and tools">
+                    <button type="button" class="app-launcher-trigger" @click="open = !open" @mouseenter="hovering = true" @mouseleave="hovering = false" @focus="hovering = true" @blur="hovering = false" :aria-expanded="open.toString()" aria-controls="internal-app-launcher" aria-label="Open utility tools" title="Utility tools">
                         <span class="app-launcher-icon" aria-hidden="true">
                             <img x-show="!hovering" src="https://img.icons8.com/?size=50&amp;id=7ug4Wa1wp9vf&amp;format=png" alt="" width="25" height="25">
                             <img x-show="hovering" src="{{ $launcherHoverAsset }}" alt="" width="25" height="25" decoding="async">
                         </span>
                     </button>
-                    <section id="internal-app-launcher" class="app-launcher-popover" x-show="open" x-transition x-cloak aria-label="Internal apps and tools">
-                        <h2>SiteSnap apps</h2>
+                    <section id="internal-app-launcher" class="app-launcher-popover" x-show="open" x-transition x-cloak aria-label="Utility tools">
+                        <h2>Utility tools</h2>
                         <div class="app-launcher-grid">
-                            <a href="https://sitesnap.elitespaceinteriors.com/" target="_blank" rel="noopener noreferrer"><span class="material-symbols-outlined" aria-hidden="true">phone_iphone</span><span>SiteSnap IOS</span></a>
-                            <a href="https://sitesnap.elitespaceinteriors.com/Elite-SiteSnap-Android.apk" target="_blank" rel="noopener noreferrer"><span class="material-symbols-outlined" aria-hidden="true">android</span><span>SiteSnap APK</span></a>
+                            @foreach(app(\App\Services\UtilityToolCatalog::class)->enabledForLauncher() as $tool)
+                                <a href="{{ $tool['url'] }}" target="_blank" rel="noopener noreferrer"><span class="material-symbols-outlined" aria-hidden="true">{{ $tool['icon'] }}</span><span>{{ $tool['label'] }}</span></a>
+                            @endforeach
                         </div>
                     </section>
                 </div>

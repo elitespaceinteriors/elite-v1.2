@@ -119,6 +119,10 @@ try {
     $classMapUtf8Line = "    'App\\Support\\Utf8Sanitizer' => `$baseDir . '/app/Support/Utf8Sanitizer.php',"
     $classMapDraftPdfLine = "    'App\\Services\\QuotationDraftPdfService' => `$baseDir . '/app/Services/QuotationDraftPdfService.php',"
     $classMapExportLine = "    'App\\Services\\QuotationExportPresenter' => `$baseDir . '/app/Services/QuotationExportPresenter.php',"
+    $classMapUtilityManagerLine = "    'App\\Livewire\\UtilityToolManager' => `$baseDir . '/app/Livewire/UtilityToolManager.php',"
+    $staticMapUtilityManagerLine = "        'App\\Livewire\\UtilityToolManager' => __DIR__ . '/../..' . '/app/Livewire/UtilityToolManager.php',"
+    $classMapUtilityCatalogLine = "    'App\\Services\\UtilityToolCatalog' => `$baseDir . '/app/Services/UtilityToolCatalog.php',"
+    $staticMapUtilityCatalogLine = "        'App\\Services\\UtilityToolCatalog' => __DIR__ . '/../..' . '/app/Services/UtilityToolCatalog.php',"
     $staticMapAnchor = "        'App\\Livewire\\QuotationEditor' => __DIR__ . '/../..' . '/app/Livewire/QuotationEditor.php',"
     $staticMapLine = "        'App\\Livewire\\QuotationLineInlineEditor' => __DIR__ . '/../..' . '/app/Livewire/QuotationLineInlineEditor.php',"
     $staticMapModelAnchor = "        'App\\Models\\QuotationFamily' => __DIR__ . '/../..' . '/app/Models/QuotationFamily.php',"
@@ -180,7 +184,9 @@ try {
         @{ Name = 'App\Services\QuotationExportPresenter'; Line = $classMapExportLine; Anchor = $classMapExportAnchor; StaticLine = $staticMapExportLine; StaticAnchor = $staticMapExportAnchor },
         @{ Name = 'App\Services\QuotationSpreadsheetExporter'; Line = "    'App\\Services\\QuotationSpreadsheetExporter' => `$baseDir . '/app/Services/QuotationSpreadsheetExporter.php',"; Anchor = $classMapExportAnchor; StaticLine = "        'App\\Services\\QuotationSpreadsheetExporter' => __DIR__ . '/../..' . '/app/Services/QuotationSpreadsheetExporter.php',"; StaticAnchor = $staticMapExportAnchor },
         @{ Name = 'App\Support\Utf8Sanitizer'; Line = $classMapUtf8Line; Anchor = $classMapUtf8Anchor; StaticLine = $staticMapUtf8Line; StaticAnchor = $staticMapUtf8Anchor },
-        @{ Name = 'App\Http\Controllers\ProfilePhotoController'; Line = $classMapPhotoLine; Anchor = $classMapPhotoAnchor; StaticLine = $staticMapPhotoLine; StaticAnchor = $staticMapPhotoAnchor }
+        @{ Name = 'App\Http\Controllers\ProfilePhotoController'; Line = $classMapPhotoLine; Anchor = $classMapPhotoAnchor; StaticLine = $staticMapPhotoLine; StaticAnchor = $staticMapPhotoAnchor },
+        @{ Name = 'App\Livewire\UtilityToolManager'; Line = $classMapUtilityManagerLine; Anchor = $classMapProfileAnchor; StaticLine = $staticMapUtilityManagerLine; StaticAnchor = $staticMapProfileAnchor },
+        @{ Name = 'App\Services\UtilityToolCatalog'; Line = $classMapUtilityCatalogLine; Anchor = $classMapExportAnchor; StaticLine = $staticMapUtilityCatalogLine; StaticAnchor = $staticMapExportAnchor }
     )) {
         if (-not $classMapText.Contains("'$($appClass.Name)'")) {
             if (-not $classMapText.Contains($appClass.Anchor)) { throw "Cannot locate the production class-map insertion point for $($appClass.Name)." }
@@ -212,7 +218,7 @@ Created locally: $((Get-Date).ToString('yyyy-MM-dd'))
 Includes current Laravel source, installer files, production Vite assets, and Composer dependencies.
 Composer lock SHA-256: $localLockHash
 Production dependency source: $([IO.Path]::GetFileName($vendorArchivePath)); its composer.lock SHA-256 was verified identical.
-The optimized Composer class map includes all application classes introduced after the dependency snapshot, including App\Livewire\QuotationLineInlineEditor, App\Livewire\UserProfile, App\Models\QuotationFamilyMember, App\Support\TablePagination, App\Support\Utf8Sanitizer, App\Services\QuotationDraftPdfService, App\Services\QuotationExportPresenter, App\Services\QuotationSpreadsheetExporter, and App\Http\Controllers\ProfilePhotoController.
+The optimized Composer class map includes all application classes introduced after the dependency snapshot, including App\Livewire\QuotationLineInlineEditor, App\Livewire\UserProfile, App\Livewire\UtilityToolManager, App\Models\QuotationFamilyMember, App\Support\TablePagination, App\Support\Utf8Sanitizer, App\Services\QuotationDraftPdfService, App\Services\QuotationExportPresenter, App\Services\QuotationSpreadsheetExporter, App\Services\UtilityToolCatalog, and App\Http\Controllers\ProfilePhotoController.
 PHP upload limits: public/.user.ini sets upload_max_filesize to 16M and post_max_size to 32M.
 Deployment: not performed.
 Excluded: local environment files, installation locks, database files and exports, runtime storage data, tests, Git metadata, node_modules, and Composer development packages.
@@ -227,7 +233,7 @@ Excluded: local environment files, installation locks, database files and export
         $names = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
         foreach ($entry in $package.Entries) { [void] $names.Add($entry.FullName) }
         $entryCount = $package.Entries.Count
-        foreach ($required in @('artisan', 'VERSION.txt', '.env.example', '.htaccess', 'INSTALLATION.txt', 'bootstrap/prepare-installer-environment.php', 'bootstrap/prepare-release-upgrade.php', 'database/migrations/2026_12_07_000001_add_quotation_category_descriptions_and_permissions.php', 'database/migrations/2026_12_08_000001_add_family_to_quotation_drafts.php', 'database/migrations/2026_12_08_000001_add_quotation_family_member_access.php', 'database/migrations/2026_12_11_000001_allow_multiple_correction_drafts_per_quotation_revision.php', 'database/migrations/2026_12_11_000002_add_phone_and_profile_photo_to_users.php', 'database/migrations/2026_12_18_000001_add_line_reconciliation_to_purchase_orders.php', 'database/migrations/2026_12_18_000002_ensure_purchase_order_permissions_registered.php', 'app/Livewire/QuotationLineInlineEditor.php', 'app/Livewire/UserProfile.php', 'app/Models/QuotationFamilyMember.php', 'app/Support/TablePagination.php', 'vendor/autoload.php', 'vendor/composer/autoload_classmap.php', 'vendor/composer/autoload_static.php', 'public/index.php', 'public/.user.ini', 'public/build/manifest.json', 'public/images/elite-space-interiors-logo.jpeg', 'BUILD_MANIFEST.txt')) {
+        foreach ($required in @('artisan', 'VERSION.txt', '.env.example', '.htaccess', 'INSTALLATION.txt', 'bootstrap/prepare-installer-environment.php', 'bootstrap/prepare-release-upgrade.php', 'database/migrations/2026_12_07_000001_add_quotation_category_descriptions_and_permissions.php', 'database/migrations/2026_12_08_000001_add_family_to_quotation_drafts.php', 'database/migrations/2026_12_08_000001_add_quotation_family_member_access.php', 'database/migrations/2026_12_11_000001_allow_multiple_correction_drafts_per_quotation_revision.php', 'database/migrations/2026_12_11_000002_add_phone_and_profile_photo_to_users.php', 'database/migrations/2026_12_18_000001_add_line_reconciliation_to_purchase_orders.php', 'database/migrations/2026_12_18_000002_ensure_purchase_order_permissions_registered.php', 'app/Livewire/QuotationLineInlineEditor.php', 'app/Livewire/UserProfile.php', 'app/Livewire/UtilityToolManager.php', 'app/Models/QuotationFamilyMember.php', 'app/Services/UtilityToolCatalog.php', 'resources/views/livewire/utility-tool-manager.blade.php', 'config/utility-tools.php', 'vendor/autoload.php', 'vendor/composer/autoload_classmap.php', 'vendor/composer/autoload_static.php', 'public/index.php', 'public/.user.ini', 'public/build/manifest.json', 'public/images/elite-space-interiors-logo.jpeg', 'BUILD_MANIFEST.txt')) {
             if (-not $names.Contains($required)) { throw "Required release file is missing: $required" }
         }
         foreach ($name in $names) {
@@ -249,7 +255,7 @@ Excluded: local environment files, installation locks, database files and export
     }
 
     $php = 'C:\wamp64\bin\php\php8.3.37\php.exe'
-    $autoloadCheck = "require 'vendor/autoload.php'; `$classes = ['App\\Livewire\\QuotationLineInlineEditor', 'App\\Livewire\\UserProfile', 'App\\Models\\QuotationFamilyMember', 'App\\Support\\TablePagination', 'App\\Support\\Utf8Sanitizer', 'App\\Services\\QuotationDraftPdfService', 'App\\Services\\QuotationExportPresenter', 'App\\Services\\QuotationSpreadsheetExporter', 'App\\Http\\Controllers\\QuotationController', 'App\\Http\\Controllers\\ProfilePhotoController']; `$missing = array_values(array_filter(`$classes, fn (`$class) => !class_exists(`$class))); if (`$missing) { fwrite(STDERR, 'Composer could not load: '.implode(', ', `$missing)); exit(1); } echo 'PRODUCTION_AUTOLOAD_VERIFIED';"
+    $autoloadCheck = "require 'vendor/autoload.php'; `$classes = ['App\\Livewire\\QuotationLineInlineEditor', 'App\\Livewire\\UserProfile', 'App\\Livewire\\UtilityToolManager', 'App\\Models\\QuotationFamilyMember', 'App\\Support\\TablePagination', 'App\\Support\\Utf8Sanitizer', 'App\\Services\\QuotationDraftPdfService', 'App\\Services\\QuotationExportPresenter', 'App\\Services\\QuotationSpreadsheetExporter', 'App\\Services\\UtilityToolCatalog', 'App\\Http\\Controllers\\QuotationController', 'App\\Http\\Controllers\\ProfilePhotoController']; `$missing = array_values(array_filter(`$classes, fn (`$class) => !class_exists(`$class))); if (`$missing) { fwrite(STDERR, 'Composer could not load: '.implode(', ', `$missing)); exit(1); } echo 'PRODUCTION_AUTOLOAD_VERIFIED';"
     Push-Location $stage
     try {
         & $php -c (Join-Path $root '.tmp-php83.ini') -r $autoloadCheck
