@@ -13,6 +13,7 @@ use App\Models\RaBill;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\RaBillService;
+use App\Services\RaBillingService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -133,33 +134,17 @@ class RaBillTest extends TestCase
         $this->assertSame(2, $second->sequence);
     }
 
-    public function test_this_bill_quantities_persist_with_decimal_safe_amounts(): void
-    {
-        $user = $this->userWith(['quotations.view_all', 'invoices.create', 'invoices.edit']);
-        $po = $this->approvedPurchaseOrder($user);
-        $service = app(RaBillService::class);
-        $raBill = $service->createDraftFromPurchaseOrder($user, $po);
-        $item = $raBill->items->firstWhere('display_order', 1); // rate 100.0000
-
-        $updated = $service->updateItems($user, $raBill, $raBill->lock_version, [
-            $item->id => ['this_bill_quantity' => '2.5'],
-        ]);
-
-        $saved = $updated->items->firstWhere('display_order', 1);
-        $this->assertSame('2.5000', $saved->this_bill_quantity);
-        $this->assertSame('250.00', $saved->this_bill_amount);
-        $this->assertSame('250.00', $updated->total);
-        $this->assertSame($raBill->lock_version + 1, $updated->lock_version);
-    }
-
     public function test_submit_is_permission_gated(): void
     {
-        $owner = $this->userWith(['quotations.view_all', 'invoices.create', 'invoices.edit']);
+        $owner = $this->userWith(['quotations.view_all', 'invoices.view', 'invoices.create', 'invoices.edit']);
         $po = $this->approvedPurchaseOrder($owner);
         $service = app(RaBillService::class);
         $raBill = $service->createDraftFromPurchaseOrder($owner, $po);
         $item = $raBill->items->firstWhere('display_order', 1);
-        $raBill = $service->updateItems($owner, $raBill, $raBill->lock_version, [$item->id => ['this_bill_quantity' => '1']]);
+        $billing = app(RaBillingService::class);
+        $line = $billing->addMeasurement($owner, $raBill, $item->ra_billing_item_id);
+        $billing->updateMeasurement($owner, $raBill, $line->id, 'count', '1');
+        $raBill->refresh();
 
         // Without invoices.submit the route gate blocks it.
         $this->actingAs($owner)

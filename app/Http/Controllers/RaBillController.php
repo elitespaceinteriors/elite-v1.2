@@ -4,10 +4,17 @@ namespace App\Http\Controllers;
 
 use App\Models\PurchaseOrder;
 use App\Models\RaBill;
+use App\Services\AuditLogger;
+use App\Services\RaBillPdfExporter;
 use App\Services\RaBillService;
+use App\Services\RaBillSpreadsheetExporter;
+use App\Services\RaBillWorkbook;
+use App\Services\RaBillingService;
 use App\Support\TablePagination;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\Response;
 
 class RaBillController extends Controller
@@ -51,23 +58,13 @@ class RaBillController extends Controller
         return redirect()->route('invoices.show', $raBill)->with('status', 'RA bill drafted from the approved purchase order.');
     }
 
-    public function show(RaBill $raBill): Response
+    public function show(RaBill $raBill, RaBillingService $billing): Response
     {
-        $raBill->load(['client', 'purchaseOrder', 'revision.family', 'creator', 'submitter', 'items', 'statusHistory.changedBy']);
+        $billing->assertMayView(auth()->user(), $raBill);
+        $billing->prepare($raBill->purchaseOrder);
+        $raBill->load(['client', 'purchaseOrder', 'statusHistory.changedBy']);
 
         return response()->view('invoices.show', ['raBill' => $raBill]);
-    }
-
-    public function updateItems(Request $request, RaBill $raBill, RaBillService $service): RedirectResponse
-    {
-        $data = $request->validate([
-            'lock_version' => ['required', 'integer'],
-            'items' => ['array'],
-            'items.*.this_bill_quantity' => ['nullable', 'numeric', 'min:0'],
-        ]);
-        $service->updateItems(auth()->user(), $raBill, (int) $data['lock_version'], $data['items'] ?? []);
-
-        return redirect()->route('invoices.show', $raBill)->with('status', 'RA bill quantities saved.');
     }
 
     public function submit(Request $request, RaBill $raBill, RaBillService $service): RedirectResponse
@@ -79,6 +76,34 @@ class RaBillController extends Controller
         $service->submit(auth()->user(), $raBill, (int) $data['lock_version'], $data['remark'] ?? null);
 
         return redirect()->route('invoices.show', $raBill)->with('status', 'RA bill submitted for review.');
+    }
+
+    /** Excel workbook of all five sheets, or a PDF of the whole package / one sheet. */
+    public function download(Request $request, RaBill $raBill, string $format, RaBillingService $billing, RaBillWorkbook $workbook): Response
+    {
+        $billing->assertMayView(auth()->user(), $raBill);
+        $billing->prepare($raBill->purchaseOrder);
+        $sheets = $workbook->build($billing->context($raBill->purchaseOrder), $raBill->refresh());
+        $only = $format === 'pdf' ? $request->query('sheet') : null;
+        if ($only !== null) {
+            abort_unless(is_string($only) && isset($sheets[$only]), 404);
+            $sheets = [$only => $sheets[$only]];
+        }
+        $name = Str::slug($raBill->purchaseOrder->po_number).'-RA'.$raBill->sequence.'-'.($only === null ? 'Billing-Workbook' : Str::slug($only)).'.'.$format;
+        app(AuditLogger::class)->record('ra_bill.downloaded', $raBill, [], [], ['format' => $format, 'sheet' => $only]);
+
+        if ($format === 'pdf') {
+            return response(app(RaBillPdfExporter::class)->make($sheets), 200, [
+                'Content-Type' => 'application/pdf', 'Content-Disposition' => 'attachment; filename="'.$name.'"',
+                'Cache-Control' => 'private, no-store',
+            ]);
+        }
+        $spreadsheet = app(RaBillSpreadsheetExporter::class)->make($sheets);
+
+        return response()->streamDownload(function () use ($spreadsheet): void {
+            (new Xlsx($spreadsheet))->save('php://output');
+            $spreadsheet->disconnectWorksheets();
+        }, $name, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Cache-Control' => 'private, no-store']);
     }
 
     /** Scope RA bills to the user's quotation visibility, mirroring the purchase-order register. */

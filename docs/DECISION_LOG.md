@@ -309,3 +309,22 @@
 - **Decision:** "Edit items" on a saved quotation is available only while its status is `submitted`, to users who may already edit the revision. "Update line items" saves to that same quotation and keeps it submitted; it no longer prepares a revision. Returned quotations use "Correct and resubmit"; approved quotations use "Create revision".
 - **Reason:** Owner request. The status rule is enforced server-side on every editor action, and each save is audited.
 - **State:** Implemented and tested locally.
+
+## D-048 — RA billing follows the owner's reference measurement-to-invoice workflow
+
+- **Decision:** RA bills are prepared from site measurements, replacing typed "this bill" quantities. Per item and bill: `claim = min(max(0, measured to date), PO quantity + amendments effective by that bill) − already claimed`, rounded half-up to 2 decimals; `amount = round2(claim × rate)`. Quantity above the limit is shown as awaiting amendment. A correction may produce a negative claim. Metric measurements convert at SFT ×10.76 and RFT ×3.28. NT items start at zero approved quantity. Outputs are Invoice, Abstract, MS, NT MS and Variation st, built once by `RaBillWorkbook` for screen, Excel and PDF. Supersedes the measurement, PO-cap and GST deferrals in D-046.
+- **Reason:** The owner asked for the same workflow, sections and system as their reference site.
+- **Choices made for this application (owner to confirm):**
+  - GST uses the PO's own percentage split equally into CGST and SGST; POs without a percentage use the reference's 18%. Each bill can instead use IGST at the full percentage (D-049).
+  - Submitted bills are frozen and must be submitted in RA order; only draft bills recalculate.
+  - Quantity amendments are billing records and do not modify the PO. Recording one needs `purchase_orders.amend`.
+  - Units the reference does not define (KG, Point, Set, Trip and similar) are measured by count. CFT uses ×35.31.
+  - The "PO Pg No." column is blank because the application does not record PO page numbers.
+- **Still undecided, not implemented:** TDS, retention, advances, certification, and the review/approval steps after submission.
+- **State:** Implemented and tested locally.
+
+## D-049 — GST type is chosen per RA bill
+
+- **Decision:** Each draft RA bill is either CGST + SGST (default) or IGST. IGST is the full PO percentage, rounded once; CGST and SGST are each rounded on half of it. A new bill copies the latest bill's choice. The user chooses; the application does not infer it from GSTINs or addresses.
+- **Reason:** Owner request, for inter-state supply. Holding it per bill keeps submitted bills unchanged.
+- **State:** Implemented and tested locally. Migration `2026_12_30_000004`.

@@ -113,3 +113,7 @@ Prototypes must be clearly labeled as preview/demo data; use synthetic names, ID
 - Editor row add/edit/duplicate/remove/reorder, totals, save/error/conflict states, keyboard operation.
 - User role and direct override displays, including explicit deny and final-admin protection states.
 - Browser console and server-side authorization checks; screenshots of the key work surfaces.
+
+## RA billing workspace
+
+`/invoices/{id}` is one page in this order: PO card with bill selector, four totals, BOQ item list beside the measurement entry panel, prepared-bill sheets with downloads, history. Measurement edits save as the user types; there is no save button. Dimensions are entered in metres and keep millimetre precision, so these inputs use `step="any"` and are exempt from two-decimal formatting. Tables inside this Livewire component carry `data-no-column-resize`: the resize control changes the DOM and would make Livewire rebuild the row being edited. Sheet previews stay black on white because they represent the printed page.

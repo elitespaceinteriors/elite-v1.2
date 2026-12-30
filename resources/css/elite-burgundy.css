@@ -536,3 +536,15 @@ body {
   border-radius: var(--radius-full);
   background-color: currentColor;
 }
+
+/* RA billing sheet preview: a printed page, so it stays black on white. */
+.ra-preview { margin: 12px 16px 16px; max-height: 640px; overflow: auto; padding: 16px; background: var(--elite-border); border-radius: var(--radius-input); }
+.ra-paper { margin: 0 auto; padding: 24px; background: #fff; color: #000; }
+.ra-sheet { width: 100%; border-collapse: collapse; table-layout: fixed; font-family: Arial, sans-serif; font-size: 12px; line-height: 1.35; }
+.ra-sheet td { border: 1px solid #333; padding: 4px 5px; vertical-align: middle; overflow-wrap: anywhere; }
+.ra-sheet td.c-gap { border: 0; height: 14px; }
+.ra-sheet .c-head, .ra-sheet .c-bold, .ra-sheet .c-numb, .ra-sheet .c-title { font-weight: 700; }
+.ra-sheet .c-head, .ra-sheet .c-center, .ra-sheet .c-title { text-align: center; }
+.ra-sheet .c-num, .ra-sheet .c-numb { text-align: right; font-variant-numeric: tabular-nums; }
+.ra-sheet .c-title { font-size: 16px; }
+.ra-sheet td[title] { cursor: help; }

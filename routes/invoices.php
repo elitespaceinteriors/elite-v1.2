@@ -8,6 +8,6 @@ Route::middleware(['auth', 'approved'])->prefix('invoices')->name('invoices.')->
     Route::get('/create', [RaBillController::class, 'create'])->middleware('can:invoices.create')->name('create');
     Route::post('/', [RaBillController::class, 'store'])->middleware('can:invoices.create')->name('store');
     Route::get('/{raBill}', [RaBillController::class, 'show'])->whereNumber('raBill')->middleware('can:invoices.view')->name('show');
-    Route::put('/{raBill}/items', [RaBillController::class, 'updateItems'])->whereNumber('raBill')->middleware('can:invoices.edit-draft')->name('items.update');
+    Route::get('/{raBill}/download/{format}', [RaBillController::class, 'download'])->whereNumber('raBill')->whereIn('format', ['pdf', 'xlsx'])->middleware(['can:invoices.view', 'can:invoices.download'])->name('download');
     Route::post('/{raBill}/submit', [RaBillController::class, 'submit'])->whereNumber('raBill')->middleware('can:invoices.submit')->name('submit');
 });

@@ -1,0 +1,336 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\PurchaseOrder;
+use App\Models\RaBill;
+use App\Models\RaBillingAmendment;
+use App\Models\RaBillingItem;
+use App\Models\RaBillingProfile;
+use App\Models\RaMeasurement;
+use App\Models\User;
+use Brick\Math\BigDecimal;
+use Brick\Math\Exception\MathException;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+
+/** Measurements, NT items, quantity amendments and invoice particulars of a purchase order's RA bills. */
+final class RaBillingService
+{
+    public const EXTRA_UNITS = ['SQM', 'SFT', 'RMT', 'RFT', 'NOS', 'LOT', 'CUM'];
+
+    public function __construct(
+        private readonly QuotationAccessService $access,
+        private readonly RaBillingCalculator $calculator,
+    ) {}
+
+    /** Create the billing items and invoice particulars once per PO. Safe to call repeatedly. */
+    public function prepare(PurchaseOrder $purchaseOrder): void
+    {
+        if (RaBillingProfile::query()->where('purchase_order_id', $purchaseOrder->id)->exists()) return;
+
+        DB::transaction(function () use ($purchaseOrder): void {
+            $po = PurchaseOrder::query()->with(['client.contacts', 'revision'])->lockForUpdate()->findOrFail($purchaseOrder->id);
+            if (RaBillingProfile::query()->where('purchase_order_id', $po->id)->exists()) return;
+            $snapshot = is_array($po->commercial_snapshot) ? $po->commercial_snapshot : [];
+            // Snapshot lines pair with the accepted quotation lines by order, for traceability and category headings.
+            $quotationLines = $po->revision->lines()->orderBy('display_order')->get()->values();
+            $sections = [];
+            foreach (array_values($snapshot['lines'] ?? []) as $index => $line) {
+                $source = $quotationLines[$index] ?? null;
+                $section = (string) ($source?->category_name ?: 'Uncategorized');
+                $sections[$section] ??= ['no' => count($sections) + 1, 'count' => 0];
+                $sections[$section]['count']++;
+                $uom = RaBillingCalculator::unit($line['unit'] ?? null);
+                RaBillingItem::query()->create([
+                    'purchase_order_id' => $po->id, 'quotation_line_id' => $source?->id, 'mboq_item_id' => $source?->mboq_item_id,
+                    'display_order' => $index + 1, 'item_no' => $sections[$section]['no'].'.'.$sections[$section]['count'],
+                    'section' => mb_substr($section, 0, 160), 'item_code' => $line['item_code'] ?? null,
+                    'title' => mb_substr((string) (($line['title'] ?? null) ?: 'Item '.($index + 1)), 0, 240),
+                    'description' => $line['description'] ?? null, 'uom' => $uom, 'mode' => RaBillingCalculator::mode($uom),
+                    'approved_quantity' => (string) ($line['quantity'] ?? '0'), 'rate' => (string) ($line['selling_rate'] ?? '0'),
+                ]);
+            }
+
+            $contact = $po->client?->contacts->sortByDesc('is_primary')->first();
+            $settings = app(SettingsService::class);
+            RaBillingProfile::query()->create([
+                'purchase_order_id' => $po->id,
+                'project' => ($snapshot['project_name'] ?? null) ?: $po->revision->project_name,
+                'bill_to' => $po->client?->company_name, 'client_gstin' => $po->client?->gstin,
+                'client_address' => mb_substr((string) $po->client?->billing_address, 0, 1000) ?: null,
+                'client_contact' => $contact?->phone ?: $contact?->email,
+                'supplier_address' => mb_substr((string) $settings->get('company.address'), 0, 1000) ?: null,
+                'supplier_gstin' => mb_substr((string) $settings->get('company.gstin'), 0, 15) ?: null,
+                'supplier_contact' => $settings->get('company.phone') ?: $settings->get('company.email') ?: null,
+            ]);
+
+            // Bills drafted before measurement billing keep their frozen lines, now linked to the billing items.
+            $itemIds = RaBillingItem::query()->where('purchase_order_id', $po->id)->pluck('id', 'display_order');
+            foreach (RaBill::query()->where('purchase_order_id', $po->id)->with('items')->get() as $bill) {
+                foreach ($bill->items->whereNull('ra_billing_item_id') as $row) {
+                    $row->update(['ra_billing_item_id' => $itemIds[$row->display_order] ?? null]);
+                }
+                $bill->update([
+                    'invoice_number' => $bill->invoice_number ?: $bill->ra_number,
+                    'invoice_date' => $bill->invoice_date ?: $bill->created_at->toDateString(),
+                ]);
+            }
+        });
+    }
+
+    /** @return array<string, mixed> everything needed to show or print the bills of one PO */
+    public function context(PurchaseOrder $purchaseOrder): array
+    {
+        $items = RaBillingItem::query()->where('purchase_order_id', $purchaseOrder->id)->orderBy('is_extra')->orderBy('display_order')->get();
+        $bills = RaBill::query()->where('purchase_order_id', $purchaseOrder->id)->orderBy('sequence')->get();
+        $measurements = RaMeasurement::query()->whereIn('ra_bill_id', $bills->modelKeys())->orderBy('position')->orderBy('id')->get();
+        $amendments = RaBillingAmendment::query()->with(['item', 'raBill'])->where('purchase_order_id', $purchaseOrder->id)->orderBy('id')->get();
+
+        return [
+            'purchaseOrder' => $purchaseOrder,
+            'profile' => RaBillingProfile::query()->where('purchase_order_id', $purchaseOrder->id)->firstOrFail(),
+            'items' => $items, 'bills' => $bills, 'measurements' => $measurements, 'amendments' => $amendments,
+            'figures' => $this->calculator->calculate($items, $bills, $measurements, $amendments),
+            // POs recorded before GST was captured use the reference invoice's 18%.
+            'taxPercent' => (string) ($purchaseOrder->gst_percentage ?? '18'),
+        ];
+    }
+
+    /** Refresh the stored claims of every draft bill. Submitted bills are never rewritten. */
+    public function recalculate(PurchaseOrder $purchaseOrder): void
+    {
+        $context = $this->context($purchaseOrder);
+        $sourceRevision = $purchaseOrder->commercial_snapshot['quotation_number'] ?? null;
+        foreach ($context['bills']->where('status', 'draft') as $bill) {
+            $rows = $bill->items()->get()->keyBy('ra_billing_item_id');
+            $subtotal = BigDecimal::zero()->toScale(2);
+            foreach ($context['items'] as $item) {
+                $figure = $context['figures'][$item->id][$bill->id];
+                $subtotal = $subtotal->plus($figure['amount']);
+                $values = ['this_bill_quantity' => $figure['claim'], 'this_bill_amount' => $figure['amount']];
+                if (isset($rows[$item->id])) {
+                    $rows[$item->id]->update($values);
+                    continue;
+                }
+                $bill->items()->create($values + [
+                    'ra_billing_item_id' => $item->id, 'quotation_line_id' => $item->quotation_line_id, 'mboq_item_id' => $item->mboq_item_id,
+                    'display_order' => $item->display_order,
+                    'source_snapshot' => [
+                        'item_code' => $item->item_code, 'title' => $item->title, 'description' => $item->description, 'unit' => $item->uom,
+                        'approved_qty' => (string) $item->approved_quantity, 'rate' => (string) $item->rate,
+                        'amount' => (string) BigDecimal::of($item->approved_quantity)->multipliedBy($item->rate)->toScale(2, \Brick\Math\RoundingMode::HalfUp),
+                        'source_revision' => $item->is_extra ? null : $sourceRevision,
+                    ],
+                ]);
+            }
+            $tax = $this->calculator->tax((string) $subtotal, $context['taxPercent'], $bill->gst_type === 'igst');
+            $bill->forceFill([
+                'subtotal' => $tax['amount'], 'tax_amount' => $tax['tax'], 'total' => $tax['total'],
+                'lock_version' => (int) $bill->lock_version + 1,
+            ])->save();
+        }
+    }
+
+    public function assertMayView(User $user, RaBill $bill): void
+    {
+        if (! $user->hasPermission('invoices.view')) throw new AuthorizationException('You may not view RA bills.');
+        $this->access->assertMayView($user, $bill->revision()->firstOrFail());
+    }
+
+    public function mayEdit(User $user, RaBill $bill): bool
+    {
+        return $bill->status === 'draft' && ($user->hasPermission('invoices.edit_all')
+            || ($user->hasPermission('invoices.edit') && (int) $bill->created_by === (int) $user->id));
+    }
+
+    public function addMeasurement(User $user, RaBill $bill, int $itemId): RaMeasurement
+    {
+        return $this->change($user, $bill, function (RaBill $bill) use ($user, $itemId): RaMeasurement {
+            $item = $this->item($bill, $itemId);
+            $position = (int) RaMeasurement::query()->where('ra_bill_id', $bill->id)->where('ra_billing_item_id', $item->id)->max('position') + 1;
+
+            return RaMeasurement::query()->create([
+                'ra_bill_id' => $bill->id, 'ra_billing_item_id' => $item->id, 'position' => $position,
+                'count' => $item->mode === 'count' ? '0' : '1', 'created_by' => $user->id,
+            ]);
+        });
+    }
+
+    /** Update one field of a measurement line. Dimensions arrive in metres and are stored in millimetres. */
+    public function updateMeasurement(User $user, RaBill $bill, int $lineId, string $field, mixed $value): void
+    {
+        abort_unless(in_array($field, ['location', 'count', 'length', 'width', 'height', 'basis'], true), 422);
+        $value = is_string($value) ? trim($value) : $value;
+        Validator::make([$field => $value], [
+            'location' => ['nullable', 'string', 'max:240'],
+            'count' => ['nullable', 'numeric', 'between:-999999,999999', 'decimal:0,4'],
+            'length' => ['nullable', 'numeric', 'between:0,99999', 'decimal:0,6'],
+            'width' => ['nullable', 'numeric', 'between:0,99999', 'decimal:0,6'],
+            'height' => ['nullable', 'numeric', 'between:0,99999', 'decimal:0,6'],
+            'basis' => ['in:auto,width,height'],
+        ])->validate();
+
+        $this->change($user, $bill, function (RaBill $bill) use ($lineId, $field, $value): void {
+            $line = RaMeasurement::query()->where('ra_bill_id', $bill->id)->findOrFail($lineId);
+            if (in_array($field, ['location', 'basis'], true)) {
+                $line->update([$field => (string) $value]);
+
+                return;
+            }
+            $number = $this->decimal($value);
+            if ($field === 'count') {
+                $line->update(['count' => (string) $number]);
+
+                return;
+            }
+            $values = [$field.'_mm' => (string) $number->multipliedBy('1000')];
+            // Typing a width or height hands the choice of area basis back to the filled dimension.
+            if ($field !== 'length' && $number->isPositive()) $values['basis'] = 'auto';
+            $line->update($values);
+        });
+    }
+
+    /** @return array<string, mixed> the deleted values, for undo */
+    public function deleteMeasurement(User $user, RaBill $bill, int $lineId): array
+    {
+        return $this->change($user, $bill, function (RaBill $bill) use ($lineId): array {
+            $line = RaMeasurement::query()->where('ra_bill_id', $bill->id)->findOrFail($lineId);
+            $values = $line->only(['ra_billing_item_id', 'position', 'location', 'count', 'length_mm', 'width_mm', 'height_mm', 'basis']);
+            $line->delete();
+            $this->audit('ra_bill.measurement_deleted', $bill, $values, []);
+
+            return $values;
+        });
+    }
+
+    /** @param array<string, mixed> $values as returned by deleteMeasurement() */
+    public function restoreMeasurement(User $user, RaBill $bill, array $values): void
+    {
+        $this->change($user, $bill, function (RaBill $bill) use ($user, $values): void {
+            $this->item($bill, (int) $values['ra_billing_item_id']);
+            RaMeasurement::query()->create($values + ['ra_bill_id' => $bill->id, 'created_by' => $user->id]);
+        });
+    }
+
+    /** NT items start with no approved quantity, so nothing is claimable until an amendment is recorded. */
+    public function addExtraItem(User $user, RaBill $bill, array $input): RaBillingItem
+    {
+        $data = Validator::make($input, [
+            'title' => ['required', 'string', 'max:240'],
+            'uom' => ['required', Rule::in(self::EXTRA_UNITS)],
+            'rate' => ['required', 'numeric', 'between:0,9999999999', 'decimal:0,2'],
+            'reference' => ['nullable', 'string', 'max:240'],
+        ], [], ['title' => 'description', 'uom' => 'UOM'])->validate();
+
+        return $this->change($user, $bill, function (RaBill $bill) use ($user, $data): RaBillingItem {
+            $items = RaBillingItem::query()->where('purchase_order_id', $bill->purchase_order_id);
+            $item = RaBillingItem::query()->create([
+                'purchase_order_id' => $bill->purchase_order_id, 'display_order' => (int) (clone $items)->max('display_order') + 1,
+                'item_no' => 'NT'.((clone $items)->where('is_extra', true)->count() + 1), 'is_extra' => true, 'section' => 'NT Items',
+                'title' => $data['title'], 'description' => $data['title'], 'uom' => $data['uom'], 'mode' => RaBillingCalculator::mode($data['uom']),
+                'approved_quantity' => '0', 'rate' => (string) $data['rate'], 'reference' => $data['reference'] ?? null, 'created_by' => $user->id,
+            ]);
+            $this->audit('ra_bill.extra_item_added', $bill, [], $item->only(['item_no', 'title', 'uom', 'rate', 'reference']));
+
+            return $item;
+        });
+    }
+
+    /** Raise the claimable limit of an item from a draft bill onwards. The PO record itself is not changed. */
+    public function recordAmendment(User $user, RaBill $bill, array $input): RaBillingAmendment
+    {
+        if (! $user->hasPermission('purchase_orders.amend')) throw new AuthorizationException('You may not record purchase order amendments.');
+        $data = Validator::make($input, [
+            'item_id' => ['required', 'integer'], 'ra_bill_id' => ['required', 'integer'],
+            'quantity' => ['required', 'numeric', 'gt:0', 'max:9999999999', 'decimal:0,4'],
+            'reference' => ['required', 'string', 'max:160'],
+        ], [], ['item_id' => 'BOQ item', 'ra_bill_id' => 'effective bill', 'quantity' => 'additional approved quantity', 'reference' => 'amendment document number'])->validate();
+
+        return $this->transaction($user, $bill, function (RaBill $bill) use ($user, $data): RaBillingAmendment {
+            $item = $this->item($bill, (int) $data['item_id']);
+            $effective = RaBill::query()->where('purchase_order_id', $bill->purchase_order_id)->find($data['ra_bill_id']);
+            if ($effective?->status !== 'draft') {
+                throw ValidationException::withMessages(['ra_bill_id' => 'Choose a draft RA bill. Submitted bills cannot change.']);
+            }
+            $amendment = RaBillingAmendment::query()->create([
+                'purchase_order_id' => $bill->purchase_order_id, 'ra_billing_item_id' => $item->id, 'ra_bill_id' => $effective->id,
+                'quantity' => (string) $data['quantity'], 'reference' => $data['reference'], 'recorded_by' => $user->id,
+            ]);
+            $this->audit('ra_bill.quantity_amended', $effective, [], ['item' => $item->item_no, 'quantity' => $amendment->quantity, 'reference' => $amendment->reference]);
+
+            return $amendment;
+        });
+    }
+
+    public function updateDetails(User $user, RaBill $bill, array $input): void
+    {
+        $data = Validator::make($input, [
+            'project' => ['nullable', 'string', 'max:240'], 'bill_to' => ['required', 'string', 'max:240'],
+            'client_gstin' => ['nullable', 'string', 'regex:/^[0-9A-Z]{15}$/i'], 'client_address' => ['nullable', 'string', 'max:1000'],
+            'client_contact' => ['nullable', 'string', 'max:240'], 'vendor_code' => ['nullable', 'string', 'max:80'],
+            'supplier_address' => ['nullable', 'string', 'max:1000'], 'supplier_gstin' => ['nullable', 'string', 'regex:/^[0-9A-Z]{15}$/i'],
+            'supplier_contact' => ['nullable', 'string', 'max:240'], 'bank_name' => ['nullable', 'string', 'max:160'],
+            'bank_account' => ['nullable', 'string', 'max:40'], 'bank_ifsc' => ['nullable', 'string', 'max:20'],
+            'invoice_number' => ['required', 'string', 'max:64', Rule::unique('ra_bills', 'invoice_number')->ignore($bill->id)],
+            'invoice_date' => ['required', 'date_format:Y-m-d'], 'gst_type' => ['sometimes', Rule::in(['cgst_sgst', 'igst'])],
+        ], ['regex' => 'Enter a 15-character GSTIN.'], ['client_gstin' => 'client GSTIN', 'supplier_gstin' => 'supplier GSTIN'])->validate();
+
+        $this->change($user, $bill, function (RaBill $bill) use ($data): void {
+            $profile = RaBillingProfile::query()->where('purchase_order_id', $bill->purchase_order_id)->firstOrFail();
+            $values = array_map(fn ($value) => filled($value) ? trim((string) $value) : null, array_intersect_key($data, array_flip(RaBillingProfile::FIELDS)));
+            foreach (['client_gstin', 'supplier_gstin', 'bank_ifsc'] as $key) if (isset($values[$key])) $values[$key] = mb_strtoupper($values[$key]);
+            $profile->update($values);
+            $bill->update(['invoice_number' => trim($data['invoice_number']), 'invoice_date' => $data['invoice_date'], 'gst_type' => $data['gst_type'] ?? $bill->gst_type]);
+            // Bank and tax identifiers stay out of the audit payload; only the changed field names are recorded.
+            $this->audit('ra_bill.details_updated', $bill, [], ['fields' => array_keys($profile->getChanges()), 'invoice_number' => $bill->invoice_number, 'gst_type' => $bill->gst_type]);
+        });
+    }
+
+    private function change(User $user, RaBill $bill, callable $callback): mixed
+    {
+        return $this->transaction($user, $bill, function (RaBill $locked) use ($user, $callback): mixed {
+            if ($locked->status !== 'draft') throw ValidationException::withMessages(['status' => 'Only a draft RA bill can be edited.']);
+            if (! $this->mayEdit($user, $locked)) throw new AuthorizationException('You may not edit this RA bill.');
+
+            return $callback($locked);
+        });
+    }
+
+    /** Serialise all billing writes of a PO on its row lock, then refresh the draft claims. */
+    private function transaction(User $user, RaBill $bill, callable $callback): mixed
+    {
+        abort_unless(app(ModuleConfigurationService::class)->isEnabled('invoices'), 404);
+        $this->assertMayView($user, $bill);
+
+        return DB::transaction(function () use ($bill, $callback): mixed {
+            $po = PurchaseOrder::query()->lockForUpdate()->findOrFail($bill->purchase_order_id);
+            $result = $callback(RaBill::query()->lockForUpdate()->findOrFail($bill->id));
+            $this->recalculate($po);
+
+            return $result;
+        });
+    }
+
+    private function item(RaBill $bill, int $itemId): RaBillingItem
+    {
+        return RaBillingItem::query()->where('purchase_order_id', $bill->purchase_order_id)->findOrFail($itemId);
+    }
+
+    private function decimal(mixed $value): BigDecimal
+    {
+        try {
+            return BigDecimal::of(blank($value) ? '0' : (string) $value);
+        } catch (MathException) {
+            throw ValidationException::withMessages(['line' => 'Enter a valid number.']);
+        }
+    }
+
+    private function audit(string $action, RaBill $bill, array $before, array $after): void
+    {
+        app(AuditLogger::class)->record($action, $bill, $before, $after);
+    }
+}

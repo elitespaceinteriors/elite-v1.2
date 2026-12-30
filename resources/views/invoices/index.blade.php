@@ -29,7 +29,7 @@
                         <th class="px-4 py-3">Customer PO</th>
                         <th class="px-4 py-3">Project</th>
                         <th class="px-4 py-3">Status</th>
-                        <th class="px-4 py-3 text-right">This bill total</th>
+                        <th class="px-4 py-3 text-right">This bill total (incl. GST)</th>
                         <th></th>
                     </tr>
                 </thead>

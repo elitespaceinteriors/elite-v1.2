@@ -12,6 +12,7 @@ class RaBill extends Model
         'client_id', 'purchase_order_id', 'quotation_revision_id', 'ra_number', 'normalized_ra_number',
         'sequence', 'status', 'project_name', 'location', 'subtotal', 'tax_amount', 'total',
         'created_by', 'submitted_by', 'submitted_at', 'lock_version',
+        'invoice_number', 'invoice_date', 'is_final', 'gst_type',
     ];
 
     protected function casts(): array
@@ -21,6 +22,8 @@ class RaBill extends Model
             'tax_amount' => 'decimal:2',
             'total' => 'decimal:2',
             'submitted_at' => 'immutable_datetime',
+            'invoice_date' => 'date',
+            'is_final' => 'boolean',
         ];
     }
 
