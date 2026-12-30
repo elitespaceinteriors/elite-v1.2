@@ -18,6 +18,7 @@ final class RaBillWorkbook
 {
     private RaBill $bill;
     private array $context;
+    private array $particulars;
     private array $abstractRows = [];
     private array $refs = [];
 
@@ -28,6 +29,8 @@ final class RaBillWorkbook
     {
         $this->context = $context;
         $this->bill = $bill;
+        // A submitted bill prints the particulars saved at submission, whatever was edited since.
+        $this->particulars = $bill->submitted_particulars ?? $context['particulars'];
         $this->abstractRows = $this->refs = [];
         $abstractLayout = $this->layoutAbstract();
         $ms = $this->measurementSheet(false);
@@ -78,7 +81,7 @@ final class RaBillWorkbook
         [$previous, $current] = $this->billLabels();
         $rows = [
             $this->row(14, 'head', [1 => 'BOQ']),
-            $this->row(14, 'head', [0 => 'BOQ for '.$this->context['profile']->project, 7 => $previous, 9 => $current, 11 => 'Cumulative', 13 => 'Remarks']),
+            $this->row(14, 'head', [0 => 'BOQ for '.$this->particulars['profile']['project'], 7 => $previous, 9 => $current, 11 => 'Cumulative', 13 => 'Remarks']),
             $this->row(14, 'head', ['PO Pg No.', 'S.Nos', 'Description of Items', 'UOM', 'Quantity', 'Rate', 'Amount', 'Qty', 'Amount', 'Qty', 'Amount', 'Qty', 'Amount', '']),
         ];
         $sums = array_fill_keys([6, 8, 10, 12], BigDecimal::zero());
@@ -206,7 +209,7 @@ final class RaBillWorkbook
     {
         $rows = [
             $this->row(12, 'head', [1 => 'BOQ']),
-            $this->row(12, 'head', [1 => 'BOQ for '.$this->context['profile']->project, 7 => 'As Per Work Done', 9 => 'Variation Statement', 11 => 'Remarks']),
+            $this->row(12, 'head', [1 => 'BOQ for '.$this->particulars['profile']['project'], 7 => 'As Per Work Done', 9 => 'Variation Statement', 11 => 'Remarks']),
             $this->row(12, 'head', ['PO Pg. No.', 'S NO', 'Description of Items', 'UOM', 'Quantity', 'Rate', 'Amount', 'Quantity', 'Amount', 'Quantity', 'Amount', '']),
         ];
         $sums = array_fill_keys([6, 8, 10], BigDecimal::zero());
@@ -251,13 +254,12 @@ final class RaBillWorkbook
 
     private function invoiceSheet(array $abstract): array
     {
-        $profile = $this->context['profile'];
-        $po = $this->context['purchaseOrder'];
+        $profile = (object) $this->particulars['profile'];
         $label = 'RA'.$this->bill->sequence;
-        $tax = $this->calculator->tax($abstract['total'], $this->context['taxPercent'], $this->bill->gst_type === 'igst');
+        $tax = $this->calculator->tax($abstract['total'], $this->particulars['tax_percent'], $this->bill->gst_type === 'igst');
         $half = $tax['half_rate'];
-        $full = IndianNumber::format($this->context['taxPercent'], 4);
-        $company = app(SettingsService::class)->get('company.name') ?: 'Elite Space Interiors';
+        $full = IndianNumber::format($this->particulars['tax_percent'], 4);
+        $company = $this->particulars['company'];
         $source = "'Abstract'!K".$abstract['totalRow'];
         $rows = [];
         $merges = [];
@@ -279,8 +281,8 @@ final class RaBillWorkbook
         $add([['Invoice Date: '.$this->bill->invoice_date?->format('d-m-Y'), 'bold']], [[0, 6, 0]]);
         $add([['Version No.: '.$label.($this->bill->is_final ? ' (Final)' : ''), 'bold'], 8 => 'Duplicate for Supplier/Transporter'], [[0, 6, 0], [7, 7, 1], [8, 10, 1]]);
         $add(['Due: On Receipt'], [[0, 6, 0]]);
-        $add([['PO No.: '.$po->po_number, 'bold'], 8 => 'Triplicate for Supplier'], [[0, 6, 0], [7, 7, 1], [8, 10, 1]]);
-        $add([['PO Date: '.$po->received_date->format('d-m-Y'), 'bold']], [[0, 6, 0]]);
+        $add([['PO No.: '.$this->particulars['po_number'], 'bold'], 8 => 'Triplicate for Supplier'], [[0, 6, 0], [7, 7, 1], [8, 10, 1]]);
+        $add([['PO Date: '.date('d-m-Y', strtotime($this->particulars['po_date'])), 'bold']], [[0, 6, 0]]);
         $blank();
         $add([
             "Bill From:\n\nM/S $company\n\n{$profile->supplier_address}", 4 => "Billed To:\n\n{$profile->bill_to}\n\n{$profile->client_address}",

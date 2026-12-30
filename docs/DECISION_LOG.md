@@ -325,6 +325,19 @@
 
 ## D-049 — GST type is chosen per RA bill
 
-- **Decision:** Each draft RA bill is either CGST + SGST (default) or IGST. IGST is the full PO percentage, rounded once; CGST and SGST are each rounded on half of it. A new bill copies the latest bill's choice. The user chooses; the application does not infer it from GSTINs or addresses.
+- **Decision:** Each draft RA bill is either CGST + SGST (default) or IGST. IGST is the full PO percentage, rounded once; CGST and SGST are each rounded on half of it. A new bill copies the latest bill's choice. See D-051 for how the default is chosen.
 - **Reason:** Owner request, for inter-state supply. Holding it per bill keeps submitted bills unchanged.
 - **State:** Implemented and tested locally. Migration `2026_12_30_000004`.
+
+## D-050 — Submitted RA bills keep their printed particulars
+
+- **Decision:** Submission copies the project, party, GSTIN, contact, bank, PO number/date, GST percentage and company name to `ra_bills.submitted_particulars`. Screen, Excel and PDF use that copy for submitted bills; drafts use the current details.
+- **Reason:** Owner request. These details are shared by all bills of a PO, so later edits would otherwise change submitted invoices.
+- **State:** Implemented and tested locally. Migration `2026_12_30_000005`.
+
+## D-051 — GST type follows the client and supplier GSTINs
+
+- **Decision:** The first two digits of both GSTINs are compared: same state gives CGST + SGST, different states give IGST. It is applied to the first bill of a PO, as GSTINs are entered in the bill details, and to the PO's other drafts when the state relation changes. If either GSTIN is missing or incomplete the current type is kept. Users can override a draft; submitted bills never change.
+- **Reason:** Owner request.
+- **Owner to confirm:** For work on immovable property, place of supply can be the site's state rather than the client's registration state. The override covers those bills; the application does not record a site state.
+- **State:** Implemented and tested locally.

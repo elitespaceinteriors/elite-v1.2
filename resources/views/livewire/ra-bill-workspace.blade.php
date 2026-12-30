@@ -189,7 +189,7 @@
             <form wire:submit="saveDialog" role="dialog" aria-modal="true" aria-labelledby="ra-dialog-title" class="flex max-h-[90vh] w-full {{ $dialog === 'details' ? 'max-w-3xl' : 'max-w-lg' }} flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl">
                 <h2 id="ra-dialog-title" class="border-b border-slate-200 px-5 py-4 font-semibold">{{ $titles[$dialog] }}</h2>
                 <div class="grid gap-4 overflow-y-auto p-5 text-sm {{ $dialog === 'details' ? 'sm:grid-cols-2' : '' }}">
-                    @php($field = function (string $name, string $label, string $attributes = '') use ($input) { return new \Illuminate\Support\HtmlString('<label class="block font-medium text-slate-700">'.e($label).'<input wire:model="form.'.$name.'" '.$attributes.' class="'.$input.' mt-1 font-normal"></label>'); })
+                    @php($field = function (string $name, string $label, string $attributes = '', string $modifier = '') use ($input) { return new \Illuminate\Support\HtmlString('<label class="block font-medium text-slate-700">'.e($label).'<input wire:model'.$modifier.'="form.'.$name.'" '.$attributes.' class="'.$input.' mt-1 font-normal"></label>'); })
                     @if ($dialog === 'bill')
                         {{ $field('invoice_number', 'Invoice number', 'maxlength="64" placeholder="Leave blank to use the RA number"') }}
                         {{ $field('invoice_date', 'Invoice date', 'type="date" required') }}
@@ -208,18 +208,19 @@
                         {{ $field('rate', 'Rate (₹)', 'type="number" step="0.01" min="0" required') }}
                         {{ $field('reference', 'Historical PO / item reference', 'maxlength="240"') }}
                     @elseif ($dialog === 'submit')
-                        <p class="text-slate-600">After submission this bill's measurements, amendments and claims are frozen.</p>
+                        <p class="text-slate-600">After submission this bill's measurements, amendments, claims and printed details are frozen.</p>
                         <label class="block font-medium text-slate-700">Note for the reviewer<textarea wire:model="form.remark" rows="3" maxlength="2000" class="mt-1 w-full rounded border-slate-300 text-sm font-normal"></textarea></label>
                     @else
-                        <p class="text-slate-600 sm:col-span-2">Printed on every RA invoice of PO {{ $purchaseOrder->po_number }} ({{ $purchaseOrder->received_date->format('d-m-Y') }}). The client and PO records are not changed.</p>
+                        <p class="text-slate-600 sm:col-span-2">Printed on every draft RA invoice of PO {{ $purchaseOrder->po_number }} ({{ $purchaseOrder->received_date->format('d-m-Y') }}). Submitted invoices keep the details they were submitted with. The client and PO records are not changed.</p>
                         {{ $field('project', 'Project', 'maxlength="240"') }}
                         {{ $field('bill_to', 'Bill to', 'maxlength="240" required') }}
                         {{ $field('invoice_number', 'RA invoice number', 'maxlength="64" required') }}
                         {{ $field('invoice_date', 'RA invoice date', 'type="date" required') }}
-                        <label class="block font-medium text-slate-700 sm:col-span-2">GST type for RA{{ $bill->sequence }}<select wire:model="form.gst_type" aria-describedby="gst-type-help" class="{{ $input }} mt-1 font-normal"><option value="cgst_sgst">CGST + SGST (same state)</option><option value="igst">IGST (another state)</option></select><span id="gst-type-help" class="mt-1 block text-xs font-normal text-slate-500">Applies to this bill only. New bills start with the latest bill's choice.</span></label>
+                        @php($impliedGst = \App\Services\RaBillingService::gstTypeFor($form['client_gstin'] ?? null, $form['supplier_gstin'] ?? null))
+                        <label class="block font-medium text-slate-700 sm:col-span-2">GST type for RA{{ $bill->sequence }}<select wire:model="form.gst_type" aria-describedby="gst-type-help" class="{{ $input }} mt-1 font-normal"><option value="cgst_sgst">CGST + SGST (same state)</option><option value="igst">IGST (another state)</option></select><span id="gst-type-help" class="mt-1 block text-xs font-normal text-slate-500">@if ($impliedGst === null)Enter both GSTINs to set this automatically.@else{{ 'Client state '.substr(trim($form['client_gstin']), 0, 2).', supplier state '.substr(trim($form['supplier_gstin']), 0, 2).': '.($impliedGst === 'igst' ? 'IGST' : 'CGST + SGST').'.' }}@if ($impliedGst !== ($form['gst_type'] ?? null)) You have chosen a different type for this bill.@endif @endif</span></label>
                         @foreach (['client_address' => 'Client / project address', 'supplier_address' => 'Supplier address'] as $name => $label)<label class="block font-medium text-slate-700">{{ $label }}<textarea wire:model="form.{{ $name }}" rows="3" maxlength="1000" class="mt-1 w-full rounded border-slate-300 text-sm font-normal"></textarea></label>@endforeach
-                        {{ $field('client_gstin', 'Client GSTIN', 'maxlength="15"') }}
-                        {{ $field('supplier_gstin', 'Supplier GSTIN', 'maxlength="15"') }}
+                        {{ $field('client_gstin', 'Client GSTIN', 'maxlength="15"', '.live.debounce.300ms') }}
+                        {{ $field('supplier_gstin', 'Supplier GSTIN', 'maxlength="15"', '.live.debounce.300ms') }}
                         {{ $field('client_contact', 'Client contact', 'maxlength="240"') }}
                         {{ $field('supplier_contact', 'Supplier contact', 'maxlength="240"') }}
                         {{ $field('vendor_code', 'Vendor code', 'maxlength="80"') }}

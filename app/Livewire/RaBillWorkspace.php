@@ -92,6 +92,13 @@ class RaBillWorkspace extends Component
         $this->dialog = $dialog;
     }
 
+    /** Completing either GSTIN picks the GST type; the user may still change it afterwards. */
+    public function updatedForm(mixed $value, ?string $key = null): void
+    {
+        if ($this->dialog !== 'details' || ! in_array($key, ['client_gstin', 'supplier_gstin'], true)) return;
+        $this->form['gst_type'] = RaBillingService::gstTypeFor($this->form['client_gstin'] ?? null, $this->form['supplier_gstin'] ?? null) ?? $this->form['gst_type'];
+    }
+
     public function closeDialog(): void
     {
         $this->dialog = '';

@@ -95,8 +95,27 @@ final class RaBillingService
             'profile' => RaBillingProfile::query()->where('purchase_order_id', $purchaseOrder->id)->firstOrFail(),
             'items' => $items, 'bills' => $bills, 'measurements' => $measurements, 'amendments' => $amendments,
             'figures' => $this->calculator->calculate($items, $bills, $measurements, $amendments),
+            'particulars' => $particulars = $this->particulars($purchaseOrder),
+            'taxPercent' => $particulars['tax_percent'],
+        ];
+    }
+
+    /**
+     * Everything printed on an invoice that is not held on the bill itself.
+     *
+     * @return array<string, mixed>
+     */
+    public function particulars(PurchaseOrder $purchaseOrder): array
+    {
+        $profile = RaBillingProfile::query()->where('purchase_order_id', $purchaseOrder->id)->firstOrFail();
+
+        return [
+            'profile' => $profile->only(RaBillingProfile::FIELDS),
+            'po_number' => $purchaseOrder->po_number,
+            'po_date' => $purchaseOrder->received_date->toDateString(),
             // POs recorded before GST was captured use the reference invoice's 18%.
-            'taxPercent' => (string) ($purchaseOrder->gst_percentage ?? '18'),
+            'tax_percent' => (string) ($purchaseOrder->gst_percentage ?? '18'),
+            'company' => app(SettingsService::class)->get('company.name') ?: 'Elite Space Interiors',
         ];
     }
 
@@ -266,6 +285,18 @@ final class RaBillingService
         });
     }
 
+    /** GST type implied by the state codes of both GSTINs, or null while either is missing or incomplete. */
+    public static function gstTypeFor(?string $clientGstin, ?string $supplierGstin): ?string
+    {
+        $states = [];
+        foreach ([$clientGstin, $supplierGstin] as $gstin) {
+            if (! preg_match('/^(\d{2})[0-9A-Z]{13}$/i', trim((string) $gstin), $match)) return null;
+            $states[] = $match[1];
+        }
+
+        return $states[0] === $states[1] ? 'cgst_sgst' : 'igst';
+    }
+
     public function updateDetails(User $user, RaBill $bill, array $input): void
     {
         $data = Validator::make($input, [
@@ -283,7 +314,14 @@ final class RaBillingService
             $profile = RaBillingProfile::query()->where('purchase_order_id', $bill->purchase_order_id)->firstOrFail();
             $values = array_map(fn ($value) => filled($value) ? trim((string) $value) : null, array_intersect_key($data, array_flip(RaBillingProfile::FIELDS)));
             foreach (['client_gstin', 'supplier_gstin', 'bank_ifsc'] as $key) if (isset($values[$key])) $values[$key] = mb_strtoupper($values[$key]);
+            $before = self::gstTypeFor($profile->client_gstin, $profile->supplier_gstin);
             $profile->update($values);
+            $derived = self::gstTypeFor($profile->client_gstin, $profile->supplier_gstin);
+            // The GSTINs are shared by the PO's bills, so a changed state relation also moves its other drafts.
+            if ($derived !== null && $derived !== $before) {
+                RaBill::query()->where('purchase_order_id', $bill->purchase_order_id)->where('status', 'draft')->update(['gst_type' => $derived]);
+                $bill->refresh();
+            }
             $bill->update(['invoice_number' => trim($data['invoice_number']), 'invoice_date' => $data['invoice_date'], 'gst_type' => $data['gst_type'] ?? $bill->gst_type]);
             // Bank and tax identifiers stay out of the audit payload; only the changed field names are recorded.
             $this->audit('ra_bill.details_updated', $bill, [], ['fields' => array_keys($profile->getChanges()), 'invoice_number' => $bill->invoice_number, 'gst_type' => $bill->gst_type]);

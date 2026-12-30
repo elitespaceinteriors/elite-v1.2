@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\PurchaseOrder;
 use App\Models\RaBill;
+use App\Models\RaBillingProfile;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
@@ -53,6 +54,9 @@ final class RaBillService
             $number = $this->numbering->allocate();
             $sequence = (int) RaBill::query()->where('purchase_order_id', $po->id)->max('sequence') + 1;
 
+            $this->billing->prepare($po);
+            $profile = RaBillingProfile::query()->where('purchase_order_id', $po->id)->firstOrFail();
+
             $raBill = RaBill::query()->create([
                 'client_id' => $po->client_id,
                 'purchase_order_id' => $po->id,
@@ -67,12 +71,13 @@ final class RaBillService
                 'invoice_date' => $invoiceDate ?: now()->toDateString(),
                 'is_final' => $isFinal,
                 // A PO normally keeps one place of supply, so the next bill starts with the previous bill's GST type.
-                'gst_type' => RaBill::query()->where('purchase_order_id', $po->id)->orderByDesc('sequence')->value('gst_type') ?? 'cgst_sgst',
+                // The first bill takes it from the client and supplier GSTINs.
+                'gst_type' => RaBill::query()->where('purchase_order_id', $po->id)->orderByDesc('sequence')->value('gst_type')
+                    ?? RaBillingService::gstTypeFor($profile->client_gstin, $profile->supplier_gstin) ?? 'cgst_sgst',
                 'created_by' => $user->id,
                 'lock_version' => 1,
             ]);
 
-            $this->billing->prepare($po);
             $this->billing->recalculate($po);
 
             $this->recordStatus($raBill, null, 'draft', $user, 'RA bill drafted from approved purchase order.');
@@ -92,7 +97,7 @@ final class RaBillService
         $this->access->assertMayView($user, $raBill->revision()->firstOrFail());
 
         return DB::transaction(function () use ($user, $raBill, $lockVersion, $remark): RaBill {
-            PurchaseOrder::query()->lockForUpdate()->findOrFail($raBill->purchase_order_id);
+            $po = PurchaseOrder::query()->lockForUpdate()->findOrFail($raBill->purchase_order_id);
             $locked = RaBill::query()->lockForUpdate()->findOrFail($raBill->id);
             $this->assertEditableState($locked, $lockVersion);
 
@@ -106,7 +111,11 @@ final class RaBillService
                 throw ValidationException::withMessages(['items' => 'Enter at least one measurement that can be claimed before submitting.']);
             }
 
+            // Bring the stored totals in line with the particulars copied below, then freeze both.
+            $this->billing->recalculate($po);
+            $locked->refresh();
             $from = $locked->status;
+            $locked->submitted_particulars = $this->billing->particulars($po);
             $locked->status = 'submitted';
             $locked->submitted_by = $user->id;
             $locked->submitted_at = now();

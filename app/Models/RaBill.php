@@ -12,7 +12,7 @@ class RaBill extends Model
         'client_id', 'purchase_order_id', 'quotation_revision_id', 'ra_number', 'normalized_ra_number',
         'sequence', 'status', 'project_name', 'location', 'subtotal', 'tax_amount', 'total',
         'created_by', 'submitted_by', 'submitted_at', 'lock_version',
-        'invoice_number', 'invoice_date', 'is_final', 'gst_type',
+        'invoice_number', 'invoice_date', 'is_final', 'gst_type', 'submitted_particulars',
     ];
 
     protected function casts(): array
@@ -24,6 +24,7 @@ class RaBill extends Model
             'submitted_at' => 'immutable_datetime',
             'invoice_date' => 'date',
             'is_final' => 'boolean',
+            'submitted_particulars' => 'array',
         ];
     }
 

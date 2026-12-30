@@ -218,6 +218,66 @@ class RaBillWorkspaceTest extends TestCase
         $this->assertSame('igst', app(RaBillService::class)->createDraftFromPurchaseOrder($user, $po)->gst_type);
     }
 
+    public function test_a_submitted_invoice_keeps_the_details_it_was_submitted_with(): void
+    {
+        [$user, $po, $ra1, $items] = $this->scenario();
+        $this->measure($user, $ra1, $items['Door'], ['count' => '1']);
+        $billing = app(RaBillingService::class);
+        $details = fn (RaBill $bill, string $tag): array => array_fill_keys(\App\Models\RaBillingProfile::FIELDS, $tag.' detail')
+            + ['invoice_number' => $bill->invoice_number, 'invoice_date' => '2026-12-30'];
+        $billing->updateDetails($user, $ra1->refresh(), array_replace($details($ra1, 'Old'), ['client_gstin' => null, 'supplier_gstin' => null]));
+        app(RaBillService::class)->submit($user, $ra1->refresh(), $ra1->lock_version);
+        $before = $this->sheets($ra1);
+        $this->assertStringContainsString('Old detail', json_encode($before['Invoice RA1']));
+
+        $ra2 = app(RaBillService::class)->createDraftFromPurchaseOrder($user, $po);
+        $billing->updateDetails($user, $ra2, array_replace($details($ra2, 'New'), ['client_gstin' => '36ABCDE1234F1Z5', 'supplier_gstin' => null]));
+        $po->update(['po_number' => 'PO-CHANGED', 'received_date' => '2026-12-15', 'gst_percentage' => '12.00']);
+        $ra1->unsetRelation('purchaseOrder');
+
+        $this->assertSame($before, $this->sheets($ra1));
+        $draft = json_encode($this->sheets($ra2->refresh())['Invoice RA2']);
+        foreach (['New detail', 'PO-CHANGED', '15-12-2026', 'CGST @ 6%'] as $text) $this->assertStringContainsString($text, $draft);
+        $this->assertStringNotContainsString('Old detail', $draft);
+    }
+
+    public function test_gst_type_follows_the_gstins_and_can_be_overridden(): void
+    {
+        [$home, $away] = ['36ABCDE1234F1Z5', '29ABCDE1234F1Z5'];
+        $this->assertSame('cgst_sgst', RaBillingService::gstTypeFor($home, strtolower($home)));
+        $this->assertSame('igst', RaBillingService::gstTypeFor($away, $home));
+        $this->assertNull(RaBillingService::gstTypeFor('', $home));
+        $this->assertNull(RaBillingService::gstTypeFor('29ABC', $home));
+
+        [$user, $po, $ra1, $items] = $this->scenario();
+        $this->measure($user, $ra1, $items['Door'], ['count' => '1']);
+        app(RaBillService::class)->submit($user, $ra1->refresh(), $ra1->lock_version);
+        $ra2 = app(RaBillService::class)->createDraftFromPurchaseOrder($user, $po);
+        $ra3 = app(RaBillService::class)->createDraftFromPurchaseOrder($user, $po);
+        $types = fn (): array => RaBill::query()->where('purchase_order_id', $po->id)->orderBy('sequence')->pluck('gst_type')->all();
+        $this->actingAs($user);
+        $page = Livewire::test(RaBillWorkspace::class, ['raBill' => $ra2])->call('openDialog', 'details')
+            ->set('form.supplier_gstin', $home)->assertSet('form.gst_type', 'cgst_sgst')
+            ->set('form.client_gstin', $away)->assertSet('form.gst_type', 'igst')->assertSee('Client state 29, supplier state 36: IGST.')
+            ->call('saveDialog')->assertHasNoErrors();
+        $this->assertSame(['cgst_sgst', 'igst', 'igst'], $types());
+
+        // An override stays on its own bill and survives later saves with unchanged GSTINs.
+        $page->call('openDialog', 'details')->set('form.gst_type', 'cgst_sgst')->assertSee('You have chosen a different type')->call('saveDialog');
+        $page->call('openDialog', 'details')->assertSet('form.gst_type', 'cgst_sgst')->set('form.vendor_code', 'V1')->call('saveDialog');
+        $this->assertSame(['cgst_sgst', 'cgst_sgst', 'igst'], $types());
+        $page->call('openDialog', 'details')->set('form.client_gstin', $home)->call('saveDialog');
+        $this->assertSame(['cgst_sgst', 'cgst_sgst', 'cgst_sgst'], $types());
+    }
+
+    public function test_the_first_bill_takes_its_gst_type_from_the_client_record(): void
+    {
+        \App\Models\SystemSetting::query()->updateOrCreate(['key' => 'company.gstin'], ['value' => '36ABCDE1234F1Z5', 'value_type' => 'string', 'is_encrypted' => false]);
+        \Illuminate\Support\Facades\Cache::flush();
+        [, , $bill] = $this->scenario('29ABCDE1234F1Z5');
+        $this->assertSame('igst', $bill->gst_type);
+    }
+
     public function test_downloads_return_excel_and_mixed_size_pdf(): void
     {
         [$user, , $ra1, $items] = $this->scenario();
@@ -244,10 +304,10 @@ class RaBillWorkspaceTest extends TestCase
     // --- helpers --------------------------------------------------------------
 
     /** @return array{0: User, 1: PurchaseOrder, 2: RaBill, 3: \Illuminate\Support\Collection<string, RaBillingItem>} */
-    private function scenario(): array
+    private function scenario(?string $clientGstin = null): array
     {
         $user = $this->userWith(self::ALL);
-        $client = Client::query()->create(['company_name' => 'Synthetic Client', 'is_active' => true]);
+        $client = Client::query()->create(['company_name' => 'Synthetic Client', 'gstin' => $clientGstin, 'is_active' => true]);
         $family = QuotationFamily::query()->create(['quotation_number' => 'Q-'.uniqid(), 'client_id' => $client->id, 'created_by' => $user->id]);
         $revision = QuotationRevision::query()->create([
             'quotation_family_id' => $family->id, 'revision_number' => 1, 'client_id' => $client->id, 'project_name' => 'Synthetic Fit-out',
