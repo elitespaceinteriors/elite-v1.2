@@ -7,8 +7,8 @@ use App\Models\MboqCategory;
 use App\Models\MboqItem;
 use App\Models\QuotationRevision;
 use App\Services\QuotationAccessService;
-use App\Services\QuotationDraftService;
 use Brick\Math\BigDecimal;
+use Brick\Math\Exception\MathException;
 use Brick\Math\RoundingMode;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Validation\ValidationException;
@@ -41,7 +41,7 @@ class QuotationLineInlineEditor extends Component
     public function startEditing(): void
     {
         $revision = QuotationRevision::query()->with('lines')->findOrFail($this->revisionId);
-        app(QuotationAccessService::class)->assertMayEditRevision(auth()->user(), $revision);
+        $this->assertLinesEditable($revision);
         $this->revisionLockVersion = (int) $revision->lock_version;
         $this->loadLines($revision);
         $this->editing = true;
@@ -156,19 +156,20 @@ class QuotationLineInlineEditor extends Component
 
     public function cancelEditing(): void
     {
-        $this->authorizeRevisionEdit();
         $this->editing = false;
         $this->showCatalogModal = false;
         $this->resetValidation();
-        $this->loadLines(QuotationRevision::query()->with('lines.mboqItem.category', 'lines.mboqItem.unit')->findOrFail($this->revisionId));
+        $revision = QuotationRevision::query()->with('lines.mboqItem.category', 'lines.mboqItem.unit')->findOrFail($this->revisionId);
+        app(QuotationAccessService::class)->assertMayView(auth()->user(), $revision);
+        $this->loadLines($revision);
     }
 
-    public function saveChanges(QuotationDraftService $drafts): mixed
+    public function saveChanges(): mixed
     {
         $revision = QuotationRevision::query()->with(['family', 'lines'])->findOrFail($this->revisionId);
-        app(QuotationAccessService::class)->assertMayEditRevision(auth()->user(), $revision);
 
         try {
+            $this->assertLinesEditable($revision);
             $data = $this->validate([
                 'lines' => ['required', 'array', 'min:1', 'max:500'],
                 'lines.*.source_line_id' => ['nullable', 'integer'],
@@ -192,7 +193,7 @@ class QuotationLineInlineEditor extends Component
             $existingRows = collect($data['lines'])->filter(fn (array $line): bool => filled($line['source_line_id'] ?? null));
             $submittedIds = $existingRows->pluck('source_line_id')->map(fn ($id): int => (int) $id)->sort()->values()->all();
             if ($expectedIds !== $submittedIds) {
-                throw ValidationException::withMessages(['lines' => 'The quotation lines changed. Reload this page before preparing an edit.']);
+                throw ValidationException::withMessages(['lines' => 'The quotation lines changed. Reload this page before editing.']);
             }
 
             $newRows = collect($data['lines'])->filter(fn (array $line): bool => blank($line['source_line_id'] ?? null));
@@ -213,54 +214,9 @@ class QuotationLineInlineEditor extends Component
                 }
             }
 
-            if (in_array($revision->review_status, ['draft', 'returned'], true)) {
-                return $this->updateCurrentQuotation($revision, $data['lines'], $this->revisionLockVersion);
-            }
-
-            $draft = $drafts->revise(auth()->user(), $revision, 'Inline quotation line edit');
-            $payload = $draft->payload;
-            $edits = $existingRows->keyBy(fn (array $line): int => (int) $line['source_line_id']);
-            foreach ($payload['lines'] as &$line) {
-                $edited = $edits->get((int) ($line['source_line_id'] ?? 0));
-                if (! $edited) continue;
-                foreach (['title', 'description', 'category_id', 'category_name', 'category_description', 'unit_name', 'quantity', 'selling_rate'] as $field) $line[$field] = $edited[$field] ?? null;
-            }
-            unset($line);
-
-            foreach ($newRows as $line) {
-                $customValues = $line['custom_values'] ?? [];
-                $customImages = $line['custom_images'] ?? [];
-                if (filled($line['mboq_item_id'] ?? null)) {
-                    $item = MboqItem::query()->with(['category', 'unit', 'latestApprovedRate'])->whereNull('archived_at')->findOrFail($line['mboq_item_id']);
-                    $payload['lines'][] = [
-                        'source_line_id' => null, 'mboq_item_id' => $item->id, 'item_code' => $item->item_code,
-                        'category_id' => $item->category_id, 'category_name' => $item->category?->name ?? '',
-                        'category_description' => $item->category?->description, 'unit_id' => $item->unit_id,
-                        'unit_name' => $item->unit?->label ?? $item->unit?->code ?? '', 'title' => $line['title'],
-                        'description' => $line['description'] ?? '', 'rate_approval_status' => $item->approval_status,
-                        'quantity' => $line['quantity'], 'selling_rate' => $line['selling_rate'],
-                        'custom_values' => $customValues, 'custom_images' => $customImages,
-                    ];
-                    continue;
-                }
-                $category = MboqCategory::query()->where('is_active', true)->findOrFail($line['category_id']);
-                $unit = filled($line['unit_id'] ?? null) ? BillingUnit::query()->where('is_active', true)->findOrFail($line['unit_id']) : null;
-                $payload['lines'][] = [
-                    'source_line_id' => null, 'mboq_item_id' => null, 'item_code' => null,
-                    'category_id' => $category->id, 'category_name' => $category->name,
-                    'category_description' => $category->description, 'unit_id' => $unit?->id,
-                    'unit_name' => $unit?->label ?? $unit?->code ?? '', 'title' => $line['title'],
-                    'description' => $line['description'] ?? '', 'rate_approval_status' => 'custom',
-                    'quantity' => $line['quantity'], 'selling_rate' => $line['selling_rate'],
-                    'custom_values' => $customValues, 'custom_images' => $customImages,
-                ];
-            }
-
-            $saved = $drafts->save(auth()->user(), $draft, $draft->lock_version, $payload);
-            session(['quotation.last_opened_draft_id' => $saved->id]);
-            return $this->redirect(route('quotations.draft', $saved), navigate: true);
+            return $this->updateCurrentQuotation($revision, $data['lines'], $this->revisionLockVersion);
         } catch (ValidationException $exception) {
-            $this->dispatch('application-toast', message: collect($exception->errors())->flatten()->first() ?? 'The quotation revision could not be prepared.', tone: 'error');
+            $this->dispatch('application-toast', message: collect($exception->errors())->flatten()->first() ?? 'The line items could not be updated.', tone: 'error');
             return null;
         } catch (AuthorizationException $exception) {
             $this->dispatch('application-toast', message: $exception->getMessage(), tone: 'error');
@@ -361,8 +317,7 @@ class QuotationLineInlineEditor extends Component
 
         \Illuminate\Support\Facades\DB::transaction(function () use ($revision, $calculation, $user, $expectedVersion): void {
             $locked = QuotationRevision::query()->with('lines')->lockForUpdate()->findOrFail($revision->id);
-            app(QuotationAccessService::class)->assertMayEditRevision($user, $locked);
-            abort_unless(in_array($locked->review_status, ['draft', 'returned'], true), 409, 'This quotation can no longer be edited in place.');
+            $this->assertLinesEditable($locked);
             if ((int) $locked->lock_version !== $expectedVersion) {
                 throw ValidationException::withMessages(['lines' => 'This quotation changed in another session. Reload it before saving your edits.']);
             }
@@ -402,7 +357,7 @@ class QuotationLineInlineEditor extends Component
         $this->loadLines($updatedRevision);
         $this->editing = false;
         $this->showCatalogModal = false;
-        $this->dispatch('application-toast', message: 'Quotation items updated.', tone: 'success');
+        $this->dispatch('application-toast', message: 'Line items updated.', tone: 'success');
 
         return null;
     }
@@ -413,7 +368,7 @@ class QuotationLineInlineEditor extends Component
         $access = app(QuotationAccessService::class);
         $access->assertMayView(auth()->user(), $revision);
         $user = auth()->user();
-        $canEdit = $access->mayEditRevision($user, $revision);
+        $canEdit = $this->linesEditable($revision);
         $catalogItems = null;
         if ($this->showCatalogModal) {
             $query = MboqItem::query()->with(['category', 'unit', 'latestApprovedRate'])->whereNull('archived_at');
@@ -427,6 +382,10 @@ class QuotationLineInlineEditor extends Component
 
         return view('livewire.quotation-line-inline-editor', [
             'revision' => $revision,
+            'totals' => $this->editing ? $this->liveTotals((string) $revision->tax_percent) : [
+                'subtotal' => (string) $revision->subtotal, 'tax_amount' => (string) $revision->tax_amount,
+                'grand_total' => (string) $revision->grand_total,
+            ],
             'canEdit' => $canEdit,
             'canAddCatalog' => $canEdit && $user->hasPermission('mboq.items.view'),
             'canAddCustom' => $canEdit && $user->hasPermission('mboq.items.create') && $user->hasPermission('quotations.override_rate'),
@@ -439,8 +398,42 @@ class QuotationLineInlineEditor extends Component
 
     private function authorizeRevisionEdit(): void
     {
-        $revision = QuotationRevision::query()->findOrFail($this->revisionId);
-        app(QuotationAccessService::class)->assertMayEditRevision(auth()->user(), $revision);
+        $this->assertLinesEditable(QuotationRevision::query()->findOrFail($this->revisionId));
+    }
+
+    private function linesEditable(QuotationRevision $revision): bool
+    {
+        return $revision->review_status === 'submitted'
+            && app(QuotationAccessService::class)->mayEditRevision(auth()->user(), $revision);
+    }
+
+    private function assertLinesEditable(QuotationRevision $revision): void
+    {
+        if (! $this->linesEditable($revision)) {
+            throw new AuthorizationException('Line items can only be edited by an authorized user while the quotation is submitted.');
+        }
+    }
+
+    /**
+     * Preview totals for unsaved edits. Incomplete lines count as zero while typing;
+     * saving still goes through QuotationCalculationService.
+     *
+     * @return array{subtotal: string, tax_amount: string, grand_total: string}
+     */
+    private function liveTotals(string $taxPercent): array
+    {
+        $subtotal = BigDecimal::zero()->toScale(2);
+        foreach ($this->lines as $line) {
+            try {
+                $subtotal = $subtotal->plus(BigDecimal::of(trim((string) ($line['quantity'] ?? '')))
+                    ->multipliedBy(trim((string) ($line['selling_rate'] ?? '')))->toScale(2, RoundingMode::HalfUp));
+            } catch (MathException) {
+                continue;
+            }
+        }
+        $tax = $subtotal->multipliedBy($taxPercent)->dividedBy('100', 2, RoundingMode::HalfUp);
+
+        return ['subtotal' => (string) $subtotal, 'tax_amount' => (string) $tax, 'grand_total' => (string) $subtotal->plus($tax)];
     }
 
     private function loadLines(QuotationRevision $revision): void

@@ -273,10 +273,10 @@ class QuotationWorkflowTest extends TestCase
         self::assertSame($createdItem->id, $revision->lines()->firstOrFail()->mboq_item_id);
     }
 
-    public function test_returned_quotation_line_editor_updates_the_current_quotation_in_place(): void
+    public function test_submitted_quotation_line_editor_updates_the_current_quotation_in_place(): void
     {
         [, $revision] = $this->commitDraft();
-        $revision->forceFill(['review_status' => 'returned'])->save();
+        $revision->forceFill(['review_status' => 'submitted'])->save();
         $category = MboqCategory::query()->firstOrFail();
         $revisionNumber = $revision->revision_number;
         $familyRevisionCount = $revision->family->revisions()->count();
@@ -298,13 +298,22 @@ class QuotationWorkflowTest extends TestCase
             ->set('lines.2.category_id', (string) $category->id)
             ->set('lines.2.unit_id', (string) $this->item->unit_id)
             ->set('lines.2.selling_rate', '75.00')
+            ->assertSee('Update line items')
+            ->assertDontSee('Prepare revision')
+            ->assertSee('275.00')
+            ->assertSee('49.50')
+            ->assertSee('324.50')
+            ->set('lines.2.selling_rate', '')
+            ->assertSee('236.00')
+            ->set('lines.2.selling_rate', '75.00')
             ->call('saveChanges')
             ->assertHasNoErrors()
             ->assertSet('editing', false);
 
         $revision->refresh()->load('lines');
         self::assertSame($revisionNumber, $revision->revision_number);
-        self::assertSame('returned', $revision->review_status);
+        self::assertTrue(BigDecimal::of((string) $revision->grand_total)->isEqualTo('324.50'));
+        self::assertSame('submitted', $revision->review_status);
         self::assertSame($familyRevisionCount, $revision->family->revisions()->count());
         self::assertSame('Updated synthetic desk', $revision->lines->firstOrFail()->title);
         self::assertCount(3, $revision->lines);
@@ -313,6 +322,59 @@ class QuotationWorkflowTest extends TestCase
         self::assertSame($category->id, $createdItem->category_id);
         self::assertSame('pending', $createdItem->approval_status);
         self::assertSame($createdItem->id, $revision->lines()->where('title', 'Synthetic added custom line')->value('mboq_item_id'));
+    }
+
+    public function test_line_items_are_editable_only_while_submitted(): void
+    {
+        [, $revision] = $this->commitDraft();
+        foreach (['draft', 'returned', 'approved', 'po_received'] as $status) {
+            $revision->forceFill(['review_status' => $status])->save();
+            Livewire::actingAs($this->creator)->test(\App\Livewire\QuotationLineInlineEditor::class, ['revision' => $revision->fresh()])
+                ->assertDontSee('Edit items')
+                ->call('startEditing')
+                ->assertForbidden();
+        }
+
+        $revision->forceFill(['review_status' => 'submitted'])->save();
+        $editor = Livewire::actingAs($this->creator)->test(\App\Livewire\QuotationLineInlineEditor::class, ['revision' => $revision->fresh()])
+            ->assertSee('Edit items')
+            ->call('startEditing')
+            ->set('lines.0.quantity', '5');
+        $revision->forceFill(['review_status' => 'approved'])->save();
+        $editor->call('saveChanges');
+        self::assertTrue(BigDecimal::of((string) $revision->fresh()->grand_total)->isEqualTo('118'));
+    }
+
+    public function test_purchase_order_list_shows_the_po_total_including_gst(): void
+    {
+        [, $revision] = $this->commitDraft();
+        $revision->forceFill(['review_status' => 'approved'])->save();
+        $this->creator->roles()->firstOrFail()->permissions()->syncWithoutDetaching([Permission::query()->where('key', 'add_po_details')->value('id')]);
+        app(\App\Auth\PermissionResolver::class)->forget();
+        $order = app(PurchaseOrderService::class)->record($this->creator, $revision->fresh(), 'SYN-PO-GST', now()->toDateString(), UploadedFile::fake()->create('customer-po.pdf', 20, 'application/pdf'), '1000.00', '18', false);
+
+        $this->get(route('purchase-orders.index'))->assertOk()
+            ->assertSee('PO total (incl. GST)')->assertSee('1,180.00')->assertDontSee('118.00');
+        $order->forceFill(['po_total_value' => null])->save();
+        $this->get(route('purchase-orders.index'))->assertOk()->assertDontSee('1,180.00');
+    }
+
+    public function test_revision_draft_with_four_decimal_stored_tax_can_be_saved(): void
+    {
+        [, $revision] = $this->commitDraft();
+        $revision->forceFill(['review_status' => 'approved'])->save();
+        $draft = $this->drafts->revise($this->creator, $revision, 'Synthetic revision');
+        $payload = ['tax_percent' => '18.0000'] + $draft->payload;
+        foreach ($payload['lines'] as &$line) {
+            $line['quantity'] = '1.00';
+            $line['selling_rate'] = '100.00';
+        }
+        unset($line);
+        $saved = $this->drafts->save($this->creator, $draft, $draft->lock_version, $payload);
+        self::assertSame('18.00', $saved->payload['tax_percent']);
+
+        $this->expectException(ValidationException::class);
+        $this->drafts->save($this->creator, $saved, $saved->lock_version, ['tax_percent' => '18.1250'] + $saved->payload);
     }
 
     public function test_draft_delete_selection_deletes_only_editable_uncommitted_drafts(): void

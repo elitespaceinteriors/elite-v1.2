@@ -281,6 +281,11 @@ final class QuotationDraftService
             }
             unset($line);
         }
+        // Revisions store tax with four decimals; drop only insignificant zeros
+        // so 18.0000 is accepted while a genuine 18.125 still fails validation.
+        if (is_string($payload['tax_percent'] ?? null)) {
+            $payload['tax_percent'] = preg_replace('/^(\d+\.\d{2})0+$/', '$1', $payload['tax_percent']);
+        }
         $payload['custom_fields'] = app(ModuleConfigurationService::class)->validatedValues(
             'quotations',
             $payload['custom_fields'] ?? [],

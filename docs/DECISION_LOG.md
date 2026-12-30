@@ -303,3 +303,9 @@
 - **Decision:** Phase 1 delivers module/RBAC/UBAC registration and the RA-bill financial schema (header, items, numbering, status history, attachments), plus draft create / this-bill-quantity edit / submit. Measurement capture, cumulative/PO-cap math, tax/GST/TDS, retention/advance, certification, tax invoices, receipts, and the full review/approve workflow are **deferred** to later phases. Their permission keys are registered now (so access control is complete) but their tables and rules are not built, and no commercial formula is invented.
 - **Reason:** AGENTS.md forbids inventing material commercial policy; registering keys early keeps authorization coherent without pre-committing unresolved rules.
 - **State:** Implemented locally. `invoices.review/approve/self_approve/certify/invoice_issue/receipt_entry/manage_settings` are registered but excluded from the super-admin auto-grant (admins assign them). RA-bill totals currently sum `this_bill_amount`; tax remains null pending the tax-phase policy.
+
+## D-047 — Quotation line items are edited in place only while submitted
+
+- **Decision:** "Edit items" on a saved quotation is available only while its status is `submitted`, to users who may already edit the revision. "Update line items" saves to that same quotation and keeps it submitted; it no longer prepares a revision. Returned quotations use "Correct and resubmit"; approved quotations use "Create revision".
+- **Reason:** Owner request. The status rule is enforced server-side on every editor action, and each save is audited.
+- **State:** Implemented and tested locally.

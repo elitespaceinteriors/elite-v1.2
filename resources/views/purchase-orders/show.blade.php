@@ -129,7 +129,7 @@
     </section>
 
     @if ($canEditDetails)
-        <dialog x-ref="editPoDialog" x-on:click.self="$el.close()" x-on:close="$refs.editPoTrigger?.focus()" @if ($errors->has('po_number') || $errors->has('received_date') || $errors->has('customer_attachment')) x-init="$el.showModal()" @endif aria-labelledby="edit-po-heading" class="m-auto flex max-h-[90vh] w-[calc(100%-2rem)] max-w-3xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/50">
+        <dialog x-ref="editPoDialog" x-on:click.self="$el.close()" x-on:close="$refs.editPoTrigger?.focus()" @if ($errors->has('po_number') || $errors->has('received_date') || $errors->has('customer_attachment')) x-init="$el.showModal()" @endif aria-labelledby="edit-po-heading" class="m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-3xl flex-col overflow-hidden open:flex rounded-xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/50">
             <header class="sticky top-0 z-10 flex shrink-0 items-start justify-between gap-4 border-b border-slate-200 bg-white px-5 py-4 sm:px-6">
                 <div><h2 id="edit-po-heading" class="text-lg font-semibold">Edit Purchase Order</h2><p class="mt-1 text-sm text-slate-500">{{ $snapshot['quotation_number'] ?? 'Purchase order' }} · Update PO details or replace the attachment.</p></div>
                 <button x-on:click="$refs.editPoDialog.close()" type="button" class="ui-button grid h-9 w-9 shrink-0 place-items-center rounded-md border border-slate-300 bg-white text-slate-600 hover:bg-slate-50" aria-label="Close edit purchase order"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span></button>

@@ -1,14 +1,11 @@
+<div class="space-y-5">
 <section class="overflow-x-auto rounded-md border border-slate-200 bg-white">
     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4">
         <div>
             <h2 class="font-semibold">Quotation items</h2>
             @if($editing)
                 <p class="mt-1 text-xs text-slate-500">
-                    @if(in_array($revision->review_status, ['draft', 'returned'], true))
-                        Saving updates this quotation in place.
-                    @else
-                        Saving prepares a new revision draft. The approved revision remains unchanged.
-                    @endif
+                    Saving updates the line items of this submitted quotation.
                 </p>
             @endif
             @if($editing && collect($lines)->contains(fn ($line) => blank($line['source_line_id'] ?? null) && blank($line['mboq_item_id'] ?? null)))
@@ -21,7 +18,7 @@
                     @if($canAddCatalog)<button type="button" wire:click="openCatalogModal" class="ui-button h-9 rounded border border-slate-300 px-3 text-sm">Add item</button>@endif
                     @if($canAddCustom)<button type="button" wire:click="addLine" class="ui-button h-9 rounded border border-slate-300 px-3 text-sm">Add line</button>@endif
                     <button type="button" wire:click="cancelEditing" class="ui-button h-9 rounded border border-slate-300 px-3 text-sm">Cancel</button>
-                    <button type="button" wire:click="saveChanges" wire:loading.attr="disabled" class="ui-button h-9 rounded bg-brand px-3 text-sm font-semibold text-white">{{ in_array($revision->review_status, ['draft', 'returned'], true) ? 'Update quotation' : 'Prepare revision' }}</button>
+                    <button type="button" wire:click="saveChanges" wire:loading.attr="disabled" class="ui-button h-9 rounded bg-brand px-3 text-sm font-semibold text-white">Update line items</button>
                 @else
                     <button type="button" wire:click="startEditing" class="ui-button h-9 rounded border border-slate-300 px-3 text-sm">Edit items</button>
                 @endif
@@ -59,8 +56,8 @@
                                     <select aria-label="Unit" wire:model.live="lines.{{ $index }}.unit_id" class="block w-full min-w-24 rounded border-slate-300 text-sm"><option value="">—</option>@foreach($billingUnits as $unit)<option value="{{ $unit->id }}">{{ $unit->label }}</option>@endforeach</select>
                                 @else{{ $line['unit_name'] }}@endif
                             </td>
-                            <td class="px-4 py-3 text-right">@if($editing)<input type="number" min="0.01" step="0.01" x-on:input.capture="$el.value = $el.value.replace(/(\.\d{2})\d+$/, '$1')" aria-label="Quantity" wire:model="lines.{{ $index }}.quantity" class="input w-24 text-right">@else{{ number_format((float) $line['quantity'], 2) }}@endif</td>
-                            <td class="px-4 py-3 text-right">@if($editing)<input type="number" min="0" step="0.01" x-on:input.capture="$el.value = $el.value.replace(/(\.\d{2})\d+$/, '$1')" aria-label="Rate" wire:model="lines.{{ $index }}.selling_rate" class="input w-28 text-right">@else{{ number_format((float) $line['selling_rate'], 2) }}@endif</td>
+                            <td class="px-4 py-3 text-right">@if($editing)<input type="number" min="0.01" step="0.01" x-on:input.capture="$el.value = $el.value.replace(/(\.\d{2})\d+$/, '$1')" aria-label="Quantity" wire:model.live.debounce.300ms="lines.{{ $index }}.quantity" class="input w-24 text-right">@else{{ number_format((float) $line['quantity'], 2) }}@endif</td>
+                            <td class="px-4 py-3 text-right">@if($editing)<input type="number" min="0" step="0.01" x-on:input.capture="$el.value = $el.value.replace(/(\.\d{2})\d+$/, '$1')" aria-label="Rate" wire:model.live.debounce.300ms="lines.{{ $index }}.selling_rate" class="input w-28 text-right">@else{{ number_format((float) $line['selling_rate'], 2) }}@endif</td>
                             <td class="px-4 py-3 text-right tabular-nums">{{ number_format((float) $line['quantity'] * (float) $line['selling_rate'], 2) }}</td>
                             @if($editing)<td class="px-3 py-3 text-right">@if(blank($line['source_line_id'] ?? null))<button type="button" wire:click="removeAddedLine({{ $index }})" aria-label="Remove added line" title="Remove added line" class="ui-button material-symbols-outlined rounded p-1 text-rose-700">delete</button>@endif</td>@endif
                         </tr>
@@ -75,7 +72,7 @@
     @if($showCatalogModal)
         <div class="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-slate-900/50 p-4" role="presentation" wire:keydown.escape="showCatalogModal = false" style="overflow-y: auto">
             <section class="flex w-full max-w-5xl flex-col rounded-lg border border-slate-200 bg-white shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="revision-catalog-title" style="height: min(76vh, 760px); max-height: 76vh; min-height: 0">
-                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4"><div><h3 id="revision-catalog-title" class="font-semibold">Add catalog items</h3><p class="mt-1 text-xs text-slate-500">Select an item to add it to this revision draft.</p></div><button type="button" wire:click="$set('showCatalogModal', false)" aria-label="Close item list" class="ui-button rounded px-2 py-1 text-xl">×</button></div>
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4"><div><h3 id="revision-catalog-title" class="font-semibold">Add catalog items</h3><p class="mt-1 text-xs text-slate-500">Select an item to add it to this quotation.</p></div><button type="button" wire:click="$set('showCatalogModal', false)" aria-label="Close item list" class="ui-button rounded px-2 py-1 text-xl">×</button></div>
                 <label class="p-4 pb-0"><span class="sr-only">Search catalog items</span><input wire:model.live.debounce.300ms="catalogSearch" type="search" placeholder="Search code, item, or specification" class="h-10 w-full rounded border-slate-300 text-sm"></label>
                 <div class="m-4 rounded border border-slate-200" style="flex: 1 1 0%; min-height: 0; overflow: auto">
                     <table data-default-column-widths="12,40,13,9,10,9,7" class="fit-workspace-table quotation-catalog-table w-full min-w-[700px] border-collapse text-sm">
@@ -99,3 +96,5 @@
         </div>
     @endif
 </section>
+<dl class="ml-auto max-w-sm space-y-2 rounded-md border border-slate-200 bg-white p-4 text-sm tabular-nums" aria-live="polite"><div class="flex justify-between"><dt>Subtotal</dt><dd>{{ number_format((float) $totals['subtotal'], 2) }}</dd></div><div class="flex justify-between"><dt>Tax ({{ number_format((float) $revision->tax_percent, 2) }}%)</dt><dd>{{ number_format((float) $totals['tax_amount'], 2) }}</dd></div><div class="flex justify-between border-t border-slate-200 pt-2 font-semibold"><dt>Total</dt><dd>{{ number_format((float) $totals['grand_total'], 2) }}</dd></div></dl>
+</div>

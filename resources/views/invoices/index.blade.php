@@ -7,7 +7,7 @@
             <p class="mt-1 text-sm text-slate-600">Running-account bills raised against approved customer purchase orders.</p>
         </div>
         @can('invoices.create')
-            <a class="ui-button h-9 shrink-0 rounded bg-brand px-3 text-sm font-semibold text-white hover:bg-brand-dark" href="{{ route('invoices.create') }}">New RA bill</a>
+            <a class="ui-button inline-flex h-9 shrink-0 items-center justify-center rounded bg-brand px-3 text-sm font-semibold text-white hover:bg-brand-dark" href="{{ route('invoices.create') }}">New RA bill</a>
         @endcan
     </header>
 
