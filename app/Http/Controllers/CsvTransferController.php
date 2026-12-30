@@ -58,7 +58,7 @@ final class CsvTransferController extends Controller
         $example = ['', 'LEGACY-001', 'Example catalog item', 'Replace this synthetic row with your item description', '', '', 'Imported rows remain pending rate approval'];
         if (auth()->user()->hasPermission('mboq.rates.edit')) {
             $headers[] = 'proposed_rate';
-            $example[] = '1250.0000';
+            $example[] = '1250.00';
         }
         return $csv->download('mboq-items-sample.csv', $headers, [$example]);
     }

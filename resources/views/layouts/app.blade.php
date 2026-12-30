@@ -27,9 +27,9 @@
             @if(auth()->user()->can('mboq.items.view') || auth()->user()->can('quotations.access-register') || auth()->user()->can('quotations.members.manage') || auth()->user()->can('quotations.create') || auth()->user()->can('quotations.edit_own') || auth()->user()->can('quotations.edit_all') || auth()->user()->can('purchase_orders.view') || auth()->user()->can('resources.view'))
                 <details class="nav-group" open x-show="menuGroupMatches($el)" :open="menuSearch.trim() !== '' || $el.open"><summary><span class="nav-icon material-symbols-outlined" aria-hidden="true">request_quote</span><span>MBOQ and Quotations</span><span class="nav-chevron material-symbols-outlined" aria-hidden="true">expand_more</span></summary>
                     @can('mboq.items.view') <a x-show="menuLinkMatches($el)" class="nav-sub {{ request()->routeIs('mboq.items', 'mboq.details') ? 'is-active' : '' }}" href="{{ route('mboq.items') }}">Items</a>@endcan
-                    @can('quotations.create') <a x-show="menuLinkMatches($el)" class="nav-sub {{ request()->routeIs('quotations.prepare') ? 'is-active' : '' }}" href="{{ route('quotations.prepare') }}">Prepare Quotation</a>@endcan
+                    @can('quotations.create') <a x-show="menuLinkMatches($el)" class="nav-sub {{ request()->routeIs('quotations.create') ? 'is-active' : '' }}" href="{{ route('quotations.create') }}">Prepare Quotation</a>@endcan
                     @if(auth()->user()->can('quotations.access-register')) <a x-show="menuLinkMatches($el)" class="nav-sub {{ request()->routeIs('quotations.saved') ? 'is-active' : '' }}" href="{{ route('quotations.saved') }}">All Quotations</a>@endif
-                    @can('purchase_orders.view') <a x-show="menuLinkMatches($el)" class="nav-sub" href="{{ route('purchase-orders') }}">Purchase Orders</a>@endcan
+                    @can('purchase_orders.view') <a x-show="menuLinkMatches($el)" class="nav-sub {{ request()->routeIs('purchase-orders.*') ? 'is-active' : '' }}" href="{{ route('purchase-orders.index') }}">Purchase Orders</a>@endcan
                     @can('resources.view') <a x-show="menuLinkMatches($el)" class="nav-sub {{ request()->routeIs('resources.library') ? 'is-active' : '' }}" href="{{ route('resources.library') }}">Resources</a>@endcan
                 </details>
             @endif
@@ -39,7 +39,7 @@
                 <details class="nav-group" open x-show="menuGroupMatches($el)" :open="menuSearch.trim() !== '' || $el.open"><summary><span class="nav-icon material-symbols-outlined" aria-hidden="true">settings</span><span>Administration</span><span class="nav-chevron material-symbols-outlined" aria-hidden="true">expand_more</span></summary>
                     @can('administration.users.manage') <a x-show="menuLinkMatches($el)" class="nav-sub {{ request()->routeIs('admin.users') ? 'is-active' : '' }}" href="{{ route('admin.users') }}">Users & permissions</a>@endcan
                     @can('administration.roles.manage') <a x-show="menuLinkMatches($el)" class="nav-sub {{ request()->routeIs('admin.roles') ? 'is-active' : '' }}" href="{{ route('admin.roles') }}">Roles</a>@endcan
-                    @can('administration.system.manage') <a x-show="menuLinkMatches($el)" class="nav-sub" href="{{ route('admin.settings') }}">System settings</a>@endcan
+                    @can('administration.system.manage') <a x-show="menuLinkMatches($el)" class="nav-sub {{ request()->routeIs('admin.operations.settings') ? 'is-active' : '' }}" href="{{ route('admin.operations.settings') }}">System settings</a>@endcan
                     @if(auth()->user()->can('administration.system.manage') || auth()->user()->can('manage_po_settings')) <a x-show="menuLinkMatches($el)" class="nav-sub {{ request()->routeIs('admin.modules') ? 'is-active' : '' }}" href="{{ route('admin.modules') }}">Modules</a>@endif
                 </details>
             @endif

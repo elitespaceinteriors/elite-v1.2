@@ -426,7 +426,10 @@ class QuotationWorkflowTest extends TestCase
                 'custom_images' => [],
             ]]);
 
-        $component->call('saveQuotation')->assertRedirect();
+        $component->set('completionMode', 'completed')
+            ->call('saveQuotation')
+            ->call('confirmSubmitQuotation')
+            ->assertRedirect();
         $client = Client::query()->where('company_name', 'Client Created During Quote Save Ltd')->firstOrFail();
         self::assertDatabaseHas('quotation_families', ['client_id' => $client->id]);
     }
@@ -466,7 +469,10 @@ class QuotationWorkflowTest extends TestCase
                 'custom_images' => [],
             ]]);
 
-        $component->call('saveQuotation')->assertRedirect();
+        $component->set('completionMode', 'completed')
+            ->call('saveQuotation')
+            ->call('confirmSubmitQuotation')
+            ->assertRedirect();
         $revision = QuotationRevision::query()->whereHas('family', fn ($query) => $query->where('client_id', $this->client->id))->firstOrFail();
         self::assertSame('PRJ-TEST-01', $revision->custom_fields[$fieldId]);
         $this->get(route('quotations.show', $revision))->assertOk()->assertSee('Project code')->assertSee('PRJ-TEST-01');
@@ -506,7 +512,9 @@ class QuotationWorkflowTest extends TestCase
                 'custom_values' => [],
                 'custom_images' => [],
             ]])
+            ->set('completionMode', 'completed')
             ->call('saveQuotation')
+            ->call('confirmSubmitQuotation')
             ->assertHasErrors(['subject']);
 
         self::assertSame(0, QuotationRevision::query()->count());
@@ -520,7 +528,7 @@ class QuotationWorkflowTest extends TestCase
         $payload['client_id'] = $this->client->id;
         $payload['lines'] = [[
             'mboq_item_id' => $this->item->id, 'item_code' => $this->item->item_code,
-            'title' => $this->item->title, 'quantity' => '1.0000', 'selling_rate' => '100.0000',
+            'title' => $this->item->title, 'quantity' => '1.00', 'selling_rate' => '100.00',
         ]];
         $draft = $this->drafts->save($this->creator, $draft, $draft->lock_version, $payload);
 
@@ -675,7 +683,7 @@ class QuotationWorkflowTest extends TestCase
         $reviewer->roles()->firstOrFail()->permissions()->syncWithoutDetaching([Permission::query()->where('key', 'add_po_details')->value('id')]);
         app(\App\Auth\PermissionResolver::class)->forget();
         $service = app(PurchaseOrderService::class);
-        $po = $service->record($reviewer, $revision, '  po  2026-01 ', now()->toDateString(), UploadedFile::fake()->create('customer-po.pdf', 20, 'application/pdf'));
+        $po = $service->record($reviewer, $revision, '  po  2026-01 ', now()->toDateString(), UploadedFile::fake()->create('customer-po.pdf', 20, 'application/pdf'), '100.00');
 
         self::assertSame($revision->id, $po->quotation_revision_id);
         self::assertSame('PO 2026-01', $po->normalized_po_number);
@@ -698,6 +706,9 @@ class QuotationWorkflowTest extends TestCase
             Permission::query()->where('key', 'approve_po')->value('id'),
         ]);
         app(\App\Auth\PermissionResolver::class)->forget();
+        $reviewer->roles()->firstOrFail()->permissions()->syncWithoutDetaching([Permission::query()->where('key', 'edit_po_details')->value('id')]);
+        app(\App\Auth\PermissionResolver::class)->forget();
+        $po = $service->saveLineReconciliation($reviewer, $po, [['unit' => 'No.', 'quantity' => '1', 'rate' => '100']]);
         $po = $service->transition($reviewer, $po, 'submit');
         self::assertSame('submitted', $po->status);
         try {
@@ -748,11 +759,11 @@ class QuotationWorkflowTest extends TestCase
         $payload = $draft->payload;
         $payload['client_id'] = $this->client->id;
         $payload['subject'] = 'Synthetic quotation test';
-        $payload['tax_percent'] = '18.0000';
+        $payload['tax_percent'] = '18.00';
         $payload['lines'] = [[
             'mboq_item_id' => $this->item->id, 'item_code' => $this->item->item_code,
             'title' => $this->item->title, 'description' => $this->item->description,
-            'quantity' => '1.0000', 'selling_rate' => '100.0000',
+            'quantity' => '1.00', 'selling_rate' => '100.00',
         ]];
         $draft = $this->drafts->save($this->creator, $draft, $draft->lock_version, $payload);
         return [$draft, $this->workflow->commitDraft($this->creator, $draft, $draft->lock_version)];

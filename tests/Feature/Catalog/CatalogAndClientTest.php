@@ -98,7 +98,7 @@ class CatalogAndClientTest extends TestCase
         $this->assertDatabaseHas('item_rate_history', [
             'mboq_item_id' => $item->id,
             'new_rate' => '23.4500',
-            'effective_date' => '2026-12-09',
+            'effective_date' => '2026-12-09 00:00:00',
             'review_status' => 'approved',
             'changed_by' => $user->id,
             'reviewed_by' => $user->id,
@@ -210,7 +210,7 @@ class CatalogAndClientTest extends TestCase
             ->call('startCreate')
             ->set('category_id', (string) MboqCategory::query()->where('name', 'Civil Works')->value('id'))
             ->set('title', 'Synthetic item with initial rate')
-            ->set('initial_rate', '125.5000')
+            ->set('initial_rate', '125.50')
             ->call('save')
             ->assertSee('sent for review');
 

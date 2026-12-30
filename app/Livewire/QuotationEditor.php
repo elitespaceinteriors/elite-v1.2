@@ -137,7 +137,15 @@ class QuotationEditor extends Component
     private function normalizeDecimalPayload(): void
     {
         $this->payload['tax_percent'] = $this->formatTwoDecimalInput($this->payload['tax_percent'] ?? '0');
-        foreach ($this->payload['lines'] ?? [] as &$line) {
+        if (! isset($this->payload['lines']) || ! is_array($this->payload['lines'])) {
+            return;
+        }
+        // Iterate the real array by reference: `$this->payload['lines'] ?? []` would hand the
+        // loop a throwaway copy, so the normalized quantity/rate writes below would be discarded.
+        foreach ($this->payload['lines'] as &$line) {
+            if (! is_array($line)) {
+                continue;
+            }
             foreach (['quantity', 'selling_rate'] as $field) {
                 if (array_key_exists($field, $line)) $line[$field] = $this->formatTwoDecimalInput($line[$field]);
             }

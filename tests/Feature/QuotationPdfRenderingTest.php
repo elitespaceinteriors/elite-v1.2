@@ -8,6 +8,7 @@ use App\Models\QuotationFamily;
 use App\Models\QuotationLine;
 use App\Models\QuotationRevision;
 use App\Services\PrivateImagePreparationService;
+use App\Services\QuotationExportPresenter;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\UploadedFile;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
@@ -26,7 +27,7 @@ class QuotationPdfRenderingTest extends TestCase
         self::assertGreaterThan(strlen($short), strlen($long));
         $template = file_get_contents(resource_path('views/quotations/pdf.blade.php'));
         self::assertIsString($template);
-        self::assertStringContainsString('thead{display:table-header-group}', preg_replace('/\s+/', '', $template));
+        self::assertStringContainsString('thead{display:table-header-group;}', preg_replace('/\s+/', '', $template));
     }
 
     #[RunInSeparateProcess]
@@ -40,7 +41,7 @@ class QuotationPdfRenderingTest extends TestCase
         $imageBytes = ob_get_clean();
         imagedestroy($image);
         $line->customValues->last()->setAttribute('image_data_uri', 'data:image/jpeg;base64,'.base64_encode($imageBytes));
-        $html = view('quotations.pdf', ['revision' => $revision])->render();
+        $html = view('quotations.pdf', ['revision' => $revision, 'export' => app(QuotationExportPresenter::class)->present($revision)])->render();
         self::assertStringContainsString('Synthetic finish note', $html);
         self::assertStringContainsString('data:image/jpeg;base64,', $html);
         self::assertStringStartsWith('%PDF-', $this->render($revision));
@@ -66,7 +67,7 @@ class QuotationPdfRenderingTest extends TestCase
 
     private function render(QuotationRevision $revision): string
     {
-        $pdf = Pdf::loadView('quotations.pdf', ['revision' => $revision])->setPaper('a4', 'portrait');
+        $pdf = Pdf::loadView('quotations.pdf', ['revision' => $revision, 'export' => app(QuotationExportPresenter::class)->present($revision)])->setPaper('a4', 'portrait');
         $pdf->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'defaultFont' => 'DejaVu Sans']);
         $output = $pdf->output();
         unset($pdf);

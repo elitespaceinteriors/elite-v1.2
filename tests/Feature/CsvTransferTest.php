@@ -81,8 +81,8 @@ class CsvTransferTest extends TestCase
         MboqItem::query()->create(['item_code' => 'SYN-DUP-1', 'title' => 'Existing synthetic item']);
         $csv = "item_code,legacy_identifier,title,description,category_slug,unit_code,internal_notes,proposed_rate\n"
             .',,Synthetic new item,Imported description,'.$category->slug.',,Imported note,84.25' . "\n"
-            .'SYN-DUP-1,LEGACY-UPDATED,Updated existing item,Changed description,'.$category->slug.',,Changed note,99.5000' . "\n"
-            .'syn-dup-1,,Repeated update must be ignored,,,,,100.0000' . "\n"
+            .'SYN-DUP-1,LEGACY-UPDATED,Updated existing item,Changed description,'.$category->slug.',,Changed note,99.50' . "\n"
+            .'syn-dup-1,,Repeated update must be ignored,,,,,100.00' . "\n"
             .'SYN-UNKNOWN-1,,Unknown item code must not create a record,,,,,' . "\n"
             ."SYN-BAD-1,,,,,,,\n";
         $response = $this->from(route('mboq.items'))->post(route('mboq.items.csv-import'), ['file' => UploadedFile::fake()->createWithContent('items.csv', $csv)]);
@@ -113,7 +113,7 @@ class CsvTransferTest extends TestCase
     public function test_item_import_does_not_update_existing_records_without_update_permission(): void
     {
         $item = MboqItem::query()->create(['item_code' => 'SYN-LOCKED-UPDATE', 'title' => 'Keep original title']);
-        $this->actingAs($this->userWithPermissions(['mboq.items.create']));
+        $this->actingAs($this->userWithPermissions(['mboq.items.create', 'data.import']));
         $csv = "item_code,legacy_identifier,title,description,category_slug,unit_code,internal_notes\nSYN-LOCKED-UPDATE,,Attempted overwrite,,,,\n";
 
         $this->from(route('mboq.items'))->post(route('mboq.items.csv-import'), ['file' => UploadedFile::fake()->createWithContent('items.csv', $csv)])
@@ -126,7 +126,7 @@ class CsvTransferTest extends TestCase
 
     public function test_item_import_without_an_item_code_column_creates_a_generated_item(): void
     {
-        $this->actingAs($this->userWithPermissions(['mboq.items.create']));
+        $this->actingAs($this->userWithPermissions(['mboq.items.create', 'data.import']));
         $category = MboqCategory::query()->firstOrFail();
         $csv = "legacy_identifier,title,description,category_slug,unit_code,internal_notes\n,Generated without source code,Imported description,{$category->slug},,Imported note\n";
 
@@ -195,7 +195,7 @@ class CsvTransferTest extends TestCase
         MboqItem::query()->create(['item_code' => 'SYN-PRIVATE-RATE', 'title' => 'Synthetic restricted rate', 'historical_rate' => '987.6500']);
         $user = User::factory()->create(['status' => 'active', 'entra_tenant_id' => '11111111-1111-4111-8111-111111111111', 'entra_object_id' => '33333333-3333-4333-8333-333333333333']);
         $role = Role::query()->where('slug', 'estimator')->firstOrFail();
-        $role->permissions()->sync(Permission::query()->whereIn('key', ['mboq.items.view'])->pluck('id'));
+        $role->permissions()->sync(Permission::query()->whereIn('key', ['mboq.items.view', 'data.export'])->pluck('id'));
         $user->roles()->attach($role);
         $response = $this->actingAs($user)->get(route('mboq.items.csv-export'));
         $content = $response->assertOk()->streamedContent();
@@ -205,17 +205,17 @@ class CsvTransferTest extends TestCase
 
     public function test_csv_routes_enforce_view_and_import_permissions_independently(): void
     {
-        $catalogViewer = $this->userWithPermissions(['mboq.items.view']);
+        $catalogViewer = $this->userWithPermissions(['mboq.items.view', 'data.export', 'data.import']);
         $this->actingAs($catalogViewer)->get(route('mboq.items.csv-export'))->assertOk();
         $this->get(route('mboq.items.csv-sample'))->assertOk();
         $this->post(route('mboq.items.csv-import'), ['file' => UploadedFile::fake()->createWithContent('items.csv', "item_code,legacy_identifier,title,description,category_slug,unit_code,internal_notes\nX,,X,,,,\n")])->assertForbidden();
         $this->get(route('clients.csv-export'))->assertForbidden();
 
-        $clientViewer = $this->userWithPermissions(['clients.view']);
+        $clientViewer = $this->userWithPermissions(['clients.view', 'data.export']);
         $this->actingAs($clientViewer)->get(route('clients.csv-export'))->assertOk();
         $this->post(route('clients.csv-import'), ['file' => UploadedFile::fake()->createWithContent('clients.csv', "company_name,legacy_identifier,billing_address,site_address,gstin,internal_remarks,contacts_json\nX,,,,,,\n")])->assertForbidden();
 
-        $permissionManager = $this->userWithPermissions(['administration.permissions.manage']);
+        $permissionManager = $this->userWithPermissions(['administration.permissions.manage', 'data.export']);
         $this->actingAs($permissionManager)->get(route('admin.users.csv-export'))->assertOk();
         $this->post(route('admin.users.csv-import'), ['file' => UploadedFile::fake()->createWithContent('users.csv', "name,email\nX,x@example.com\n")])->assertForbidden();
         $this->get(route('catalog.categories.csv-export'))->assertForbidden();

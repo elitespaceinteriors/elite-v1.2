@@ -1,3 +1,5 @@
+# Changelog
+
 ## v1.3.30 — 2026-12-29
 
 - Fixed the Material Symbols picker so its icon grid scrolls within the dialog while the title and search field stay visible.
@@ -24,6 +26,28 @@
 - Added Administration > Utility tools management for creating, updating, ordering, enabling or hiding, and removing launcher links.
 - Renamed the workspace launcher to Utility tools and loaded enabled entries from the managed catalog.
 - Kept the existing SiteSnap IOS and SiteSnap APK destinations as the initial catalog defaults.
+
+## v1.3.25 — 2026-12-18
+
+- Added a locked, once-per-release web bootstrap that clears stale config cache, applies pending migrations, then clears config, route, app, and optimization caches on the first request after an upload; failures are logged and retried on later requests.
+- Required the upgrade runner and the purchase-order line-reconciliation migration in the production package audit.
+- Built and audited `build/elite-v1.3.25.zip` (8,993 entries) with production autoload verification. No deployment performed.
+
+## v1.3.24 — 2026-12-18
+
+- Fixed the purchase-order date picker adding a duplicate date field: the editable DD/MM/YYYY input stays visible and the native calendar input is moved offscreen while still updating the formatted date.
+- Verified one visible date field and the native calendar popup locally; view compilation and package audit passed. No deployment performed.
+
+## v1.3.23 — 2026-12-18
+
+- Changed purchase-order create, edit, and amendment dates to an explicit DD/MM/YYYY format normalized to ISO before saving, defaulting to the current Asia/Kolkata date with a calendar control and field-level validation highlights.
+- Preloaded the launcher hover animation and versioned its URL to avoid stale production caches.
+- Built and audited `build/elite-v1.3.23.zip` (8,988 entries) with production autoload verification. No deployment performed.
+
+## v1.3.22 — 2026-12-18
+
+- Added a per-site `.user.ini` raising individual uploads to 16 MB and POST bodies to 32 MB so large customer PO attachments are not rejected before Laravel validates them.
+- Built and audited `build/elite-v1.3.22.zip` (8,988 entries; SHA-256 `CA351552819B879402D85E8C4CAEE335631A359239A3E80B3C2DC7BED6DF0E0D`) with production autoload verification. The active web SAPI must honor the included `.user.ini` after its user-INI cache refreshes. No deployment performed.
 
 ## v1.3.21 — 2026-12-17
 
@@ -165,26 +189,6 @@
 - Targeted desktop tables fit the page width by default; their horizontal overflow appears when users resize columns. Smaller screens retain contained horizontal scrolling where needed.
 - Created and audited `build/elite-v1.3.1.zip`; deployment was not performed.
 
-## v1.2.7 — 2026-12-05
-
-- Applied the Elite Burgundy design guide across the shared workspace shell and existing Blade/Livewire page components, including navigation, tables, controls, cards, alerts, toasts, dialogs, login, installer and the Data Management wizard.
-- Follow-up UI pass removed the sidebar's `PRIVATE WORKSPACE` footer, removed the Historical column from the MBOQ listing, and removed duplicate role/user notice boxes while retaining toast feedback.
-- Added per-user effective-permission switches with an explicit confirmation and required audit reason; server-side authorization, active-account checks, and protected Super Administrator recovery permissions remain enforced.
-- Added administration module controls for enabling/disabling modules, configuring built-in form fields, and defining supported custom fields. MBOQ add forms accept an optional proposed rate through the existing pending-review workflow; the MBOQ import wizard exposes that column only to rate editors.
-- Updated quotation preparation with client typeahead and automatic creation for authorized users, removed the redundant inclusions/exclusions inputs, renamed Internal remarks, and replaced the catalog source column with an Add action.
-- Moved Rate review from the sidebar into the MBOQ catalog actions and made its location consistent with Categories & units and Add item.
-- Fixed compact sidebar width/collapse alignment and made its open/close icon and accessible label reflect the current state. Restored high-contrast white text on burgundy Tailwind primary links, including the Saved quotations action.
-- Added Manrope, DM Sans, JetBrains Mono and Material Symbols font assets and a global legacy-class compatibility layer; preserved existing routes, permissions, real-data behavior and supported CSV workflows.
-- Updated the UI specification and design-system contract to the burgundy palette. Guide-only sample metrics/actions were not introduced.
-- **Verification:** WAMP PHP 8.3.37 isolated suite passes (111 tests, 549 assertions); Vite production build succeeds. Local catalog, role and user permission screens visually verified; permission writes covered for allow/deny, required audit reason and protected recovery permissions.
-- Prepared the v1.2.7 installable ZIP after local verification. No deployment performed.
-- Follow-up local annotation verification covered Modules, MBOQ add/import, and quotation editor screens. A card display omission for the permission-scoped `proposed_rate` import field was fixed. No new build was generated for this follow-up.
-- Consolidated the Items, quotation, purchase-order and Resources links under **MBOQ and Quotations** in both sidebar layouts. Removed the old MBOQ and Quotations groups and the Categories & units sidebar link; its existing catalog action and route remain available. Existing route and permission checks are retained.
-- Added an expandable sidebar search that filters permission-visible menu links across groups, opens matching groups, reports empty results, and restores the full menu when cleared or dismissed with Escape.
-- Made menu search directly visible in the expanded sidebar. New catalog categories derive a 2–3 letter code from their name, and MBOQ items receive a category-prefix plus three-digit sequence when created or moved to another category; manual code fields are removed from those forms.
-- **Local verification:** Vite build succeeded; browser check confirmed live search filtering, no editable item-code input, and the `Civil Works` → `CW` preview. Full PHPUnit suite passes (126 tests, 622 assertions) with WAMP PHP 8.3.37 using a temporary config that excludes the broken Xdebug DLL entry. The additive sequence migration was applied to the approved synthetic local MariaDB database at `127.0.0.1:3307/elitelocal`. No build archive or deployment was created.
-# Changelog
-
 ## v1.3.0 — 2026-12-07
 
 - `/quotations/create` resumes the user's last accessible working draft; **Create new** saves the current draft before opening a fresh one.
@@ -242,6 +246,25 @@
 - Clarified Hostinger database routing in the installer and deployment guide: applications and databases on the same Hostinger account should use `127.0.0.1:3306`; `srvNNNN.hstgr.io` is for connections from outside the hosting account.
 - Added regression coverage for settings-query reuse, cache fallback, and the Hostinger installation guidance.
 - **Verification:** 70 focused tests passed (299 assertions) on WAMP PHP 8.3.37 with isolated in-memory SQLite. Additional synthetic Livewire stress checks measured MBOQ detail render at 48 ms and edit/save at 23 ms on localhost; mutations were rolled back. No staging/production database was queried or changed, and no deployment was performed.
+
+## v1.2.7 — 2026-12-05
+
+- Applied the Elite Burgundy design guide across the shared workspace shell and existing Blade/Livewire page components, including navigation, tables, controls, cards, alerts, toasts, dialogs, login, installer and the Data Management wizard.
+- Follow-up UI pass removed the sidebar's `PRIVATE WORKSPACE` footer, removed the Historical column from the MBOQ listing, and removed duplicate role/user notice boxes while retaining toast feedback.
+- Added per-user effective-permission switches with an explicit confirmation and required audit reason; server-side authorization, active-account checks, and protected Super Administrator recovery permissions remain enforced.
+- Added administration module controls for enabling/disabling modules, configuring built-in form fields, and defining supported custom fields. MBOQ add forms accept an optional proposed rate through the existing pending-review workflow; the MBOQ import wizard exposes that column only to rate editors.
+- Updated quotation preparation with client typeahead and automatic creation for authorized users, removed the redundant inclusions/exclusions inputs, renamed Internal remarks, and replaced the catalog source column with an Add action.
+- Moved Rate review from the sidebar into the MBOQ catalog actions and made its location consistent with Categories & units and Add item.
+- Fixed compact sidebar width/collapse alignment and made its open/close icon and accessible label reflect the current state. Restored high-contrast white text on burgundy Tailwind primary links, including the Saved quotations action.
+- Added Manrope, DM Sans, JetBrains Mono and Material Symbols font assets and a global legacy-class compatibility layer; preserved existing routes, permissions, real-data behavior and supported CSV workflows.
+- Updated the UI specification and design-system contract to the burgundy palette. Guide-only sample metrics/actions were not introduced.
+- **Verification:** WAMP PHP 8.3.37 isolated suite passes (111 tests, 549 assertions); Vite production build succeeds. Local catalog, role and user permission screens visually verified; permission writes covered for allow/deny, required audit reason and protected recovery permissions.
+- Prepared the v1.2.7 installable ZIP after local verification. No deployment performed.
+- Follow-up local annotation verification covered Modules, MBOQ add/import, and quotation editor screens. A card display omission for the permission-scoped `proposed_rate` import field was fixed. No new build was generated for this follow-up.
+- Consolidated the Items, quotation, purchase-order and Resources links under **MBOQ and Quotations** in both sidebar layouts. Removed the old MBOQ and Quotations groups and the Categories & units sidebar link; its existing catalog action and route remain available. Existing route and permission checks are retained.
+- Added an expandable sidebar search that filters permission-visible menu links across groups, opens matching groups, reports empty results, and restores the full menu when cleared or dismissed with Escape.
+- Made menu search directly visible in the expanded sidebar. New catalog categories derive a 2–3 letter code from their name, and MBOQ items receive a category-prefix plus three-digit sequence when created or moved to another category; manual code fields are removed from those forms.
+- **Local verification:** Vite build succeeded; browser check confirmed live search filtering, no editable item-code input, and the `Civil Works` → `CW` preview. Full PHPUnit suite passes (126 tests, 622 assertions) with WAMP PHP 8.3.37 using a temporary config that excludes the broken Xdebug DLL entry. The additive sequence migration was applied to the approved synthetic local MariaDB database at `127.0.0.1:3307/elitelocal`. No build archive or deployment was created.
 
 ## v1.2.6 — 2026-12-05
 
