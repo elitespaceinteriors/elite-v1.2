@@ -16,4 +16,7 @@ class PurchaseOrder extends Model
     public function uploader(): BelongsTo { return $this->belongsTo(User::class, 'recorded_by'); }
     public function decider(): BelongsTo { return $this->belongsTo(User::class, 'decided_by'); }
     public function amendments(): HasMany { return $this->hasMany(PurchaseOrderAmendment::class)->orderBy('amendment_number'); }
+
+    /** Read-only link to running-account bills raised against this PO. Billing never writes PO records. */
+    public function raBills(): HasMany { return $this->hasMany(RaBill::class)->orderBy('sequence'); }
 }

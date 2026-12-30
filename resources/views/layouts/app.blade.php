@@ -30,6 +30,7 @@
                     @can('quotations.create') <a x-show="menuLinkMatches($el)" class="nav-sub {{ request()->routeIs('quotations.create') ? 'is-active' : '' }}" href="{{ route('quotations.create') }}">Prepare Quotation</a>@endcan
                     @if(auth()->user()->can('quotations.access-register')) <a x-show="menuLinkMatches($el)" class="nav-sub {{ request()->routeIs('quotations.saved') ? 'is-active' : '' }}" href="{{ route('quotations.saved') }}">All Quotations</a>@endif
                     @can('purchase_orders.view') <a x-show="menuLinkMatches($el)" class="nav-sub {{ request()->routeIs('purchase-orders.*') ? 'is-active' : '' }}" href="{{ route('purchase-orders.index') }}">Purchase Orders</a>@endcan
+                    @can('invoices.view') <a x-show="menuLinkMatches($el)" class="nav-sub {{ request()->routeIs('invoices.*') ? 'is-active' : '' }}" href="{{ route('invoices.index') }}">RA Bills &amp; Invoices</a>@endcan
                     @can('resources.view') <a x-show="menuLinkMatches($el)" class="nav-sub {{ request()->routeIs('resources.library') ? 'is-active' : '' }}" href="{{ route('resources.library') }}">Resources</a>@endcan
                 </details>
             @endif

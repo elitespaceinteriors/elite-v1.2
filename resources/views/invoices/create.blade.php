@@ -1,0 +1,53 @@
+<x-layouts.app>
+<div class="space-y-5">
+    <header>
+        <p class="text-xs uppercase tracking-wide text-slate-500">Billing / Invoices</p>
+        <h1 class="mt-1 text-xl font-semibold text-slate-900">New RA bill</h1>
+        <p class="mt-1 text-sm text-slate-600">Choose an approved customer purchase order to bill against. The RA bill freezes the PO's accepted lines.</p>
+    </header>
+
+    @if ($errors->any())<div class="rounded-md border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-900">{{ $errors->first() }}</div>@endif
+
+    <div class="rounded-md border border-slate-200 bg-white">
+        <form method="GET" class="flex gap-2 border-b border-slate-200 p-4">
+            <input type="hidden" name="per_page" value="{{ request('per_page', 10) }}">
+            <label class="sr-only" for="po-search">Search purchase orders</label>
+            <input id="po-search" name="q" value="{{ request('q') }}" placeholder="Search PO or client" class="h-9 w-80 rounded border-slate-300 text-sm">
+            <button class="ui-button h-9 rounded border border-slate-300 px-3 text-sm hover:bg-slate-50">Search</button>
+        </form>
+        <div class="overflow-x-auto fit-workspace-scroll">
+            <table class="fit-workspace-table w-full text-left text-sm">
+                <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
+                    <tr>
+                        <th class="px-4 py-3">Customer PO</th>
+                        <th class="px-4 py-3">Client</th>
+                        <th class="px-4 py-3">Accepted quotation</th>
+                        <th class="px-4 py-3">Project</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200">
+                    @forelse ($purchaseOrders as $po)
+                        <tr>
+                            <td class="px-4 py-3 font-medium">{{ $po->po_number }}</td>
+                            <td class="px-4 py-3">{{ $po->client?->company_name }}</td>
+                            <td class="px-4 py-3">{{ $po->revision?->family?->quotation_number }}-R{{ $po->revision?->revision_number }}</td>
+                            <td class="px-4 py-3">{{ $po->commercial_snapshot['project_name'] ?? '—' }}</td>
+                            <td class="px-4 py-3 text-right">
+                                <form method="POST" action="{{ route('invoices.store') }}">
+                                    @csrf
+                                    <input type="hidden" name="purchase_order_id" value="{{ $po->id }}">
+                                    <button class="ui-button h-9 rounded bg-brand px-3 text-sm font-semibold text-white hover:bg-brand-dark">Draft RA bill</button>
+                                </form>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="5" class="px-4 py-10 text-center text-slate-500">No approved purchase orders available to bill.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+        <div class="border-t border-slate-200 p-4">{{ $purchaseOrders->links() }}</div>
+    </div>
+</div>
+</x-layouts.app>

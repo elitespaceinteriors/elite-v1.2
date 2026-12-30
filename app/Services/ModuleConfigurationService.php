@@ -30,6 +30,7 @@ final class ModuleConfigurationService
             'client' => ['label' => 'Client', 'type' => 'select', 'required' => true], 'project_name' => ['label' => 'Project name', 'type' => 'text'], 'location' => ['label' => 'Location', 'type' => 'text'], 'subject' => ['label' => 'Subject', 'type' => 'text'], 'reference' => ['label' => 'Reference', 'type' => 'text'], 'terms' => ['label' => 'Terms', 'type' => 'textarea'], 'internal_notes' => ['label' => 'Internal remarks', 'type' => 'textarea'],
         ]],
         'purchase_orders' => ['label' => 'Purchase Orders', 'description' => 'Received customer purchase orders and amendments.', 'path' => '/purchase-orders', 'fields' => []],
+        'invoices' => ['label' => 'Invoices', 'description' => 'RA (running account) bills, certification, tax invoices, and receipts billed against approved purchase orders.', 'path' => '/invoices', 'fields' => []],
         'resources' => ['label' => 'Resources', 'description' => 'Internal reference documents.', 'path' => '/resources', 'fields' => []],
         'sources' => ['label' => 'Source Management', 'description' => 'Rate evidence and source review.', 'path' => '/sources', 'fields' => []],
         'catalog_reference' => ['label' => 'Catalog Categories & Units', 'description' => 'Catalog category and billing unit reference forms.', 'path' => '/admin/catalog-reference', 'fields' => [

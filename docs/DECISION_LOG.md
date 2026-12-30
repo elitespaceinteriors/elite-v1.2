@@ -279,3 +279,27 @@
 - **Decision:** Assign the next display position automatically when a user adds a tool. Use a searchable in-app Material Symbols picker and link to the full Google icon catalog. Default new personal tools to visible; expose the personal visibility toggle only when editing an existing personal tool.
 - **Reason:** Reduce form clutter and make icon selection discoverable while keeping visibility changes tied to editing a saved personal link.
 - **State:** Implemented locally. PHP lint and frontend build passed. Browser review confirmed the add form has no display-order or visibility toggle, the searchable icon picker selects an icon, and edit mode exposes the personal visibility toggle. Added and documented shared design-system tokens for layered modal backdrops. A temporary sample link was added and removed; no production data or deployment was used.
+
+## D-043 — Invoices module identity
+
+- **Decision:** The Invoice & RA Billing capability ships as module key `invoices` / label "Invoices", permission prefix `invoices.*`, and route prefix `/invoices`. It is registered in `ModuleConfigurationService::MODULES` so the existing on/off toggle and the global `EnsureApplicationModuleEnabled` middleware gate `/invoices/*` automatically.
+- **Reason:** Owner selection; matches the established module/permission/route naming of the Purchase Orders module.
+- **State:** Implemented locally (Phase 1). Module entry, permission catalog keys, idempotent registration migration, and nav entry added. Full automated suite (166 tests) green on in-memory SQLite. No production database or deployment.
+
+## D-044 — Project is modelled by Client + approved PO, with no separate Project entity
+
+- **Decision:** An RA bill is raised against a `Client` and an approved `PurchaseOrder`; there is no `Project` table. `project_name` and `location` are snapshotted onto each RA bill from the PO's accepted quotation revision (via the PO's frozen `commercial_snapshot`).
+- **Reason:** Owner decision; avoids inventing a project master the business does not maintain, while preserving the descriptive fields reporting needs.
+- **State:** Implemented locally. `ra_bills.project_name` / `location` captured at draft time from the PO snapshot. No PO/quotation/project tables were created or written by billing.
+
+## D-045 — Billable source is the PO's accepted quotation lines + frozen commercial snapshot; billing only from an approved PO
+
+- **Decision:** RA-bill line items are seeded from the PO's `commercial_snapshot['lines']` (the accepted revision's `quotation_lines`), each captured as an immutable per-item `source_snapshot` `{item_code, title, description, unit, approved_qty, rate, amount, source_revision}`. A draft can be created **only** when `purchase_orders.status === 'approved'`. Billing is read-only to PO/quotation/BOQ/client data.
+- **Reason:** Owner decision; the approved PO is the commercial source of truth, and freezing the snapshot keeps approved quantities/rates/amounts stable regardless of later quotation edits.
+- **State:** Implemented and tested locally. Tests assert: draft rejected unless the PO is approved; the snapshot captures `approved_qty`/`rate`/`amount` immutably with traceability to the live `quotation_line_id`.
+
+## D-046 — Phase-1 scope: foundation + RA-bill schema only; later-phase rules not invented
+
+- **Decision:** Phase 1 delivers module/RBAC/UBAC registration and the RA-bill financial schema (header, items, numbering, status history, attachments), plus draft create / this-bill-quantity edit / submit. Measurement capture, cumulative/PO-cap math, tax/GST/TDS, retention/advance, certification, tax invoices, receipts, and the full review/approve workflow are **deferred** to later phases. Their permission keys are registered now (so access control is complete) but their tables and rules are not built, and no commercial formula is invented.
+- **Reason:** AGENTS.md forbids inventing material commercial policy; registering keys early keeps authorization coherent without pre-committing unresolved rules.
+- **State:** Implemented locally. `invoices.review/approve/self_approve/certify/invoice_issue/receipt_entry/manage_settings` are registered but excluded from the super-admin auto-grant (admins assign them). RA-bill totals currently sum `this_bill_amount`; tax remains null pending the tax-phase policy.

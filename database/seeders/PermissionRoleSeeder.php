@@ -28,7 +28,10 @@ class PermissionRoleSeeder extends Seeder
 
             if ($role->is_super_admin) {
                 $granularPoKeys = ['add_po_details', 'view_po_details', 'edit_po_details', 'submit_po_for_approval', 'approve_po', 'reject_po', 'return_po_for_correction', 'self_approve_po', 'manage_po_settings'];
-                $role->permissions()->syncWithoutDetaching(Permission::query()->whereNotIn('key', $granularPoKeys)->pluck('id'));
+                // Separation-of-duties and later-phase billing keys are assigned to real staff explicitly,
+                // not auto-granted to the Super Administrator (mirrors the purchase-order granular keys).
+                $granularInvoiceKeys = ['invoices.approve', 'invoices.self_approve', 'invoices.certify', 'invoices.invoice_issue', 'invoices.receipt_entry', 'invoices.manage_settings'];
+                $role->permissions()->syncWithoutDetaching(Permission::query()->whereNotIn('key', [...$granularPoKeys, ...$granularInvoiceKeys])->pluck('id'));
             }
         }
     }
