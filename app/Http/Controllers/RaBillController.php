@@ -13,6 +13,7 @@ use App\Services\RaBillingService;
 use App\Support\TablePagination;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\Response;
@@ -51,10 +52,31 @@ class RaBillController extends Controller
     {
         $data = $request->validate([
             'purchase_order_id' => ['required', 'integer', 'exists:purchase_orders,id'],
+            'creation_token' => ['nullable', 'uuid'],
         ]);
         $purchaseOrder = PurchaseOrder::query()->findOrFail($data['purchase_order_id']);
-        $raBill = $service->createDraftFromPurchaseOrder(auth()->user(), $purchaseOrder);
+        $create = fn (): RaBill => $service->createDraftFromPurchaseOrder(auth()->user(), $purchaseOrder);
+        if (empty($data['creation_token'])) {
+            return $this->draftedRedirect($create());
+        }
 
+        // Each rendered form carries one token, so a repeated submission opens the first bill instead of drafting another.
+        $key = 'ra-bill-draft:'.auth()->id().':'.$purchaseOrder->id.':'.$data['creation_token'];
+
+        return Cache::lock($key.':lock', 30)->block(15, function () use ($key, $create): RedirectResponse {
+            $existing = RaBill::query()->find(Cache::get($key));
+            if ($existing !== null) {
+                return redirect()->route('invoices.show', $existing)->with('status', 'This RA bill was already drafted. To add another, open New RA bill again.');
+            }
+            $raBill = $create();
+            Cache::put($key, $raBill->id, now()->addDay());
+
+            return $this->draftedRedirect($raBill);
+        });
+    }
+
+    private function draftedRedirect(RaBill $raBill): RedirectResponse
+    {
         return redirect()->route('invoices.show', $raBill)->with('status', 'RA bill drafted from the approved purchase order.');
     }
 

@@ -217,7 +217,11 @@ class QuotationWorkflowTest extends TestCase
             ->test(\App\Livewire\QuotationEditor::class, ['draftId' => $draft->id])
             ->assertSet('payload.tax_percent', '0.00')
             ->assertSet('payload.lines.0.quantity', '1.00')
-            ->assertSet('payload.lines.0.selling_rate', '6500.00');
+            ->assertSet('payload.lines.0.selling_rate', '6500.00')
+            // Autosave must not reformat a value the user may still be typing.
+            ->set('payload.lines.0.selling_rate', '1')
+            ->call('autosave')
+            ->assertSet('payload.lines.0.selling_rate', '1');
     }
 
     public function test_selected_custom_line_category_is_carried_into_the_committed_catalog_item(): void

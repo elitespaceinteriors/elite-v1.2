@@ -43,6 +43,20 @@ function readDefaultWidths(table, count, minimumWidths) {
     return widths;
 }
 
+function teardownTable(table) {
+    table.querySelectorAll('thead tr:first-child > th').forEach((header) => {
+        header.querySelectorAll(':scope > .table-column-resize-handle').forEach((handle) => handle.remove());
+        header.classList.remove('is-resizable-column');
+        header.style.width = '';
+        header.style.minWidth = '';
+    });
+    if (table.previousElementSibling?.classList.contains('table-column-controls')) table.previousElementSibling.remove();
+    table.querySelector(':scope > colgroup[data-resize-columns]')?.remove();
+    table.style.width = '';
+    table.style.tableLayout = '';
+    delete table.dataset.columnsReady;
+}
+
 function initializeTable(table, index, userId) {
     const headerRow = table.querySelector('thead tr:first-child');
     if (!headerRow) return;
@@ -52,21 +66,11 @@ function initializeTable(table, index, userId) {
 
     if (table.dataset.columnsReady === 'true') {
         if (Number(table.dataset.resizeColumnCount) === headers.length) return;
-        headers.forEach((header) => {
-            header.querySelectorAll(':scope > .table-column-resize-handle').forEach((handle) => handle.remove());
-            header.classList.remove('is-resizable-column');
-            header.style.width = '';
-            header.style.minWidth = '';
-        });
-        table.previousElementSibling?.classList.contains('table-column-controls') && table.previousElementSibling.remove();
-        table.querySelector(':scope > colgroup[data-resize-columns]')?.remove();
-        table.style.width = '';
-        table.style.tableLayout = '';
-        delete table.dataset.columnsReady;
+        teardownTable(table);
     }
 
     const key = storageKey(table, index, userId);
-    const minimumWidths = headers.map((header) => Math.max(MIN_COLUMN_WIDTH, Number(header.dataset.minWidth) || MIN_COLUMN_WIDTH));
+    const minimumWidths = headers.map((header) => Number(header.dataset.minWidth) || MIN_COLUMN_WIDTH);
     const savedWidths = readWidths(key, headers.length, minimumWidths);
     const defaultWidths = savedWidths ? null : readDefaultWidths(table, headers.length, minimumWidths);
     const initialWidths = headers.map((header, columnIndex) => Math.max(minimumWidths[columnIndex], Math.round(header.getBoundingClientRect().width)));
@@ -210,4 +214,12 @@ document.addEventListener('DOMContentLoaded', () => {
 document.addEventListener('livewire:navigated', () => {
     initializeResizableTables();
     observeLivewireUpdates();
+});
+
+// The controls and colgroup are not in the server's markup. If they are present while Livewire patches the page,
+// it rebuilds the whole table and the field being edited loses focus. The observer above restores them.
+document.addEventListener('livewire:init', () => {
+    window.Livewire.hook('morph', ({ el }) => {
+        el.querySelectorAll('table[data-columns-ready]').forEach(teardownTable);
+    });
 });

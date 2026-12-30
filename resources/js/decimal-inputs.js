@@ -23,9 +23,14 @@ function normalizeDecimalInput(input, { round = false, sync = false } = {}) {
     }
 }
 
+// Page and Livewire updates must not reformat the field being typed in; its blur handler formats it.
+function normalizeUnlessFocused(input, options) {
+    if (input !== document.activeElement) normalizeDecimalInput(input, options);
+}
+
 function normalizeWithin(root, options) {
-    if (root instanceof HTMLInputElement) normalizeDecimalInput(root, options);
-    root.querySelectorAll?.(decimalInputSelector).forEach((input) => normalizeDecimalInput(input, options));
+    if (root instanceof HTMLInputElement) normalizeUnlessFocused(root, options);
+    root.querySelectorAll?.(decimalInputSelector).forEach((input) => normalizeUnlessFocused(input, options));
 }
 
 document.addEventListener('DOMContentLoaded', () => normalizeWithin(document, { round: true }), { once: true });
@@ -56,7 +61,7 @@ const observer = new MutationObserver((records) => {
             if (node instanceof Element) normalizeWithin(node, { round: true });
         }
         if (record.type === 'attributes' && record.target instanceof HTMLInputElement) {
-            normalizeDecimalInput(record.target, { round: true });
+            normalizeUnlessFocused(record.target, { round: true });
         }
     }
 });

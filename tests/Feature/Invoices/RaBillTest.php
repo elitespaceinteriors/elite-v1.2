@@ -64,6 +64,20 @@ class RaBillTest extends TestCase
         $this->get('/invoices?q=no-such-bill')->assertOk()->assertSee('No RA bills match your search.')->assertSee('>Clear<', false);
     }
 
+    public function test_repeating_one_form_submission_drafts_one_bill_but_a_new_form_drafts_another(): void
+    {
+        $user = $this->userWith(['quotations.view_all', 'invoices.view', 'invoices.create']);
+        $this->actingAs($user);
+        $data = ['purchase_order_id' => $this->approvedPurchaseOrder($user)->id, 'creation_token' => (string) \Illuminate\Support\Str::uuid()];
+
+        $first = $this->post('/invoices', $data)->assertSessionHasNoErrors();
+        $this->post('/invoices', $data)->assertRedirect($first->headers->get('Location'));
+        $this->assertSame(1, \App\Models\RaBill::query()->count());
+
+        $this->post('/invoices', ['creation_token' => (string) \Illuminate\Support\Str::uuid()] + $data)->assertSessionHasNoErrors();
+        $this->assertSame(2, \App\Models\RaBill::query()->count());
+    }
+
     public function test_navigation_link_follows_the_view_permission_and_module_toggle(): void
     {
         $this->actingAs($this->userWith(['dashboard.view', 'invoices.view']));

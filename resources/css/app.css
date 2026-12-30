@@ -359,6 +359,16 @@ body, .app-body { background: var(--elite-surface); color: var(--elite-ink); fon
 @media (max-width: 1023px) {
     .fit-workspace-table { min-width: 720px; }
 }
+/* Quotation lines are typed into, so money and quantity columns keep a readable width and the panel scrolls below it. */
+.quotation-lines-table { min-width: calc(964px + var(--quotation-custom-columns, 0) * 160px); table-layout: fixed; }
+.quotation-lines-table .quotation-line-reorder { width: 40px; }
+.quotation-lines-table .quotation-line-category { width: 128px; }
+.quotation-lines-table .quotation-line-unit { width: 108px; }
+.quotation-lines-table .quotation-line-quantity { width: 108px; }
+.quotation-lines-table .quotation-line-rate { width: 156px; }
+.quotation-lines-table .quotation-line-amount { width: 124px; }
+.quotation-lines-table .quotation-line-custom { width: 160px; }
+.quotation-lines-table .quotation-line-actions { width: 88px; }
 .mboq-catalog-table .mboq-quotation-action-column { position: sticky; right: 0; z-index: 2; min-width: 76px; background: var(--elite-surface-lowest, #fff); box-shadow: -5px 0 8px -7px rgb(25 34 48 / .48); }
 .mboq-catalog-table thead .mboq-quotation-action-column { z-index: 4; background: var(--elite-surface-low, #f7f4f2); }
 .mboq-catalog-table tbody tr:hover .mboq-quotation-action-column { background: #fbf8f7; }

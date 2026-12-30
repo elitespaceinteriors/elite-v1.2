@@ -34,10 +34,11 @@
                             <td class="px-4 py-3">{{ $po->revision?->family?->quotation_number }}-R{{ $po->revision?->revision_number }}</td>
                             <td class="px-4 py-3">{{ $po->commercial_snapshot['project_name'] ?? '—' }}</td>
                             <td class="px-4 py-3 text-right">
-                                <form method="POST" action="{{ route('invoices.store') }}">
+                                <form method="POST" action="{{ route('invoices.store') }}" x-data="{ sending: false }" x-on:submit="sending ? $event.preventDefault() : sending = true" x-on:pageshow.window="sending = false">
                                     @csrf
+                                    <input type="hidden" name="creation_token" value="{{ \Illuminate\Support\Str::uuid() }}">
                                     <input type="hidden" name="purchase_order_id" value="{{ $po->id }}">
-                                    <button class="ui-button h-9 rounded bg-brand px-3 text-sm font-semibold text-white hover:bg-brand-dark">Draft RA bill</button>
+                                    <button x-bind:disabled="sending" class="ui-button h-9 rounded bg-brand px-3 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-60"><span x-text="sending ? 'Drafting…' : 'Draft RA bill'">Draft RA bill</span></button>
                                 </form>
                             </td>
                         </tr>

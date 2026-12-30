@@ -43,7 +43,7 @@ Buttons, form controls, panels, tables, badges, wizard cards, drawers, dialogs, 
 
 - Preserve explicit text labels for all semantic states; color is never the only signal.
 - Maintain a visible burgundy `:focus-visible` ring and keyboard operability.
-- Tables scroll within their own panel and keep readable minimum widths.
+- Tables scroll within their own panel and keep readable minimum widths. Editable money and quantity columns must show their full value; set `data-min-width` on the header.
 - Toasts remain dismissible, screen-reader announced and visible for 30 seconds.
 - Keep form errors inline and also surface feedback through the global toast system.
 - Do not change route authorization, field exposure, existing business rules, or data source while styling views.

@@ -86,7 +86,7 @@ class QuotationEditor extends Component
         session(['quotation.last_opened_draft_id' => $draft->id]);
         $this->lockVersion = $draft->lock_version;
         $this->payload = $draft->payload ?: app(QuotationDraftService::class)->emptyPayload();
-        $this->normalizeDecimalPayload();
+        $this->normalizeDecimalPayload(pad: true);
         if ($draft->sourceRevision?->review_status === 'returned') {
             // Returned quotations reopen as editable corrections, ready for an explicit resubmission.
             $this->completionMode = 'completed';
@@ -127,16 +127,19 @@ class QuotationEditor extends Component
         unset($line);
     }
 
-    private function formatTwoDecimalInput(mixed $value): mixed
+    private function formatTwoDecimalInput(mixed $value, bool $pad): mixed
     {
         if (! is_scalar($value) || trim((string) $value) === '' || ! is_numeric($value)) return $value;
+        $decimal = BigDecimal::of((string) $value);
+        if (! $pad && $decimal->getScale() <= 2) return $value;
 
-        return (string) BigDecimal::of((string) $value)->toScale(2, RoundingMode::HalfUp);
+        return (string) $decimal->toScale(2, RoundingMode::HalfUp);
     }
 
-    private function normalizeDecimalPayload(): void
+    /** Without padding, "1" stays "1": Livewire would otherwise write "1.00" into the field the user is still typing in. */
+    private function normalizeDecimalPayload(bool $pad = false): void
     {
-        $this->payload['tax_percent'] = $this->formatTwoDecimalInput($this->payload['tax_percent'] ?? '0');
+        $this->payload['tax_percent'] = $this->formatTwoDecimalInput($this->payload['tax_percent'] ?? '0', $pad);
         if (! isset($this->payload['lines']) || ! is_array($this->payload['lines'])) {
             return;
         }
@@ -147,7 +150,7 @@ class QuotationEditor extends Component
                 continue;
             }
             foreach (['quantity', 'selling_rate'] as $field) {
-                if (array_key_exists($field, $line)) $line[$field] = $this->formatTwoDecimalInput($line[$field]);
+                if (array_key_exists($field, $line)) $line[$field] = $this->formatTwoDecimalInput($line[$field], $pad);
             }
         }
         unset($line);
@@ -602,7 +605,7 @@ class QuotationEditor extends Component
 
     public function saveQuotation(): mixed
     {
-        $this->normalizeDecimalPayload();
+        $this->normalizeDecimalPayload(pad: true);
         if ($this->completionMode === 'completed') {
             $this->showSubmitConfirmation = true;
 

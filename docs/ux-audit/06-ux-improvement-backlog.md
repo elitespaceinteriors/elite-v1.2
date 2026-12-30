@@ -4,6 +4,8 @@ Elite MBOQ v1.3.30 · audited 30 December 2026 · audit only, no application cod
 
 Fix [UX-001](02-ux-audit-report.md#ux-001), [UX-002](02-ux-audit-report.md#ux-002), [UX-005](02-ux-audit-report.md#ux-005), [UX-009](02-ux-audit-report.md#ux-009) first: all are small changes, and three can put wrong or duplicate data into commercial records.
 
+**Status, 30 December 2026:** UX-001, UX-002, UX-005 and UX-009 are fixed locally and retested in Chrome. The audit report describes the app before these fixes. All other items are open.
+
 Priority weighs data risk, frequency, users affected, effort and regression risk. Phase "Now" means before other UX work.
 
 | ID | Sev | Item | Module | Effort | Regression risk | Depends on | Phase |

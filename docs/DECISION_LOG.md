@@ -347,3 +347,10 @@
 - **Decision:** While a PO is submitted, a user who may approve it (`approve_po`, plus `self_approve_po` for a PO they recorded or submitted) can edit line unit, quantity and rate. The save is rejected unless every line is complete and the total equals the customer PO value exactly. The PO value itself, approved POs and rejected POs stay locked. Edits are audited as `purchase_order.line_reconciliation_edited_by_approver`.
 - **Reason:** Owner request.
 - **State:** Implemented and tested locally.
+
+## D-053 — One RA draft per submitted form
+
+- **Decision:** Each "Draft RA bill" form carries a one-time token, remembered per user and PO for one day. Repeating the same submission opens the bill it already created. A newly loaded form can still draft another bill for the same PO.
+- **Reason:** A double-click created two bills and used two numbers.
+- **Owner to confirm:** Whether a PO may have several open draft RA bills. This change does not restrict that.
+- **State:** Implemented and tested locally. No migration.
