@@ -51,6 +51,19 @@ class RaBillTest extends TestCase
         $this->get('/invoices')->assertOk();
     }
 
+    public function test_navigation_link_follows_the_view_permission_and_module_toggle(): void
+    {
+        $this->actingAs($this->userWith(['dashboard.view', 'invoices.view']));
+        $this->get('/dashboard')->assertOk()->assertSee('RA Bills & Invoices');
+
+        $this->actingAs($this->userWith(['dashboard.view']));
+        $this->get('/dashboard')->assertOk()->assertDontSee('RA Bills & Invoices');
+
+        ApplicationModule::query()->create(['module_key' => 'invoices', 'label' => 'Invoices', 'is_enabled' => false]);
+        $this->actingAs($this->userWith(['dashboard.view', 'invoices.view']));
+        $this->get('/dashboard')->assertOk()->assertDontSee('RA Bills & Invoices');
+    }
+
     public function test_module_gating_404s_when_invoices_module_is_disabled(): void
     {
         ApplicationModule::query()->create(['module_key' => 'invoices', 'label' => 'Invoices', 'is_enabled' => false]);
