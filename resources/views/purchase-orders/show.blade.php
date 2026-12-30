@@ -37,8 +37,8 @@
             @endif
             @if (in_array($status, ['draft', 'returned'], true) && auth()->user()->hasPermission('submit_po_for_approval'))
                 <form method="POST" action="{{ route('purchase-orders.transition', [$purchaseOrder, 'submit']) }}">@csrf<button id="submit-po-for-approval" @disabled(! $lineReconciliationState['matches']) title="{{ $lineReconciliationState['matches'] ? 'PO line total matches the customer PO value.' : 'Complete all PO lines and match their total to the customer PO value before submitting.' }}" class="ui-button inline-flex h-10 items-center gap-2 rounded-md bg-brand px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"><span class="material-symbols-outlined text-[17px]" aria-hidden="true">send</span>Submit for approval</button></form>
-            @elseif ($status === 'submitted' && auth()->user()->hasPermission('approve_po') && (((int) $purchaseOrder->recorded_by !== (int) auth()->id() && (int) $purchaseOrder->submitted_by !== (int) auth()->id()) || auth()->user()->hasPermission('self_approve_po')))
-                <form method="POST" action="{{ route('purchase-orders.transition', [$purchaseOrder, 'approve']) }}">@csrf<button class="ui-button h-10 rounded-md bg-emerald-700 px-4 text-sm font-semibold text-white">Approve PO</button></form>
+            @elseif ($mayApprove)
+                <form method="POST" action="{{ route('purchase-orders.transition', [$purchaseOrder, 'approve']) }}">@csrf<button @disabled($approverEditingLines) @if ($approverEditingLines) title="Save or cancel the line item changes before approving." @endif class="ui-button h-10 rounded-md bg-emerald-700 px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">Approve PO</button></form>
             @endif
         </div>
     </header>
@@ -129,21 +129,13 @@
     </section>
 
     @if ($canEditDetails)
-        <dialog x-ref="editPoDialog" x-on:click.self="$el.close()" x-on:close="$refs.editPoTrigger?.focus()" @if ($errors->has('po_number') || $errors->has('received_date') || $errors->has('customer_attachment')) x-init="$el.showModal()" @endif aria-labelledby="edit-po-heading" class="m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-3xl flex-col overflow-hidden open:flex rounded-xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/50">
+        <dialog x-ref="editPoDialog" x-on:click.self="$el.close()" x-on:close="$refs.editPoTrigger?.focus()" @if ($errors->hasAny(['po_number', 'received_date', 'po_value', 'gst_percentage', 'gst_included', 'customer_attachment'])) x-init="$el.showModal()" @endif aria-labelledby="edit-po-heading" class="m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-3xl flex-col overflow-hidden open:flex rounded-xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/50">
             <header class="sticky top-0 z-10 flex shrink-0 items-start justify-between gap-4 border-b border-slate-200 bg-white px-5 py-4 sm:px-6">
-                <div><h2 id="edit-po-heading" class="text-lg font-semibold">Edit Purchase Order</h2><p class="mt-1 text-sm text-slate-500">{{ $snapshot['quotation_number'] ?? 'Purchase order' }} · Update PO details or replace the attachment.</p></div>
+                <div><h2 id="edit-po-heading" class="text-lg font-semibold">Edit Purchase Order</h2><p class="mt-1 text-sm text-slate-500">{{ $snapshot['quotation_number'] ?? 'Purchase order' }}</p></div>
                 <button x-on:click="$refs.editPoDialog.close()" type="button" class="ui-button grid h-9 w-9 shrink-0 place-items-center rounded-md border border-slate-300 bg-white text-slate-600 hover:bg-slate-50" aria-label="Close edit purchase order"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span></button>
             </header>
             <div class="min-h-0 overflow-y-auto p-4 sm:p-5">
-                <form method="POST" enctype="multipart/form-data" action="{{ route('purchase-orders.details.update', $purchaseOrder) }}" class="space-y-6 rounded-lg border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-                    @csrf @method('PUT')
-                    <div class="grid gap-5 sm:grid-cols-2">
-                        <label class="block text-sm font-medium sm:col-span-2">Purchase Order Number <span class="text-rose-700">*</span><input name="po_number" required maxlength="100" value="{{ old('po_number', $purchaseOrder->po_number) }}" class="mt-1 block h-10 w-full rounded border-slate-300" placeholder="Enter customer PO number"></label>
-                        <label class="block text-sm font-medium sm:col-span-2">Purchase Order Date <span class="text-rose-700">*</span><input type="text" name="received_date" required value="{{ old('received_date', $purchaseOrder->received_date->format('d/m/Y')) }}" placeholder="DD/MM/YYYY" inputmode="numeric" autocomplete="off" maxlength="10" pattern="(0[1-9]|[12][0-9]|3[01])/(0[1-9]|1[0-2])/[0-9]{4}" aria-describedby="edit-po-date-help" class="mt-1 block h-10 w-full rounded border-slate-300 tabular-nums"><span id="edit-po-date-help" class="mt-1 block text-xs font-normal text-slate-500">Enter date as DD/MM/YYYY.</span></label>
-                        <div class="text-sm font-medium sm:col-span-2"><span>Replace Purchase Order Document <span class="font-normal text-slate-500">(optional)</span></span><div x-data="{ fileName: '' }" x-on:dragover.prevent x-on:drop.prevent="const file = $event.dataTransfer.files?.[0]; if (file) { $refs.fileInput.files = $event.dataTransfer.files; fileName = file.name; }" class="mt-2 rounded-md border border-dashed border-slate-300 bg-slate-50 p-5 text-center"><p class="text-sm font-normal text-slate-700">Choose a replacement document or <label for="edit-po-attachment" class="cursor-pointer font-semibold text-brand underline">browse files</label></p><p class="mt-1 text-xs font-normal text-slate-500">PDF, JPG, JPEG, or PNG up to 10 MB. The current document stays unless replaced.</p><input id="edit-po-attachment" x-ref="fileInput" x-on:change="fileName = $event.target.files?.[0]?.name || ''" type="file" name="customer_attachment" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" class="sr-only"><p x-show="fileName" x-text="fileName" class="mt-3 break-all text-xs font-medium text-slate-700"></p></div></div>
-                    </div>
-                    <div class="flex flex-col-reverse gap-2 border-t border-slate-200 pt-4 sm:flex-row sm:items-center sm:justify-between"><p class="text-xs text-slate-500"><span class="text-rose-700">*</span> Required fields</p><div class="flex justify-end gap-2"><button x-on:click.prevent="$refs.editPoDialog.close()" type="button" class="ui-button inline-flex h-10 items-center rounded border border-slate-300 px-4 text-sm">Cancel</button><button class="ui-button h-10 rounded bg-brand px-5 text-sm font-semibold text-white">Save PO details</button></div></div>
-                </form>
+                @include('purchase-orders._form', ['purchaseOrder' => $purchaseOrder])
             </div>
         </dialog>
     @endif

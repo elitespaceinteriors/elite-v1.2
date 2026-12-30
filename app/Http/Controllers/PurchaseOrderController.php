@@ -12,6 +12,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Storage;
 use App\Services\ModuleConfigurationService;
 use Symfony\Component\HttpFoundation\Response;
@@ -73,13 +74,19 @@ class PurchaseOrderController extends Controller
         return back()->with('status', 'Purchase order '.match ($action) { 'submit' => 'submitted for approval.', 'approve' => 'approved.', 'reject' => 'rejected.', 'return' => 'returned for correction.' });
     }
 
-    public function show(PurchaseOrder $purchaseOrder, PurchaseOrderService $orders): Response
+    public function show(Request $request, PurchaseOrder $purchaseOrder, PurchaseOrderService $orders, QuotationAccessService $access): Response
     {
         $this->authorizeView($purchaseOrder);
         $purchaseOrder->load(['client', 'revision.family', 'recorder', 'amendments.actor']);
         $billingUnits = BillingUnit::query()->where('is_active', true)->orderBy('label')->get(['code', 'label']);
+        $user = auth()->user();
+        $approverMayEditLines = $purchaseOrder->status === 'submitted' && ($purchaseOrder->commercial_snapshot['lines'] ?? []) !== []
+            && $orders->mayEditLines($user, $purchaseOrder) && $access->mayModifyRevision($user, $purchaseOrder->revision);
         return response()->view('purchase-orders.show', [
             'purchaseOrder' => $purchaseOrder,
+            'mayApprove' => $purchaseOrder->status === 'submitted' && $orders->mayDecideApproval($user, $purchaseOrder),
+            'approverMayEditLines' => $approverMayEditLines,
+            'approverEditingLines' => $approverMayEditLines && $request->boolean('edit_lines'),
             'billingUnits' => $billingUnits,
             'lineReconciliationState' => $orders->lineReconciliationValueState($purchaseOrder),
         ]);
@@ -95,9 +102,15 @@ class PurchaseOrderController extends Controller
 
     public function updateDetails(Request $request, PurchaseOrder $purchaseOrder, PurchaseOrderService $orders): RedirectResponse
     {
+        // Imported POs can carry a rate outside the standard list; it stays valid for that PO.
+        $gstRates = ['0', '5', '18', '28', '40'];
+        if ($purchaseOrder->gst_percentage !== null) $gstRates[] = (string) (float) $purchaseOrder->gst_percentage;
         $data = $request->validate([
             'po_number' => ['required', 'string', 'max:100'],
             'received_date' => ['required', 'date_format:d/m/Y'],
+            'po_value' => ['required', 'numeric', 'min:0', 'decimal:0,2', 'max:9999999999999999.99'],
+            'gst_percentage' => ['required', Rule::in($gstRates)],
+            'gst_included' => ['required', 'boolean'],
             'customer_attachment' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
         ]);
         $data['received_date'] = $this->normalizePurchaseOrderDate($data['received_date']);
@@ -115,7 +128,7 @@ class PurchaseOrderController extends Controller
             'line_reconciliation.*.rate' => ['nullable', 'numeric', 'min:0', 'decimal:0,2', 'max:9999999999999.99'],
         ]);
         $orders->saveLineReconciliation(auth()->user(), $purchaseOrder, $data['line_reconciliation']);
-        return redirect()->route('purchase-orders.show', $purchaseOrder)->with('status', 'PO line details saved for approval review.');
+        return redirect()->route('purchase-orders.show', $purchaseOrder)->with('status', $purchaseOrder->status === 'submitted' ? 'PO line details updated. The line total matches the customer PO value.' : 'PO line details saved for approval review.');
     }
 
     public function pdf(PurchaseOrder $purchaseOrder): Response

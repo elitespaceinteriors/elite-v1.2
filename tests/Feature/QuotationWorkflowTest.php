@@ -359,6 +359,79 @@ class QuotationWorkflowTest extends TestCase
         $this->get(route('purchase-orders.index'))->assertOk()->assertDontSee('1,180.00');
     }
 
+    public function test_editing_a_draft_po_updates_its_value_and_gst(): void
+    {
+        [, $revision] = $this->commitDraft();
+        $revision->forceFill(['review_status' => 'approved'])->save();
+        $this->creator->roles()->firstOrFail()->permissions()->syncWithoutDetaching(Permission::query()->whereIn('key', ['add_po_details', 'edit_po_details', 'view_po_details'])->pluck('id'));
+        app(\App\Auth\PermissionResolver::class)->forget();
+        $order = app(PurchaseOrderService::class)->record($this->creator, $revision->fresh(), 'SYN-PO-EDIT', '2026-12-01', UploadedFile::fake()->create('customer-po.pdf', 20, 'application/pdf'), '1000.00', '18', false);
+        $show = route('purchase-orders.show', $order);
+        $update = route('purchase-orders.details.update', $order);
+        $form = ['po_number' => 'SYN-PO-EDIT', 'received_date' => '02/12/2026', 'po_value' => '1180.00', 'gst_percentage' => '18', 'gst_included' => '1'];
+
+        $this->get($show)->assertOk()->assertSee('Purchase Order Value')->assertSee('id="po-date-picker-trigger"', false)
+            ->assertSee('value="1000.00"', false)->assertSee('Save PO Details')->assertDontSee('Submit PO Details');
+
+        $this->from($show)->put($update, $form)->assertRedirect($show)->assertSessionHasNoErrors();
+        $order->refresh();
+        self::assertSame(['1180.00', '18.00', true, '1000.00', '180.00', '1180.00'], [$order->po_value, $order->gst_percentage, $order->gst_included, $order->po_subtotal, $order->po_gst_amount, $order->po_total_value]);
+        self::assertSame('2026-12-02', $order->received_date->format('Y-m-d'));
+        self::assertSame('customer-po.pdf', $order->customer_attachment_name);
+
+        $this->from($show)->put($update, array_replace($form, ['po_value' => '', 'gst_percentage' => '12']))->assertSessionHasErrors(['po_value', 'gst_percentage']);
+        $this->followingRedirects()->from($show)->put($update, array_replace($form, ['po_value' => '']))->assertOk()
+            ->assertSee('x-init="$el.showModal()"', false)->assertSee('Please correct these fields');
+        // A stored non-standard rate stays selectable for that PO.
+        $order->forceFill(['gst_percentage' => '12.00'])->save();
+        $this->get($show)->assertSee('<option value="12"', false);
+        $this->from($show)->put($update, array_replace($form, ['po_value' => '100', 'gst_percentage' => '12', 'gst_included' => '0']))->assertSessionHasNoErrors();
+        self::assertSame('112.00', $order->fresh()->po_total_value);
+
+        $order->forceFill(['status' => 'submitted'])->save();
+        $this->from($show)->put($update, $form)->assertSessionHasErrors('status');
+        self::assertSame('112.00', $order->fresh()->po_total_value);
+    }
+
+    public function test_approving_authority_can_edit_submitted_po_lines_only_when_they_match_the_po_value(): void
+    {
+        [, $revision] = $this->commitDraft();
+        $revision->forceFill(['review_status' => 'approved'])->save();
+        $adminRole = $this->creator->roles()->firstOrFail();
+        $adminRole->permissions()->syncWithoutDetaching(Permission::query()->whereIn('key', ['add_po_details', 'edit_po_details', 'view_po_details', 'submit_po_for_approval', 'approve_po'])->pluck('id'));
+        $adminRole->permissions()->detach(Permission::query()->where('key', 'self_approve_po')->value('id'));
+        app(\App\Auth\PermissionResolver::class)->forget();
+        $service = app(PurchaseOrderService::class);
+        $order = $service->record($this->creator, $revision->fresh(), 'SYN-PO-APPROVER', now()->toDateString(), UploadedFile::fake()->create('customer-po.pdf', 20, 'application/pdf'), '1000.00', '18', false);
+        $order = $service->saveLineReconciliation($this->creator, $order, [['unit' => 'No.', 'quantity' => '10', 'rate' => '100']]);
+        $order = $service->transition($this->creator, $order, 'submit');
+        $show = route('purchase-orders.show', $order);
+        $edit = route('purchase-orders.show', [$order, 'edit_lines' => 1]);
+        $update = route('purchase-orders.reconciliation.update', $order);
+        $lines = fn (string $quantity, string $rate): array => ['line_reconciliation' => [['unit' => 'No.', 'quantity' => $quantity, 'rate' => $rate]]];
+
+        // The preparer cannot edit after submission without self-approval permission.
+        $this->get($edit)->assertOk()->assertDontSee('Edit line items')->assertDontSee('id="po-reconciliation-form"', false);
+        $this->put($update, $lines('20', '50'))->assertForbidden();
+
+        $approver = $this->makeUser($adminRole);
+        $this->actingAs($approver);
+        $this->get($show)->assertOk()->assertSee('Edit line items')->assertDontSee('id="po-reconciliation-form"', false);
+        $this->get($edit)->assertOk()->assertSee('id="po-reconciliation-form"', false)->assertSee('Save line items');
+
+        $this->from($edit)->put($update, $lines('10', '99'))->assertRedirect($edit)->assertSessionHasErrors('line_reconciliation');
+        $this->from($edit)->put($update, $lines('10', ''))->assertSessionHasErrors('line_reconciliation');
+        self::assertSame('100', $order->fresh()->line_reconciliation[0]['rate']);
+
+        $this->from($edit)->put($update, $lines('20', '50'))->assertRedirect($show)->assertSessionHasNoErrors();
+        self::assertSame(['20', '50', 'submitted'], [$order->fresh()->line_reconciliation[0]['quantity'], $order->fresh()->line_reconciliation[0]['rate'], $order->fresh()->status]);
+
+        $service->transition($approver, $order->fresh(), 'approve');
+        $this->get($edit)->assertOk()->assertDontSee('Edit line items')->assertDontSee('id="po-reconciliation-form"', false);
+        $this->from($show)->put($update, $lines('10', '100'))->assertSessionHasErrors('line_reconciliation');
+        self::assertSame('50', $order->fresh()->line_reconciliation[0]['rate']);
+    }
+
     public function test_revision_draft_with_four_decimal_stored_tax_can_be_saved(): void
     {
         [, $revision] = $this->commitDraft();

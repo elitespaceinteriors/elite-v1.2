@@ -52,6 +52,18 @@ class RaBillTest extends TestCase
         $this->get('/invoices')->assertOk();
     }
 
+    public function test_index_lists_a_bill_and_search_can_be_cleared(): void
+    {
+        $user = $this->userWith(['quotations.view_all', 'invoices.view', 'invoices.create']);
+        $this->actingAs($user);
+        $this->post('/invoices', ['purchase_order_id' => $this->approvedPurchaseOrder($user)->id])->assertSessionHasNoErrors();
+        $bill = \App\Models\RaBill::query()->firstOrFail();
+
+        $this->get('/invoices')->assertOk()->assertSee($bill->ra_number)->assertSee('Jetty Works')->assertSee('Draft')
+            ->assertSee('1 RA bill')->assertSee(route('invoices.show', $bill), false)->assertDontSee('>Clear<', false);
+        $this->get('/invoices?q=no-such-bill')->assertOk()->assertSee('No RA bills match your search.')->assertSee('>Clear<', false);
+    }
+
     public function test_navigation_link_follows_the_view_permission_and_module_toggle(): void
     {
         $this->actingAs($this->userWith(['dashboard.view', 'invoices.view']));

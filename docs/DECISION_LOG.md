@@ -341,3 +341,9 @@
 - **Reason:** Owner request.
 - **Owner to confirm:** For work on immovable property, place of supply can be the site's state rather than the client's registration state. The override covers those bills; the application does not record a site state.
 - **State:** Implemented and tested locally.
+
+## D-052 — Approving authority may edit submitted PO lines
+
+- **Decision:** While a PO is submitted, a user who may approve it (`approve_po`, plus `self_approve_po` for a PO they recorded or submitted) can edit line unit, quantity and rate. The save is rejected unless every line is complete and the total equals the customer PO value exactly. The PO value itself, approved POs and rejected POs stay locked. Edits are audited as `purchase_order.line_reconciliation_edited_by_approver`.
+- **Reason:** Owner request.
+- **State:** Implemented and tested locally.

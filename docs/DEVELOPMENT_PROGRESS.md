@@ -255,3 +255,11 @@ Complete responsive, keyboard and accessibility browser acceptance; validate tar
 **Invoices navigation fix:** The RA Bills & Invoices link had been added only to the unused `resources/views/layouts/app.blade.php`. Added it to the rendered `resources/views/components/layouts/app.blade.php`, gated by the module toggle and `invoices.view`, with a regression test.
 
 **Quotation, PO and RA-bill review fixes:** Centred the New RA bill label; accepted stored four-decimal tax (18.0000) when saving revision drafts; made quotation totals update while line items are edited; limited in-place line editing to submitted quotations (D-047); stopped the closed Edit PO dialog from rendering on the PO page; and changed the PO list value to the PO total including GST (blank for POs without a recorded value). Frontend assets rebuilt.
+
+**Edit PO form matches Record PO:** Both dialogs now share `purchase-orders/_form.blade.php`. Draft and returned POs can have their PO value, GST percentage and Included GST changed; subtotal, GST and total are recalculated server-side and the change is audited. A stored GST rate outside the standard list stays selectable for that PO. Removed a stray closing `div` from the shared form.
+
+**Approver line editing:** Users allowed to approve a submitted PO can edit its line items from the PO page; the server accepts the change only when the line total equals the customer PO value (D-052).
+
+**Purchase order list cleanup:** Reduced eight columns to six, moved the quotation revision under the PO number, added status badges, replaced long file names with a short document link (full name on hover), and made rows open the record. Frontend assets rebuilt.
+
+**RA bill list cleanup:** Applied the purchase-order list layout to RA Bills & Invoices: five columns, project under the client, status badges, clickable rows, result count and search clearing.

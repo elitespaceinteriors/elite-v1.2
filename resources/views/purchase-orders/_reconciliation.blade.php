@@ -1,7 +1,7 @@
 @php
     $snapshotLines = $purchaseOrder->commercial_snapshot['lines'] ?? [];
     $savedReconciliation = $purchaseOrder->line_reconciliation ?? [];
-    $canEditReconciliation = $snapshotLines !== [] && auth()->user()->hasPermission('edit_po_details') && in_array($purchaseOrder->status, ['draft', 'returned'], true);
+    $canEditReconciliation = $approverEditingLines || $snapshotLines !== [] && auth()->user()->hasPermission('edit_po_details') && in_array($purchaseOrder->status, ['draft', 'returned'], true);
     $filledReconciliationCount = collect($snapshotLines)->filter(function (array $line, int $index) use ($savedReconciliation): bool {
         $entry = $savedReconciliation[$index] ?? [];
         return trim((string) ($entry['quantity'] ?? '')) !== '' && trim((string) ($entry['rate'] ?? '')) !== '';
@@ -20,7 +20,14 @@
             <h2 id="po-reconciliation-heading" class="font-semibold text-slate-900">Quoted vs. PO line items</h2>
             <p class="mt-1 text-sm text-slate-500">Compare the accepted quotation with the quantities and rates shown on the customer PO.</p>
         </div>
-        @if ($canEditReconciliation)
+        @if ($approverEditingLines)
+            <div class="flex flex-wrap gap-2">
+                <a href="{{ route('purchase-orders.show', $purchaseOrder) }}" class="ui-button inline-flex h-9 items-center rounded-md border border-slate-300 bg-white px-3 text-sm hover:bg-slate-50">Cancel</a>
+                <button id="save-approver-lines" type="submit" form="po-reconciliation-form" class="ui-button h-9 rounded-md bg-brand px-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">Save line items</button>
+            </div>
+        @elseif ($approverMayEditLines)
+            <a id="edit-po-lines" href="{{ route('purchase-orders.show', [$purchaseOrder, 'edit_lines' => 1]) }}" class="ui-button inline-flex h-9 items-center gap-2 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">edit</span>Edit line items</a>
+        @elseif ($canEditReconciliation)
             <div class="flex flex-wrap gap-2">
                 <button id="clear-po-reconciliation" type="button" class="ui-button h-9 rounded-md border border-slate-300 bg-white px-3 text-sm hover:bg-slate-50">Clear PO entries</button>
                 <button type="submit" form="po-reconciliation-form" class="ui-button h-9 rounded-md bg-brand px-3 text-sm font-semibold text-white">Save PO details</button>
@@ -136,8 +143,8 @@
         <div aria-label="Customer PO value match" class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white px-4 py-3">
             <p class="text-sm text-slate-600">Customer PO value: <span id="po-reconciliation-customer-value" class="font-semibold tabular-nums text-slate-900">{{ $lineReconciliationState['customer_value'] !== null ? number_format((float) $lineReconciliationState['customer_value'], 2) : '—' }}</span></p>
             <div class="flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1">
-                <span id="po-reconciliation-total-status" role="status" aria-live="polite" class="inline-flex max-w-full rounded-full px-2.5 py-1 text-xs font-semibold {{ $lineReconciliationState['matches'] ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800' }}">{{ $lineReconciliationState['matches'] ? 'Matches' : ($lineReconciliationState['customer_value'] === null ? 'No customer value' : ($lineReconciliationState['complete'] ? 'Does not match' : 'Incomplete')) }}</span>
-                <span id="po-reconciliation-match-detail" class="max-w-full text-xs leading-5 text-slate-500">{{ $lineReconciliationState['matches'] ? 'Ready to submit' : ($lineReconciliationState['customer_value'] === null ? 'Customer PO value not recorded' : ($lineReconciliationState['complete'] ? 'Line total must match customer value' : 'Complete every PO line')) }}</span>
+                <span id="po-reconciliation-total-status" aria-live="polite" class="inline-flex max-w-full rounded-full px-2.5 py-1 text-xs font-semibold {{ $lineReconciliationState['matches'] ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800' }}">{{ $lineReconciliationState['matches'] ? 'Matches' : ($lineReconciliationState['customer_value'] === null ? 'No customer value' : ($lineReconciliationState['complete'] ? 'Does not match' : 'Incomplete')) }}</span>
+                <span id="po-reconciliation-match-detail" class="max-w-full text-xs leading-5 text-slate-500">{{ $lineReconciliationState['matches'] ? (in_array($purchaseOrder->status, ['draft', 'returned'], true) ? 'Ready to submit' : 'Line total equals the customer PO value') : ($lineReconciliationState['customer_value'] === null ? 'Customer PO value not recorded' : ($lineReconciliationState['complete'] ? 'Line total must match customer value' : 'Complete every PO line')) }}</span>
             </div>
         </div>
     @endif
@@ -155,6 +162,7 @@
                 const totalStatus = document.getElementById('po-reconciliation-total-status');
                 const matchDetail = document.getElementById('po-reconciliation-match-detail');
                 const submitButton = document.getElementById('submit-po-for-approval');
+                const approverSaveButton = document.getElementById('save-approver-lines');
                 let hasUnsavedChanges = false;
                 const formatPercent = value => `${value > 0 ? '+' : ''}${value.toFixed(1)}%`;
                 const decimalToCents = raw => {
@@ -221,12 +229,16 @@
                     totalStatus.textContent = customerValue === null ? 'No customer value' : (matches ? 'Matches' : (allComplete ? 'Does not match' : 'Incomplete'));
                     totalStatus.className = `inline-flex max-w-full rounded-full px-2.5 py-1 text-xs font-semibold ${matches ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'}`;
                     matchDetail.textContent = matches
-                        ? (hasUnsavedChanges ? 'Save PO details before submitting' : 'Ready to submit')
+                        ? (approverSaveButton ? 'Line total equals the customer PO value' : (hasUnsavedChanges ? 'Save PO details before submitting' : 'Ready to submit'))
                         : (customerValue === null
                             ? 'Customer PO value not recorded'
                             : (allComplete
                             ? `${computedTotal > customerValue ? 'Over by' : 'Short by'} ${formatCents(computedTotal > customerValue ? computedTotal - customerValue : customerValue - computedTotal)}`
                             : 'Complete every PO line'));
+                    if (approverSaveButton) {
+                        approverSaveButton.disabled = !matches;
+                        approverSaveButton.title = matches ? '' : 'Complete every PO line and match the line total to the customer PO value before saving.';
+                    }
                     if (submitButton) {
                         submitButton.disabled = !matches || hasUnsavedChanges;
                         submitButton.title = submitButton.disabled

@@ -74,9 +74,14 @@ final class QuotationAccessService
 
     public function assertMayModifyRevision(User $user, QuotationRevision $revision): void
     {
-        if ($this->familyAccess($user, $revision->quotation_family_id) === 'view') {
+        if (! $this->mayModifyRevision($user, $revision)) {
             throw new AuthorizationException('You have view-only access to this quotation.');
         }
+    }
+
+    public function mayModifyRevision(User $user, QuotationRevision $revision): bool
+    {
+        return $this->familyAccess($user, $revision->quotation_family_id) !== 'view';
     }
 
     public function assertMayCreate(User $user): void

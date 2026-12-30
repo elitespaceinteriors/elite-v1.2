@@ -164,7 +164,7 @@ final class PurchaseOrderService
                 $po->decision_note = null;
             } else {
                 if ($po->status !== 'submitted') throw ValidationException::withMessages(['status' => 'Only a submitted PO can receive a decision.']);
-                if ($action === 'approve' && ((int) $po->recorded_by === (int) $user->id || (int) $po->submitted_by === (int) $user->id) && ! $user->hasPermission('self_approve_po')) {
+                if ($action === 'approve' && ! $this->mayDecideApproval($user, $po)) {
                     throw new AuthorizationException('You cannot approve a PO you created or submitted without self-approval permission.');
                 }
                 $from = $po->status;
@@ -177,6 +177,25 @@ final class PurchaseOrderService
             $this->audit('purchase_order.'.$action, $po, ['status' => $from], ['status' => $po->status, 'note' => $po->decision_note, 'permission' => $permission]);
             return $po->refresh();
         });
+    }
+
+    /** Whether the user is an approving authority for this PO, including the self-approval rule. */
+    public function mayDecideApproval(User $user, PurchaseOrder $purchaseOrder): bool
+    {
+        if (! $user->hasPermission('approve_po')) return false;
+        $isOwnPo = in_array((int) $user->id, [(int) $purchaseOrder->recorded_by, (int) $purchaseOrder->submitted_by], true);
+
+        return ! $isOwnPo || $user->hasPermission('self_approve_po');
+    }
+
+    /** Preparers edit lines before submission; the approving authority edits them while the PO awaits a decision. */
+    public function mayEditLines(User $user, PurchaseOrder $purchaseOrder): bool
+    {
+        return match ($purchaseOrder->status) {
+            'draft', 'returned' => $user->hasPermission('edit_po_details'),
+            'submitted' => $this->mayDecideApproval($user, $purchaseOrder),
+            default => false,
+        };
     }
 
     /** @return array{line_total:string, customer_value:?string, complete:bool, matches:bool} */
@@ -230,7 +249,7 @@ final class PurchaseOrderService
     public function saveLineReconciliation(User $user, PurchaseOrder $purchaseOrder, array $entries): PurchaseOrder
     {
         abort_unless(app(ModuleConfigurationService::class)->isEnabled('purchase_orders'), 404);
-        if (! $user->hasPermission('edit_po_details')) throw new AuthorizationException('You may not edit PO line details.');
+        if (! $user->hasPermission('edit_po_details') && ! $user->hasPermission('approve_po')) throw new AuthorizationException('You may not edit PO line details.');
         $this->access->assertMayView($user, $purchaseOrder->revision);
         $this->access->assertMayModifyRevision($user, $purchaseOrder->revision);
 
@@ -238,9 +257,10 @@ final class PurchaseOrderService
             $po = PurchaseOrder::query()->lockForUpdate()->findOrFail($purchaseOrder->id);
             $this->access->assertMayView($user, $po->revision);
             $this->access->assertMayModifyRevision($user, $po->revision);
-            if (! in_array($po->status, ['draft', 'returned'], true)) {
-                throw ValidationException::withMessages(['status' => 'PO line details can only be changed while the PO is a draft or returned for correction.']);
+            if (! in_array($po->status, ['draft', 'returned', 'submitted'], true)) {
+                throw ValidationException::withMessages(['line_reconciliation' => 'PO line details cannot be changed after the PO has been decided.']);
             }
+            if (! $this->mayEditLines($user, $po)) throw new AuthorizationException('Only the approving authority may edit line details of a submitted PO.');
 
             $quotedLines = $po->commercial_snapshot['lines'] ?? [];
             if (count($entries) !== count($quotedLines)) {
@@ -264,13 +284,23 @@ final class PurchaseOrderService
 
             $before = $po->line_reconciliation ?? [];
             $po->line_reconciliation = $normalized;
+            // A submitted PO must stay approvable, so an approver's edit is saved only when it still matches.
+            if ($po->status === 'submitted') {
+                $state = $this->lineReconciliationValueState($po);
+                if (! $state['complete']) {
+                    throw ValidationException::withMessages(['line_reconciliation' => 'Enter a unit, quantity, and rate for every PO line.']);
+                }
+                if (! $state['matches']) {
+                    throw ValidationException::withMessages(['line_reconciliation' => "The PO line total ({$state['line_total']}) must match the customer PO value ({$state['customer_value']}). Nothing was saved."]);
+                }
+            }
             $po->save();
-            $this->audit('purchase_order.line_reconciliation_saved', $po, ['lines' => $before], ['lines' => $normalized]);
+            $this->audit($po->status === 'submitted' ? 'purchase_order.line_reconciliation_edited_by_approver' : 'purchase_order.line_reconciliation_saved', $po, ['lines' => $before], ['lines' => $normalized]);
             return $po->refresh();
         });
     }
 
-    /** @param array{po_number:string,received_date:string} $changes */
+    /** @param array{po_number:string,received_date:string,po_value:int|float|string,gst_percentage:int|float|string,gst_included:bool|int|string} $changes */
     public function updateDetails(User $user, PurchaseOrder $purchaseOrder, array $changes, ?UploadedFile $attachment = null): PurchaseOrder
     {
         abort_unless(app(ModuleConfigurationService::class)->isEnabled('purchase_orders'), 404);
@@ -280,6 +310,8 @@ final class PurchaseOrderService
         $number = $this->normalizeNumber($changes['po_number']);
         if ($number === '') throw ValidationException::withMessages(['po_number' => 'Enter a customer purchase-order number.']);
         if ($attachment && ($attachment->getSize() > 10 * 1024 * 1024 || ! in_array($attachment->getMimeType(), ['application/pdf', 'image/jpeg', 'image/png'], true))) throw ValidationException::withMessages(['customer_attachment' => 'Attach a PDF, JPEG, or PNG copy of the customer-issued PO.']);
+        $gstIncluded = (bool) $changes['gst_included'];
+        $amounts = $this->calculatePoAmounts((string) $changes['po_value'], (string) $changes['gst_percentage'], $gstIncluded);
         $path = null;
         if ($attachment) {
             $extension = match ($attachment->getMimeType()) { 'application/pdf' => 'pdf', 'image/jpeg' => 'jpg', 'image/png' => 'png' };
@@ -288,16 +320,26 @@ final class PurchaseOrderService
         }
         $oldPath = null;
         try {
-            $updated = DB::transaction(function () use ($user, $purchaseOrder, $changes, $number, $attachment, $path, &$oldPath): PurchaseOrder {
+            $updated = DB::transaction(function () use ($user, $purchaseOrder, $changes, $number, $attachment, $path, $gstIncluded, $amounts, &$oldPath): PurchaseOrder {
                 $po = PurchaseOrder::query()->lockForUpdate()->findOrFail($purchaseOrder->id);
                 $this->access->assertMayView($user, $po->revision);
                 $this->access->assertMayModifyRevision($user, $po->revision);
                 if (! in_array($po->status, ['draft', 'returned'], true)) throw ValidationException::withMessages(['status' => 'PO details cannot be changed after submission.']);
                 if (PurchaseOrder::query()->where('client_id', $po->client_id)->where('normalized_po_number', $number)->where('id', '!=', $po->id)->exists()) throw ValidationException::withMessages(['po_number' => 'This client already has a purchase order with that number.']);
-                $before = ['po_number' => $po->po_number, 'received_date' => $po->received_date->format('Y-m-d'), 'attachment' => $po->customer_attachment_name];
+                $auditState = static fn (PurchaseOrder $order): array => [
+                    'po_number' => $order->po_number, 'received_date' => $order->received_date->format('Y-m-d'), 'attachment' => $order->customer_attachment_name,
+                    'po_value' => $order->po_value, 'gst_percentage' => $order->gst_percentage, 'gst_included' => $order->gst_included, 'po_total_value' => $order->po_total_value,
+                ];
+                $before = $auditState($po);
                 $po->po_number = trim($changes['po_number']);
                 $po->normalized_po_number = $number;
                 $po->received_date = $changes['received_date'];
+                $po->po_value = (string) $changes['po_value'];
+                $po->gst_percentage = (string) $changes['gst_percentage'];
+                $po->gst_included = $gstIncluded;
+                $po->po_subtotal = $amounts['subtotal'];
+                $po->po_gst_amount = $amounts['gst'];
+                $po->po_total_value = $amounts['total'];
                 if ($attachment && $path) {
                     $oldPath = $po->customer_attachment_path;
                     $po->customer_attachment_path = $path;
@@ -307,7 +349,7 @@ final class PurchaseOrderService
                     $po->uploaded_at = now();
                 }
                 $po->save();
-                $this->audit($attachment ? 'purchase_order.document_replaced' : 'purchase_order.details_updated', $po, $before, ['po_number' => $po->po_number, 'received_date' => $po->received_date->format('Y-m-d'), 'attachment' => $po->customer_attachment_name]);
+                $this->audit($attachment ? 'purchase_order.document_replaced' : 'purchase_order.details_updated', $po, $before, $auditState($po));
                 return $po->refresh();
             });
             if ($oldPath) Storage::disk('local')->delete($oldPath);
