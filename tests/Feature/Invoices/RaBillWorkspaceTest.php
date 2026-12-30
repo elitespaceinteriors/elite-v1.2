@@ -202,11 +202,14 @@ class RaBillWorkspaceTest extends TestCase
         $this->assertSame(['7.29', '47.78'], [$ra2->refresh()->tax_amount, $ra2->total]);
         $this->assertSame(['cgst_sgst', '47.77'], [$ra1->refresh()->gst_type, $ra1->total]);
 
-        foreach ([[$ra1, ['CGST @ 9%' => 3.64, 'SGST @ 9%' => 3.64, 'IGST @ 18%' => null, 'Total Amount (Incl. GST)' => 47.77]],
-            [$ra2, ['CGST @ 9%' => null, 'SGST @ 9%' => null, 'IGST @ 18%' => 7.29, 'Total Amount (Incl. GST)' => 47.78]]] as [$bill, $expected]) {
+        foreach ([[$ra1, ['CGST @ 9%' => 3.64, 'SGST @ 9%' => 3.64, 'Total Amount (Incl. GST)' => 47.77]],
+            [$ra2, ['IGST @ 18%' => 7.29, 'Total Amount (Incl. GST)' => 47.78]]] as [$bill, $expected]) {
             $name = 'Invoice RA'.$bill->sequence;
             $sheets = $this->sheets($bill);
             $excel = app(RaBillSpreadsheetExporter::class)->make($sheets)->getSheetByName($name);
+            $printed = json_encode($sheets[$name]);
+            $this->assertSame($bill->gst_type === 'igst', str_contains($printed, 'IGST @'));
+            $this->assertSame($bill->gst_type !== 'igst', str_contains($printed, 'CGST @') && str_contains($printed, 'SGST @'));
             foreach ($sheets[$name]['rows'] as $r => $row) {
                 if (! array_key_exists($row[7][0], $expected) || $row[7][1] !== 'bold') continue;
                 $this->assertEquals($expected[$row[7][0]], $row[10][0] === '' ? null : (float) $row[10][0]);

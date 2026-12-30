@@ -337,7 +337,7 @@
 
 ## D-051 — GST type follows the client and supplier GSTINs
 
-- **Decision:** The first two digits of both GSTINs are compared: same state gives CGST + SGST, different states give IGST. It is applied to the first bill of a PO, as GSTINs are entered in the bill details, and to the PO's other drafts when the state relation changes. If either GSTIN is missing or incomplete the current type is kept. Users can override a draft; submitted bills never change.
+- **Decision:** The first two digits of both GSTINs are compared: same state gives CGST + SGST, different states give IGST. It is applied to the first bill of a PO, as GSTINs are entered in the bill details, and to the PO's other drafts when the state relation changes. If either GSTIN is missing or incomplete the current type is kept. Users can override a draft; submitted bills never change. The invoice prints only the applicable GST columns and lines, with their amounts; this differs from the reference, which always lists all three.
 - **Reason:** Owner request.
 - **Owner to confirm:** For work on immovable property, place of supply can be the site's state rather than the client's registration state. The override covers those bills; the application does not record a site state.
 - **State:** Implemented and tested locally.

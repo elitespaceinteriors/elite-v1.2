@@ -294,18 +294,34 @@ final class RaBillWorkbook
         $add([['LUT No.: NA', 'bold']], [[0, 3, 0]]);
         $blank();
         $add([['Bill Details: '.$profile->project, 'bold']], [[0, 10, 0]]);
-        $rows[] = $this->row(11, 'head', ['S. No.', 'Name of the Product / Service', 'UOM', 'HSN/SAC', 'Qty', 'Rate', 'Amount', "CGST @ $half%", "SGST @ $half%", "IGST @ $full%", 'Amount']);
-        $r = count($rows) + 1;
-        $add([['1', 'center'], (string) $profile->project, ['AU', 'center'], ['995413', 'center'], ['1', 'num'], [$tax['amount'], 'num', $source],
-            [$tax['amount'], 'num', "E{$r}*F{$r}"], 10 => [$tax['amount'], 'num', "G{$r}"]]);
-        $total('Sub Total', $tax['amount'], "SUM(K{$r}:K{$r})", []);
-        $total('Round Off', '0', null, [['Total Invoice amount in words: '.IndianNumber::words($tax['total']), 'bold']], [0, 6, 1]);
+        // Only the GST that applies to this bill is printed: CGST and SGST, or IGST alone.
+        $igst = $tax['igst'] !== null;
+        $lines = $igst
+            ? [[7, "IGST @ $full%", $tax['igst'], $full]]
+            : [[7, "CGST @ $half%", $tax['half'], $half], [8, "SGST @ $half%", $tax['half'], $half]];
+        $taxSpan = $igst ? [[7, 9, 0]] : [[8, 9, 0]];
+        $r = count($rows) + 2;
+        $heads = ['S. No.', 'Name of the Product / Service', 'UOM', 'HSN/SAC', 'Qty', 'Rate', 'Amount', 10 => 'Amount'];
+        $values = [['1', 'center'], (string) $profile->project, ['AU', 'center'], ['995413', 'center'], ['1', 'num'], [$tax['amount'], 'num', $source],
+            [$tax['amount'], 'num', "E{$r}*F{$r}"], 10 => [$tax['amount'], 'num', "G{$r}"]];
+        foreach ($lines as [$c, $title, $value, $rate]) {
+            $heads[$c] = $title;
+            $values[$c] = [$value, 'num', "ROUND(G{$r}*$rate%,2)"];
+        }
+        $add(array_map(fn (string $head): array => [$head, 'head'], $heads), $taxSpan);
+        $add($values, $taxSpan);
+        $words = [['Total Invoice amount in words: '.IndianNumber::words($tax['total']), 'bold']];
+        $bank = [['Bank Details: '.$profile->bank_name, 'bold']];
+        $account = [['A/c Number: '.$profile->bank_account, 'bold']];
         $net = $r + 3;
-        $total('Total Non-GST Amount', $tax['amount'], 'K'.($r + 1).'+K'.($r + 2), [], []);
-        $total("CGST @ $half%", $tax['half'], "ROUND(K{$net}*$half%,2)", []);
-        $total("SGST @ $half%", $tax['half'], "ROUND(K{$net}*$half%,2)", [['Bank Details: '.$profile->bank_name, 'bold']]);
-        $total("IGST @ $full%", $tax['igst'], "ROUND(K{$net}*$full%,2)", [['A/c Number: '.$profile->bank_account, 'bold']]);
-        $total('Total Amount (Incl. GST)', $tax['total'], "SUM(K{$net}:K".($net + 3).')', [['IFSC Code: '.$profile->bank_ifsc, 'bold']]);
+        // IGST needs one row fewer, so the left-hand details start one row higher.
+        $total('Sub Total', $tax['amount'], "SUM(K{$r}:K{$r})", $igst ? $words : [], $igst ? [0, 6, 1] : [0, 6, 0]);
+        $total('Round Off', '0', null, $igst ? [] : $words, $igst ? [] : [0, 6, 1]);
+        $total('Total Non-GST Amount', $tax['amount'], 'K'.($r + 1).'+K'.($r + 2), $igst ? $bank : [], $igst ? [0, 6, 0] : []);
+        foreach ($lines as $n => [, $title, $value, $rate]) {
+            $total($title, $value, "ROUND(K{$net}*$rate%,2)", $igst || $n === 1 ? $account : $bank);
+        }
+        $total('Total Amount (Incl. GST)', $tax['total'], "SUM(K{$net}:K".($net + count($lines)).')', [['IFSC Code: '.$profile->bank_ifsc, 'bold']]);
         $blank();
         $add([['Terms and Conditions:', 'bold'], 7 => ['Certified that the particulars given above are true and correct', 'head']], [[0, 6, 0], [7, 10, 0]]);
         $add([], [[0, 6, 1], [7, 10, 0]]);
@@ -313,7 +329,7 @@ final class RaBillWorkbook
         $add([7 => ['Authorized Signatory', 'head']], [[7, 10, 0]]);
 
         return ['name' => 'Invoice '.$label, 'rows' => $rows, 'head' => 0, 'portrait' => true, 'merges' => $merges,
-            'widths' => [7, 15, 8, 12, 7, 13, 15, 10, 10, 10, 15], 'heights' => [0 => 70, 9 => 110, $tall => 110]];
+            'widths' => [7, 15, 8, 12, 7, 13, 15, 15, 5, 10, 15], 'heights' => [0 => 70, 9 => 110, $tall => 110]];
     }
 
     /** @param array<int, string|array> $cells sparse cells; a plain string takes the row style */
