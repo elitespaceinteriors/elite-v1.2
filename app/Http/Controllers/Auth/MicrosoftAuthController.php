@@ -114,7 +114,7 @@ class MicrosoftAuthController extends Controller
         $request->session()->regenerate();
         $this->recordEvent($user, 'dev_signin_succeeded', $tenant, (string) Str::uuid());
 
-        return redirect()->route('dashboard');
+        return redirect()->intended(route('dashboard'));
     }
 
     private function recordEvent(?User $user, string $event, ?string $tenantId, string $correlationId): void

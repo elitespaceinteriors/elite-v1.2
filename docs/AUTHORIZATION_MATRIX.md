@@ -51,3 +51,16 @@ Route middleware and application services enforce permissions server-side. Recor
 ## Default role policy
 
 Configured role names are starting roles, not hardcoded authority. An administrator must explicitly assign grants. Ordinary Entra sign-in never auto-assigns privileges. Keep unknown permissions denied.
+
+## Mobile API
+
+Android (`/api/mobile/v1`, token) and iPhone (`/invoices/app/api`, session) use the same controllers. Every bill route also checks access to that bill's quotation.
+
+| Endpoint | Permission |
+|---|---|
+| `GET me` | Signed-in user, module on |
+| `GET bills`, `GET bills/{id}`, `GET bills/{id}/sheets/{name}` | `invoices.view` |
+| `GET purchase-orders`, `POST bills` | `invoices.create` |
+| `PUT`, `DELETE bills/{id}/measurements/{uuid}` | `invoices.edit` (own draft) or `invoices.edit_all` |
+| `GET bills/{id}/download/{pdf or xlsx}` | `invoices.view` and `invoices.download` |
+| `POST bills/{id}/submit` | `invoices.view` and `invoices.submit` |

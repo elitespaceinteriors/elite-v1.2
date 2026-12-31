@@ -165,6 +165,6 @@ final class InstallationController extends Controller
         if (! $user || ! Hash::check($data['password'], $user->password) || ! $user->isSuperAdministrator()) { return back()->with('auth_error', 'The administrator credentials could not be verified.'); }
         Auth::login($user, false);
         $request->session()->regenerate();
-        return redirect()->route('dashboard');
+        return redirect()->intended(route('dashboard'));
     }
 }

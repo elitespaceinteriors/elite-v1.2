@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.5.0 — 2026-12-31
+
+- Added Elite RA Bills for phones: a native Android app and an installable iPhone web app at `/invoices/app`, to draft bills, enter measurements (also without a signal), view and share the prepared bill, and submit.
+- Both apps sign in with Microsoft only.
+- Administrator sign-in on the website now returns to the page that asked for sign-in.
+- Added a Blog menu to list, write, publish and trash posts on elitespaceinteriors.com. It needs the blog API key in Administration settings, under Website blog.
+- Includes four database migrations, applied automatically on the first request after upgrading.
+
 ## v1.4.0 — 2026-12-31
 
 - Added RA Bills & Invoices: draft RA bills from approved purchase orders, enter site measurements, and download the bill as PDF or Excel.

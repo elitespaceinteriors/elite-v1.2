@@ -38,3 +38,11 @@ The synthetic demo login is available only in local environment when `DEV_AUTH_E
 ## Live verification status
 
 A staging tenant sign-in was attempted. Microsoft returned the browser to the callback, but the app rejected the tenant-scoped JWKS URI before exchanging the code. The validator has been corrected locally; a successful live sign-in remains unverified. The OIDC exchange and signature validation are covered by synthetic-key tests. Rotate any secret exposed during setup before retrying.
+
+## Mobile sign-in
+
+- **Android** opens `/mobile/connect` in a browser tab. A signed-out user goes straight to Microsoft; a signed-in user confirms the account. The app never sees a password. By owner request (2026-12-31) neither app offers administrator sign-in; the website's administrator page is unchanged. The website returns a code to `eliterabills://signed-in` that works once, for one minute, and only with that phone's PKCE verifier. `POST /api/mobile/v1/token` exchanges it for an access token.
+- The server stores only the SHA-256 hash of a token. A token ends after 30 days without use, after 90 days, or at sign-out. Account status, permissions and the module switch are checked on every request.
+- The phone encrypts its token with an Android Keystore key and excludes app data from backups.
+- **iPhone** uses the normal website session and CSRF protection at `/invoices/app`. The page kept on the phone contains no account or bill data; bills opened earlier and unsent entries are in the browser's storage for that site. Signing out removes the saved bills and keeps unsent entries for that account.
+- Microsoft sign-in inside the apps has not been tested, because live Microsoft sign-in is itself still unverified.

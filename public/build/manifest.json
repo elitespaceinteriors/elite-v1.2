@@ -8,10 +8,25 @@
     "src": "resources/css/app.css",
     "isEntry": true
   },
+  "resources/css/mobile.css": {
+    "file": "assets/mobile-DjB5a1uo.css",
+    "name": "mobile",
+    "names": [
+      "mobile.css"
+    ],
+    "src": "resources/css/mobile.css",
+    "isEntry": true
+  },
   "resources/js/app.js": {
     "file": "assets/app-DoK2JPsj.js",
     "name": "app",
     "src": "resources/js/app.js",
+    "isEntry": true
+  },
+  "resources/js/mobile/app.js": {
+    "file": "assets/app-CpYa99Wf.js",
+    "name": "app",
+    "src": "resources/js/mobile/app.js",
     "isEntry": true
   }
 }

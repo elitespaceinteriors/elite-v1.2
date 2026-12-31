@@ -1,0 +1,8 @@
+<resources>
+    <color name="burgundy">#802E31</color>
+    <color name="canvas">#F7F6F4</color>
+    <style name="App" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/canvas</item>
+        <item name="android:colorAccent">@color/burgundy</item>
+    </style>
+</resources>

@@ -63,8 +63,8 @@ try {
 
         [void] [IO.Directory]::CreateDirectory($stage)
         $stageCreated = $true
-        $skipRootDirectories = @('.git', 'node_modules', 'vendor', 'tests', 'storage', 'build', 'scripts', 'tmp')
-        $skipFiles = @('.env', '.env.testing', '.tmp-php83.ini', '.phpunit.result.cache', 'phpunit.xml', 'AGENTS.md', 'export-data.xlsx', 'export-data.sql', 'installed.lock')
+        $skipRootDirectories = @('.git', 'node_modules', 'vendor', 'tests', 'storage', 'build', 'scripts', 'mobile', 'tmp')
+        $skipFiles = @('.git', '.env', '.env.testing', '.tmp-php83.ini', '.phpunit.result.cache', 'phpunit.xml', 'AGENTS.md', 'export-data.xlsx', 'export-data.sql', 'installed.lock')
         $pendingDirectories = [Collections.Generic.Stack[string]]::new()
         $pendingDirectories.Push($root)
 

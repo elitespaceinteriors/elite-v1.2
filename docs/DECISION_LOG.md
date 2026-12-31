@@ -370,3 +370,13 @@
 - **Permissions:** `blog.view`, `blog.write`, `blog.publish`, `blog.delete`. Super Administrator receives all four; other roles receive none until granted.
 - **Reason:** Owner request.
 - **State:** Implemented and tested against a simulated website. Reading live posts with the owner's key was checked on 2026-12-31. Creating, updating and trashing were checked the same day with one test draft (post 74, now in Trash); publishing, scheduling and image upload were not. The website's cache stored private API answers and returned a draft without a key, so every read now uses a random address. The website still needs to stop caching `/wp-json/esi/`. Migrations `2026_12_31_000002` and `2026_12_31_000003`.
+
+## D-056 — Mobile apps for RA Bills & Invoices
+
+- **Decision:** Build a native Android app (Kotlin and Jetpack Compose) and an installable iPhone web app for the RA Bills & Invoices module only. Both use the server's existing billing services for every calculation, limit and permission.
+- **Reason:** Direct owner request: a proper Android app, not a PWA; a PWA is allowed for iOS. This is not general approval of Phase 2.
+- **Owner confirmed (2026-12-31):** Install the Android tools; test on a real phone by USB; offline work for measurements only; Android sign-in through the website, kept for 30 days without use and 90 days at most; name "Elite RA Bills", ID `com.elitespaceinteriors.rabills`; Android 8.0 or newer; share the APK file first.
+- **Consequences:** No Composer or npm package was added. Measurement lines have a unique ID and a revision, so a repeated send cannot duplicate a line and a line changed by someone else is never silently overwritten. Administrator and local demo sign-in now return to the page that asked for sign-in.
+- **Owner update (2026-12-31):** Both apps show only "Continue with Microsoft", which goes straight to Microsoft. Administrator sign-in is removed from the apps, not from the website. Release builds connect to `https://hub.elitespaceinteriors.com`.
+- **Still needed:** This version on the live website, and who keeps the signing key.
+- **State:** Built, not deployed. Test status is in `docs/mobile/README.md`.
