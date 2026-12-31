@@ -12,6 +12,8 @@ use App\Services\ModuleConfigurationService;
 use App\Services\CatalogCodeGenerator;
 use App\Services\MboqCatalogService;
 use App\Support\TablePagination;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -65,7 +67,7 @@ class CatalogManager extends Component
     public string $targetDraftId = '';
     public string $quotationLineTitle = '';
     public string $quotationLineDescription = '';
-    public string $quotationLineQuantity = '1.0000';
+    public string $quotationLineQuantity = '1.00';
     public string $quotationLineRate = '';
 
     public function mount(?int $itemId = null): void
@@ -238,8 +240,10 @@ class CatalogManager extends Component
         $this->targetDraftId = (string) $drafts->first()->id;
         $this->quotationLineTitle = $item->title;
         $this->quotationLineDescription = $item->description ?? '';
-        $this->quotationLineQuantity = '1.0000';
-        $this->quotationLineRate = (string) ($item->approvedSellingRate() ?? $item->historical_rate ?? '');
+        $this->quotationLineQuantity = '1.00';
+        $rate = $item->approvedSellingRate() ?? $item->historical_rate;
+        // Rates are stored with four decimals; the form accepts two, rounded as in the quotation editor.
+        $this->quotationLineRate = $rate === null ? '' : (string) BigDecimal::of((string) $rate)->toScale(2, RoundingMode::HalfUp);
         $this->resetValidation();
         $this->addToQuotationOpen = true;
     }

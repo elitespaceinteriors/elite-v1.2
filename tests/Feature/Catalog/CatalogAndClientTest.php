@@ -131,6 +131,26 @@ class CatalogAndClientTest extends TestCase
         $this->assertFalse($client->fresh()->is_active);
     }
 
+    public function test_add_to_quotation_shows_two_decimals_and_saves_without_retyping(): void
+    {
+        $user = $this->userWith(['mboq.items.view', 'mboq.rates.view', 'quotations.view_own', 'quotations.create', 'quotations.edit_own', 'quotations.override_rate']);
+        $this->actingAs($user);
+        $item = MboqItem::query()->create(['item_code' => 'SYN-2DP', 'title' => 'Synthetic two decimal item', 'historical_rate' => '6500.1250']);
+        $draft = app(\App\Services\QuotationDraftService::class)->create($user);
+
+        Livewire::test(CatalogManager::class)
+            ->call('openAddToQuotation', $item->id)
+            ->assertSet('quotationLineQuantity', '1.00')
+            ->assertSet('quotationLineRate', '6500.13')
+            ->call('addItemToQuotation')
+            ->assertHasNoErrors()
+            ->assertSet('addToQuotationOpen', false);
+
+        $line = $draft->fresh()->payload['lines'][0];
+        $this->assertSame('1.00', $line['quantity']);
+        $this->assertSame('6500.13', $line['selling_rate']);
+    }
+
     public function test_rate_service_rejects_unprivileged_writes(): void
     {
         $this->actingAs($this->userWith([]));
