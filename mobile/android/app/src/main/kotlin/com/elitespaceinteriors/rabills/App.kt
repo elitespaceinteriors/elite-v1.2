@@ -2,12 +2,14 @@ package com.elitespaceinteriors.rabills
 
 import android.app.Application
 import android.content.Context
+import android.os.Build
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,10 +45,15 @@ class App : Application() {
         File(cacheDir, "bills").deleteRecursively()
     }
 
-    /** Sends waiting measurements as soon as there is a connection, even if the app has been closed. */
+    /**
+     * Sends waiting measurements as soon as there is a connection, even if the app has been closed.
+     * A new entry starts a fresh attempt instead of queueing behind an old one that is waiting to retry. Sending twice is safe.
+     */
     fun sendInBackground() {
-        WorkManager.getInstance(this).enqueueUniqueWork("send", ExistingWorkPolicy.APPEND_OR_REPLACE, OneTimeWorkRequestBuilder<SendWorker>()
-            .setConstraints(Constraints(requiredNetworkType = NetworkType.CONNECTED)).setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.SECONDS).build())
+        WorkManager.getInstance(this).enqueueUniqueWork("send", ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<SendWorker>()
+            .setConstraints(Constraints(requiredNetworkType = NetworkType.CONNECTED)).setBackoffCriteria(BackoffPolicy.LINEAR, 15, TimeUnit.SECONDS)
+            // Without this, Android may hold the send for several minutes. Older versions would need a visible notification for it.
+            .apply { if (Build.VERSION.SDK_INT >= 31) setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST) }.build())
     }
 }
 

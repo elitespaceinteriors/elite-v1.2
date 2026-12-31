@@ -34,7 +34,7 @@ private val colors = lightColorScheme(
     secondary = Burgundy, onSecondary = Color.White, secondaryContainer = Tint, onSecondaryContainer = TintInk,
     background = CanvasStone, onBackground = Ink, surface = Color.White, onSurface = Ink, surfaceVariant = Subtle, onSurfaceVariant = Muted,
     surfaceContainerLowest = Color.White, surfaceContainerLow = Color.White, surfaceContainer = Color.White, surfaceContainerHigh = Color.White, surfaceContainerHighest = Subtle,
-    outline = Color(0xFF8B858C), outlineVariant = Hairline, error = Color(0xFFBA1A1A), onError = Color.White,
+    inversePrimary = Color(0xFFFFD9DA), outline = Color(0xFF8B858C), outlineVariant = Hairline, error = Color(0xFFBA1A1A), onError = Color.White,
 )
 
 private val type = Typography().let {

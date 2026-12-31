@@ -94,7 +94,7 @@ import com.elitespaceinteriors.rabills.AppModel
     Button(onClick, modifier.fillMaxWidth().heightIn(min = 52.dp), enabled, MaterialTheme.shapes.small) { Text(text, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center) }
 
 @Composable fun QuietButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) =
-    OutlinedButton(onClick, modifier.heightIn(min = 52.dp), enabled, MaterialTheme.shapes.small, contentPadding = PaddingValues(horizontal = 12.dp)) { Text(text, textAlign = TextAlign.Center) }
+    OutlinedButton(onClick, modifier.heightIn(min = 52.dp), enabled, MaterialTheme.shapes.small, ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary), contentPadding = PaddingValues(horizontal = 12.dp)) { Text(text, textAlign = TextAlign.Center) }
 
 @Composable fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
     Surface(modifier.fillMaxWidth(), MaterialTheme.shapes.large, Color.White, border = androidx.compose.foundation.BorderStroke(1.dp, Hairline)) {

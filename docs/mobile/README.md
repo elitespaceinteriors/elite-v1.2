@@ -39,7 +39,9 @@ Not made yet. It needs the live HTTPS address (`-PserverUrl=https://...`) and a 
 | All PHP tests | 199 passed, including 11 for the mobile API and the 28 existing invoice tests |
 | iPhone sync tests | 7 passed |
 | Android debug APK, unit tests, lint | Built; 13 passed; no errors, 3 warnings |
-| Android app on a phone or emulator | **Not run.** No phone was connected. The screens have been compiled, never seen running |
+| Android app on a Samsung Galaxy A07 (Android 17), by USB with synthetic data | Worked: demo sign-in through the browser, drafting, number-pad entry, saving without a connection, reopening after a force-close, a conflict, undo, sending in the background 2 seconds after Wi-Fi and mobile data returned, the PO-limit warning, the prepared bill, PDF and Excel to the share sheet, submitting, 1.5x text and signing out. No crash |
+| Android app on other phones and older versions | **Not tested.** Before Android 12, background sending can be delayed by several minutes |
+| Android: saving a file to the phone, sending to another app, TalkBack | **Not tested** |
 | iPhone app in a desktop browser at 375x667, 390x844 and 430x932 | Drafting, entering, offline reload and later sending, a conflict, the prepared bill, preparing a PDF, submitting and signing out worked on a local server with synthetic data |
 | Real iPhone or Safari | **Not tested**, including installing, the share sheet and storage limits |
 | Microsoft sign-in in either app | **Not tested.** The local demo sign-in was used |
