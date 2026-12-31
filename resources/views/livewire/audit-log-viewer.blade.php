@@ -9,9 +9,9 @@
         </div>
         <div class="table-wrap"><table class="data-table"><thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Record</th><th>Changes</th></tr></thead><tbody>
             @forelse($events as $event)
-                <tr><td>{{ $event->created_at?->format('d M Y, H:i:s') }}</td><td>{{ $event->actor?->name ?? 'System / deleted account' }}</td><td><span class="mono">{{ $event->action }}</span></td><td>{{ $event->subject_type ? class_basename($event->subject_type).' · '.$event->subject_id : '—' }}</td><td><details><summary>View sanitized details</summary><div style="max-width:520px;white-space:pre-wrap;overflow-wrap:anywhere"><strong>Before</strong> {{ json_encode($event->before_values ?? [], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}<br><strong>After</strong> {{ json_encode($event->after_values ?? [], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}<br><strong>Metadata</strong> {{ json_encode($event->metadata ?? [], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</div></details></td></tr>
+                <tr><td class="whitespace-nowrap tabular-nums">{{ $event->created_at?->format('d M Y, H:i:s') }}</td><td>{{ $event->actor?->name ?? 'System / deleted account' }}</td><td><span class="mono">{{ $event->action }}</span></td><td>{{ $event->subject_type ? class_basename($event->subject_type).' · '.$event->subject_id : '—' }}</td><td><details class="cell-details"><summary>View details</summary><div><strong>Before</strong> {{ json_encode($event->before_values ?? [], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}<br><strong>After</strong> {{ json_encode($event->after_values ?? [], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}<br><strong>Metadata</strong> {{ json_encode($event->metadata ?? [], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</div></details></td></tr>
             @empty<tr><td colspan="5"><div class="empty-state">No audit events match these filters.</div></td></tr>@endforelse
         </tbody></table></div>
-        <div class="panel-content">{{ $events->links() }}</div>
+        <div class="table-pager">{{ $events->links() }}</div>
     </section>
 </div>

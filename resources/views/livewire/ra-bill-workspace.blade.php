@@ -37,7 +37,6 @@
                 </select>
             </label>
             @if ($canCreate)<button type="button" wire:click="openDialog('bill')" class="{{ $button }}">+ Add RA bill</button>@endif
-            @if ($canAmend)<button type="button" wire:click="openDialog('amendment')" class="{{ $button }}">Record PO amendment</button>@endif
         </div>
     </section>
 

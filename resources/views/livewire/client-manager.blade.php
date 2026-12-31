@@ -30,5 +30,37 @@
             </form>
         </section>
     @endif
-    <section class="panel" style="margin-top:14px"><div class="toolbar"><input class="search-input" type="search" wire:model.live.debounce.300ms="search" placeholder="Search clients, GSTIN or contacts" aria-label="Search clients"><select class="filter-select" wire:model.live="status"><option value="active">Active</option><option value="inactive">Inactive</option><option value="all">All clients</option></select></div><div class="table-wrap fit-workspace-scroll"><table class="data-table fit-workspace-table"><thead><tr><th>Client</th><th>GSTIN</th><th>Billing / site</th><th>Contacts</th><th>Status</th><th>Actions</th></tr></thead><tbody>@forelse($clients as $client)<tr><td><strong>{{ $client->company_name }}</strong><div class="muted">{{ $client->internal_remarks ?: '' }}</div></td><td class="mono">{{ $client->gstin ?? '—' }}</td><td><span>{{ \Illuminate\Support\Str::limit($client->billing_address, 90) ?: 'Billing address not set' }}</span><div class="muted">{{ \Illuminate\Support\Str::limit($client->site_address, 90) ?: 'Site address not set' }}</div></td><td>{{ $client->contacts_count }}<div class="muted">@foreach($client->contacts->take(2) as $contact){{ $contact->name }}@if($contact->is_primary) · Primary @endif{{ !$loop->last ? ', ' : '' }}@endforeach</div></td><td>{{ $client->is_active ? 'Active' : 'Inactive' }}</td><td>@can('clients.manage')<div class="row-actions"><button class="ui-button button button-quiet button-sm" wire:click="edit({{ $client->id }})">Edit</button>@if($client->is_active)<button class="ui-button button button-quiet button-sm" wire:click="deactivate({{ $client->id }})" wire:confirm="Mark this client inactive? Saved quotation snapshots are retained.">Deactivate</button>@endif</div>@else — @endcan</td></tr>@empty<tr><td colspan="6" class="empty-state">No clients match this search.</td></tr>@endforelse</tbody></table></div><div class="panel-content">{{ $clients->links() }}</div></section>
+    <section class="panel" style="margin-top:14px" aria-label="Client list">
+        <div class="toolbar">
+            <input class="search-input" type="search" wire:model.live.debounce.300ms="search" placeholder="Search clients, GSTIN or contacts" aria-label="Search clients">
+            <select class="filter-select" wire:model.live="status" aria-label="Client status"><option value="active">Active</option><option value="inactive">Inactive</option><option value="all">All clients</option></select>
+            <span class="toolbar-count">{{ number_format($clients->total()) }} {{ \Illuminate\Support\Str::plural('client', $clients->total()) }}</span>
+        </div>
+        <div class="table-wrap fit-workspace-scroll">
+            <table class="data-table fit-workspace-table" data-default-column-widths="22,15,28,15,9,11">
+                <thead><tr><th scope="col" data-min-width="140">Client</th><th scope="col" data-min-width="150">GSTIN</th><th scope="col" data-min-width="170">Address</th><th scope="col" data-min-width="120">Contact</th><th scope="col" data-min-width="100">Status</th><th scope="col" data-min-width="180" class="text-right">Actions</th></tr></thead>
+                <tbody>
+                    @forelse($clients as $client)
+                        @php($contact = $client->contacts->firstWhere('is_primary', true) ?? $client->contacts->first())
+                        @php($addresses = collect([$client->billing_address, $client->site_address])->map(fn ($address) => trim((string) $address))->filter()->unique()->values())
+                        <tr wire:key="client-{{ $client->id }}">
+                            <td><strong>{{ $client->company_name }}</strong>@if($client->internal_remarks)<div class="muted">{{ $client->internal_remarks }}</div>@endif</td>
+                            <td class="mono">{{ $client->gstin ?: '—' }}</td>
+                            <td>
+                                @if($addresses->isEmpty())<span class="muted">No address</span>
+                                @elseif($addresses->count() === 1)<div class="cell-clamp" title="{{ $addresses[0] }}">{{ $addresses[0] }}</div>@if(! $client->site_address)<div class="muted">Billing only</div>@elseif(! $client->billing_address)<div class="muted">Site only</div>@endif
+                                @else<div class="cell-clamp" title="{{ $addresses[0] }}">{{ $addresses[0] }}</div><div class="muted cell-clamp" title="{{ $addresses[1] }}">Site: {{ $addresses[1] }}</div>@endif
+                            </td>
+                            <td>@if($contact){{ $contact->name ?: ($contact->email ?: $contact->phone) }}@if($client->contacts_count > 1)<div class="muted">+{{ $client->contacts_count - 1 }} more</div>@endif @else<span class="muted">No contact</span>@endif</td>
+                            <td><x-ui-status :status="$client->is_active ? 'active' : 'inactive'" /></td>
+                            <td>@can('clients.manage')<div class="row-actions"><button type="button" class="ui-button button button-quiet button-sm" wire:click="edit({{ $client->id }})" aria-label="Edit {{ $client->company_name }}">Edit</button>@if($client->is_active)<button type="button" class="ui-button button button-quiet button-sm" wire:click="deactivate({{ $client->id }})" wire:confirm="Mark this client inactive? Saved quotation snapshots are retained." aria-label="Deactivate {{ $client->company_name }}">Deactivate</button>@endif</div>@else<div class="text-right">—</div>@endcan</td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="6" class="empty-state">No clients match this search.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+        <div class="table-pager">{{ $clients->links() }}</div>
+    </section>
 </div>

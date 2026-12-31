@@ -60,6 +60,58 @@ class RaBillWorkspaceTest extends TestCase
         $this->assertFigure($po, $area, $ra2, ['claim' => '0.00', 'cumulative' => '55.00']);
     }
 
+    public function test_items_use_the_purchase_order_line_entries_without_their_gst(): void
+    {
+        [$user, $po, $ra1, $items] = $this->scenario();
+        $billing = app(RaBillingService::class);
+        $this->assertSame(['100.0000', '50.0000'], [$items['Partition']->approved_quantity, $items['Partition']->rate]); // No PO entries: quotation figures.
+        $this->measure($user, $ra1, $items['Door'], ['count' => '3']);
+
+        $entry = fn (string $unit, string $quantity, string $rate): array => compact('unit', 'quantity', 'rate');
+        $entries = [$entry('Square foot', '80', '59'), $entry('Square foot', '500', '27.88'), $entry('RFT', '200', '12.34'), $entry('Number', '2', '1180'), $entry('Cubic metre', '3', '')];
+        $po->forceFill(['po_value' => '1', 'gst_included' => true, 'line_reconciliation' => $entries])->save();
+        $this->assertFalse($billing->syncItemsWithPurchaseOrder($po)); // Incomplete entries are not used.
+
+        $entries[4]['rate'] = '100';
+        $po->forceFill(['line_reconciliation' => $entries])->save();
+        $this->assertTrue($billing->syncItemsWithPurchaseOrder($po));
+        $area = $items['Partition']->refresh();
+        $this->assertSame(['SFT', '80.0000', '50.0000'], [$area->uom, $area->approved_quantity, $area->rate]);
+        $this->assertFigure($po, $items['Door'], $ra1, ['limit' => '2.00', 'claim' => '2.00', 'amount' => '2000.00', 'pending' => '1.00']);
+        $this->assertSame(['2000.00', '360.00', '2360.00'], [$ra1->refresh()->subtotal, $ra1->tax_amount, $ra1->total]);
+        $this->assertSame('1000.0000', $ra1->items()->where('ra_billing_item_id', $items['Door']->id)->first()->source_snapshot['rate']);
+        $this->assertFalse($billing->syncItemsWithPurchaseOrder($po)); // Nothing left to change.
+
+        // A newly billed PO starts from its entries.
+        $fresh = $po->replicate()->forceFill(['po_number' => 'PO-2', 'normalized_po_number' => 'PO-2', 'gst_included' => false]);
+        $fresh->save();
+        app(RaBillService::class)->createDraftFromPurchaseOrder($user, $fresh);
+        $door = RaBillingItem::query()->where('purchase_order_id', $fresh->id)->where('title', 'Door')->sole();
+        $this->assertSame(['2.0000', '1180.0000'], [$door->approved_quantity, $door->rate]);
+
+        // A submitted bill keeps its figures.
+        app(RaBillService::class)->submit($user, $ra1, $ra1->refresh()->lock_version);
+        $entries[3]['rate'] = '590';
+        $po->refresh()->forceFill(['line_reconciliation' => $entries])->save();
+        $this->assertFalse($billing->syncItemsWithPurchaseOrder($po));
+        $this->assertSame('1000.0000', $items['Door']->refresh()->rate);
+    }
+
+    public function test_the_migration_continues_past_a_po_that_needs_no_change(): void
+    {
+        [$user, $first] = $this->scenario();
+        $second = $first->replicate()->forceFill(['po_number' => 'PO-2', 'normalized_po_number' => 'PO-2']);
+        $second->save();
+        app(RaBillService::class)->createDraftFromPurchaseOrder($user, $second);
+        $second->forceFill(['po_value' => '1', 'gst_included' => false, 'line_reconciliation' => array_fill(0, 5, ['unit' => 'Number', 'quantity' => '7', 'rate' => '9'])])->save();
+
+        (require database_path('migrations/2026_12_31_000001_align_ra_billing_items_with_po_lines.php'))->up();
+
+        $rates = fn (PurchaseOrder $po): array => RaBillingItem::query()->where('purchase_order_id', $po->id)->orderBy('display_order')->pluck('rate')->all();
+        $this->assertSame('50.0000', $rates($first)[0]);
+        $this->assertSame(array_fill(0, 5, '9.0000'), $rates($second));
+    }
+
     public function test_units_convert_and_later_corrections_produce_a_negative_claim(): void
     {
         [$user, $po, $ra1, $items] = $this->scenario();

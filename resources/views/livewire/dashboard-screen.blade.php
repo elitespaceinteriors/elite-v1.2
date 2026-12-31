@@ -31,7 +31,7 @@
                 <div class="panel-heading"><h2 class="section-title">Recent quotations</h2><a class="text-link" href="{{ route('quotations.saved') }}">View register</a></div>
                 <div class="overflow-x-auto"><table class="data-table w-full"><thead><tr><th>Number</th><th>Client</th><th>Status</th><th class="text-right">Total</th></tr></thead><tbody>
                     @foreach($recentQuotes as $quote)
-                        <tr><td><a class="text-link" href="{{ route('quotations.saved') }}">{{ $quote->family?->quotation_number ?? 'Draft' }}-R{{ $quote->revision_number }}</a></td><td>{{ $quote->client?->company_name ?? 'Client not selected' }}</td><td>{{ \Illuminate\Support\Str::headline($quote->review_status) }}</td><td class="text-right">{{ number_format((float) $quote->grand_total, 2) }}</td></tr>
+                        <tr><td><a class="text-link" href="{{ route('quotations.saved') }}">{{ $quote->family?->quotation_number ?? 'Draft' }}-R{{ $quote->revision_number }}</a></td><td>{{ $quote->client?->company_name ?? 'Client not selected' }}</td><td><x-ui-status :status="$quote->review_status" :label="$quote->review_status === 'po_received' ? 'PO received' : null" /></td><td class="text-right">{{ number_format((float) $quote->grand_total, 2) }}</td></tr>
                     @endforeach
                 </tbody></table></div>
             </section>

@@ -5,22 +5,22 @@
     </header>
 
     @if (session('resource_status')) <div class="alert alert-success" role="status">{{ session('resource_status') }}</div> @endif
-    <section class="panel panel-padded space-y-3">
-        <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_220px]">
+    <section class="panel">
+        <div class="grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_220px]">
             <label class="field-label">Search resources <input class="form-input mt-1 w-full" type="search" wire:model.live.debounce.300ms="search" placeholder="Name, category or description"></label>
             <label class="field-label">Category <select class="form-input mt-1 w-full" wire:model.live="categoryFilter"><option value="">All categories</option>@foreach($categories as $category)<option value="{{ $category }}">{{ $category }}</option>@endforeach</select></label>
         </div>
         <div class="overflow-x-auto fit-workspace-scroll">
-            <table class="data-table fit-workspace-table w-full"><thead><tr><th>Resource</th><th>Category</th><th>Type</th><th>Updated</th><th class="text-right">Actions</th></tr></thead><tbody>
+            <table class="data-table fit-workspace-table w-full" data-default-column-widths="36,16,12,12,24"><thead><tr><th data-min-width="180">Resource</th><th data-min-width="110">Category</th><th data-min-width="100">Type</th><th data-min-width="110">Updated</th><th class="text-right" data-min-width="240">Actions</th></tr></thead><tbody>
                 @forelse($resources as $resource)
-                    <tr><td><strong>{{ $resource->name }}</strong><div class="text-sm text-muted">{{ $resource->description }}</div></td><td>{{ $resource->category }}</td><td>{{ $resource->file_path ? strtoupper(pathinfo($resource->original_filename, PATHINFO_EXTENSION)) : 'External link' }}</td><td>{{ $resource->updated_at?->format('d M Y') }}</td><td class="text-right">
+                    <tr><td><strong>{{ $resource->name }}</strong><div class="text-sm text-muted">{{ $resource->description }}</div></td><td>{{ $resource->category }}</td><td>{{ $resource->file_path ? strtoupper(pathinfo($resource->original_filename, PATHINFO_EXTENSION)) : 'External link' }}</td><td>{{ $resource->updated_at?->format('d M Y') }}</td><td><div class="row-actions">
                         @if($resource->file_path) <button class="ui-button button button-quiet button-sm" wire:click="download({{ $resource->id }})">Download</button> @elseif($resource->external_url) <a class="ui-button button button-quiet button-sm" href="{{ $resource->external_url }}" target="_blank" rel="noopener noreferrer">Open link</a> @endif
                         @can('resources.manage') <button class="ui-button button button-quiet button-sm" wire:click="editResource({{ $resource->id }})">Edit</button><button class="ui-button button button-quiet button-sm" wire:click="toggleActive({{ $resource->id }})">Archive</button> @endcan
-                    </td></tr>
-                @empty <tr><td colspan="5" class="empty-cell">No resources match these filters.</td></tr> @endforelse
+                    </div></td></tr>
+                @empty <tr><td colspan="5" class="empty-state">No resources match these filters.</td></tr> @endforelse
             </tbody></table>
         </div>
-        {{ $resources->links() }}
+        <div class="table-pager">{{ $resources->links() }}</div>
     </section>
 
     @if($showForm)

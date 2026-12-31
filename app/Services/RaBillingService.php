@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\PurchaseOrder;
 use App\Models\RaBill;
+use App\Models\RaBillItem;
 use App\Models\RaBillingAmendment;
 use App\Models\RaBillingItem;
 use App\Models\RaBillingProfile;
@@ -11,6 +12,7 @@ use App\Models\RaMeasurement;
 use App\Models\User;
 use Brick\Math\BigDecimal;
 use Brick\Math\Exception\MathException;
+use Brick\Math\RoundingMode;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -39,19 +41,21 @@ final class RaBillingService
             // Snapshot lines pair with the accepted quotation lines by order, for traceability and category headings.
             $quotationLines = $po->revision->lines()->orderBy('display_order')->get()->values();
             $sections = [];
+            $poLines = $this->purchaseOrderLines($po);
             foreach (array_values($snapshot['lines'] ?? []) as $index => $line) {
                 $source = $quotationLines[$index] ?? null;
                 $section = (string) ($source?->category_name ?: 'Uncategorized');
                 $sections[$section] ??= ['no' => count($sections) + 1, 'count' => 0];
                 $sections[$section]['count']++;
-                $uom = RaBillingCalculator::unit($line['unit'] ?? null);
+                $billable = $poLines[$index];
+                $uom = RaBillingCalculator::unit($billable['unit']);
                 RaBillingItem::query()->create([
                     'purchase_order_id' => $po->id, 'quotation_line_id' => $source?->id, 'mboq_item_id' => $source?->mboq_item_id,
                     'display_order' => $index + 1, 'item_no' => $sections[$section]['no'].'.'.$sections[$section]['count'],
                     'section' => mb_substr($section, 0, 160), 'item_code' => $line['item_code'] ?? null,
                     'title' => mb_substr((string) (($line['title'] ?? null) ?: 'Item '.($index + 1)), 0, 240),
                     'description' => $line['description'] ?? null, 'uom' => $uom, 'mode' => RaBillingCalculator::mode($uom),
-                    'approved_quantity' => (string) ($line['quantity'] ?? '0'), 'rate' => (string) ($line['selling_rate'] ?? '0'),
+                    'approved_quantity' => $billable['quantity'], 'rate' => $billable['rate'],
                 ]);
             }
 
@@ -80,6 +84,80 @@ final class RaBillingService
                 ]);
             }
         });
+    }
+
+    /**
+     * Billable unit, quantity and rate of each PO line: the reconciled customer PO entries when every line has them,
+     * otherwise the accepted quotation's figures (POs approved before line entry existed). Rates never include GST,
+     * because the RA bill adds it.
+     *
+     * @return list<array{unit: ?string, quantity: string, rate: string}>
+     */
+    private function purchaseOrderLines(PurchaseOrder $po): array
+    {
+        $useEntries = app(PurchaseOrderService::class)->lineReconciliationValueState($po)['complete'];
+        $divisor = $useEntries && $po->gst_included
+            ? BigDecimal::of((string) ($po->gst_percentage ?? '0'))->plus('100')
+            : BigDecimal::of('100');
+        $entries = array_values($po->line_reconciliation ?? []);
+        $lines = [];
+        foreach (array_values($po->commercial_snapshot['lines'] ?? []) as $index => $line) {
+            $lines[] = $useEntries ? [
+                'unit' => $entries[$index]['unit'],
+                'quantity' => (string) $entries[$index]['quantity'],
+                'rate' => (string) BigDecimal::of((string) $entries[$index]['rate'])->multipliedBy('100')->dividedBy($divisor, 4, RoundingMode::HalfUp),
+            ] : [
+                'unit' => $line['unit'] ?? null,
+                'quantity' => (string) ($line['quantity'] ?? '0'),
+                'rate' => (string) ($line['selling_rate'] ?? '0'),
+            ];
+        }
+
+        return $lines;
+    }
+
+    /**
+     * Bring billing items created from the quotation's figures in line with the PO entries, and refresh the drafts.
+     * A PO with a submitted bill is left alone, because its items are part of that frozen bill.
+     */
+    public function syncItemsWithPurchaseOrder(PurchaseOrder $purchaseOrder): bool
+    {
+        return DB::transaction(function () use ($purchaseOrder): bool {
+            $po = PurchaseOrder::query()->lockForUpdate()->findOrFail($purchaseOrder->id);
+            if (RaBill::query()->where('purchase_order_id', $po->id)->where('status', '!=', 'draft')->exists()) return false;
+
+            $lines = $this->purchaseOrderLines($po);
+            $before = $after = [];
+            foreach (RaBillingItem::query()->where('purchase_order_id', $po->id)->where('is_extra', false)->orderBy('display_order')->get() as $item) {
+                $line = $lines[$item->display_order - 1] ?? null;
+                if ($line === null) continue;
+                $uom = RaBillingCalculator::unit($line['unit']);
+                $old = $item->only(['uom', 'approved_quantity', 'rate']);
+                $item->fill(['uom' => $uom, 'mode' => RaBillingCalculator::mode($uom), 'approved_quantity' => $line['quantity'], 'rate' => $line['rate']]);
+                if (! $item->isDirty()) continue;
+                $item->save();
+                $before[$item->id] = $old;
+                $after[$item->id] = $item->only(['uom', 'approved_quantity', 'rate']);
+                foreach (RaBillItem::query()->where('ra_billing_item_id', $item->id)->get() as $row) {
+                    $row->update(['source_snapshot' => array_replace($row->source_snapshot ?? [], $this->itemFigures($item))]);
+                }
+            }
+            if ($after === []) return false;
+
+            $this->recalculate($po);
+            app(AuditLogger::class)->record('ra_billing.items_synced_with_po', $po, ['items' => $before], ['items' => $after]);
+
+            return true;
+        });
+    }
+
+    /** @return array{unit: string, approved_qty: string, rate: string, amount: string} */
+    private function itemFigures(RaBillingItem $item): array
+    {
+        return [
+            'unit' => $item->uom, 'approved_qty' => (string) $item->approved_quantity, 'rate' => (string) $item->rate,
+            'amount' => (string) BigDecimal::of($item->approved_quantity)->multipliedBy($item->rate)->toScale(2, RoundingMode::HalfUp),
+        ];
     }
 
     /** @return array<string, mixed> everything needed to show or print the bills of one PO */
@@ -139,11 +217,9 @@ final class RaBillingService
                     'ra_billing_item_id' => $item->id, 'quotation_line_id' => $item->quotation_line_id, 'mboq_item_id' => $item->mboq_item_id,
                     'display_order' => $item->display_order,
                     'source_snapshot' => [
-                        'item_code' => $item->item_code, 'title' => $item->title, 'description' => $item->description, 'unit' => $item->uom,
-                        'approved_qty' => (string) $item->approved_quantity, 'rate' => (string) $item->rate,
-                        'amount' => (string) BigDecimal::of($item->approved_quantity)->multipliedBy($item->rate)->toScale(2, \Brick\Math\RoundingMode::HalfUp),
+                        'item_code' => $item->item_code, 'title' => $item->title, 'description' => $item->description,
                         'source_revision' => $item->is_extra ? null : $sourceRevision,
-                    ],
+                    ] + $this->itemFigures($item),
                 ]);
             }
             $tax = $this->calculator->tax((string) $subtotal, $context['taxPercent'], $bill->gst_type === 'igst');

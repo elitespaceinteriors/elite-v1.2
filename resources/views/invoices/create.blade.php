@@ -9,21 +9,21 @@
     @if ($errors->any())<div class="rounded-md border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-900">{{ $errors->first() }}</div>@endif
 
     <div class="rounded-md border border-slate-200 bg-white">
-        <form method="GET" class="flex gap-2 border-b border-slate-200 p-4">
+        <form method="GET" class="flex flex-wrap gap-2 border-b border-slate-200 p-4">
             <input type="hidden" name="per_page" value="{{ request('per_page', 10) }}">
             <label class="sr-only" for="po-search">Search purchase orders</label>
             <input id="po-search" name="q" value="{{ request('q') }}" placeholder="Search PO or client" class="h-9 w-80 rounded border-slate-300 text-sm">
             <button class="ui-button h-9 rounded border border-slate-300 px-3 text-sm hover:bg-slate-50">Search</button>
         </form>
         <div class="overflow-x-auto fit-workspace-scroll">
-            <table class="fit-workspace-table w-full text-left text-sm">
+            <table class="ui-table fit-workspace-table w-full text-left text-sm" data-default-column-widths="18,25,20,22,15">
                 <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
                     <tr>
-                        <th class="px-4 py-3">Customer PO</th>
-                        <th class="px-4 py-3">Client</th>
-                        <th class="px-4 py-3">Accepted quotation</th>
-                        <th class="px-4 py-3">Project</th>
-                        <th></th>
+                        <th scope="col" class="px-4 py-3" data-min-width="110">Customer PO</th>
+                        <th scope="col" class="px-4 py-3" data-min-width="130">Client</th>
+                        <th scope="col" class="px-4 py-3" data-min-width="140">Accepted quotation</th>
+                        <th scope="col" class="px-4 py-3" data-min-width="110">Project</th>
+                        <th scope="col" class="px-4 py-3 text-right" data-min-width="140">Actions</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-200">
@@ -43,12 +43,12 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="5" class="px-4 py-10 text-center text-slate-500">No approved purchase orders available to bill.</td></tr>
+                        <tr><td colspan="5" class="empty-state">No approved purchase orders available to bill.</td></tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
-        <div class="border-t border-slate-200 p-4">{{ $purchaseOrders->links() }}</div>
+        <div class="table-pager">{{ $purchaseOrders->links() }}</div>
     </div>
 </div>
 </x-layouts.app>

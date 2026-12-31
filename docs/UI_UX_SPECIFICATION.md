@@ -44,6 +44,8 @@ Persistent left navigation with compact mode and collapsible groups:
 
 Render a destination only if the signed-in user's effective permission allows it. A direct URL must still be protected. Preserve expanded/collapsed preference per user.
 
+The logo, collapse control and menu search stay fixed while the menu list scrolls. The panel is 248px wide (64px collapsed) and the page starts exactly at its edge. Submenu items hang from a guide line. Every page marks its menu item, including detail pages, and the group containing it opens and scrolls into view. Administration starts closed elsewhere. Collapsed icons show their name on hover, and choosing a collapsed group expands the panel. On phones the panel opens over a dimmed page; Escape, the close button or the dimmed area closes it, and its links cannot be reached while it is closed.
+
 ### Top bar
 
 Show the current page title and useful breadcrumbs, contextual actions, an optional global search, save state in editing contexts, and the user menu with sign-out. Do not repeat the full sidebar navigation here.

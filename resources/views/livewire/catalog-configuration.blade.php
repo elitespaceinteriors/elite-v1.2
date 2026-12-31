@@ -15,9 +15,9 @@
                     <button class="ui-button button button-primary" type="submit">{{ $editingCategoryId ? 'Save changes' : 'Add category' }}</button>@if($editingCategoryId)<button class="ui-button button button-quiet" type="button" wire:click="cancelCategoryEdit">Cancel</button>@endif
                 </form>
             @endif
-            <div class="table-wrap"><table class="data-table"><thead><tr><th>Code</th><th>Category</th><th>Description</th><th>State</th>@if($canManageReference)<th>Actions</th>@endif</tr></thead><tbody>
+            <div class="table-wrap"><table class="data-table"><thead><tr><th>Code</th><th>Category</th><th>Description</th><th>Status</th>@if($canManageReference)<th class="text-right">Actions</th>@endif</tr></thead><tbody>
                 @forelse($categories as $category)
-                    <tr><td class="mono">{{ $category->code }}</td><td>{{ $category->name }}</td><td>{{ $category->description ?: '—' }}</td><td>{{ $category->is_active ? 'Active' : 'Inactive' }}</td>@if($canManageReference)<td><div class="row-actions"><button class="ui-button button button-quiet button-sm" type="button" wire:click="startEditCategory({{ $category->id }})">Edit</button><button class="ui-button button button-quiet button-sm" type="button" wire:click="toggleCategory({{ $category->id }})">{{ $category->is_active ? 'Deactivate' : 'Activate' }}</button></div></td>@endif</tr>
+                    <tr><td class="mono">{{ $category->code }}</td><td>{{ $category->name }}</td><td><div class="cell-clamp" title="{{ $category->description }}">{{ $category->description ?: '—' }}</div></td><td><x-ui-status :status="$category->is_active ? 'active' : 'inactive'" /></td>@if($canManageReference)<td><div class="row-actions"><button class="ui-button button button-quiet button-sm" type="button" wire:click="startEditCategory({{ $category->id }})">Edit</button><button class="ui-button button button-quiet button-sm" type="button" wire:click="toggleCategory({{ $category->id }})">{{ $category->is_active ? 'Deactivate' : 'Activate' }}</button></div></td>@endif</tr>
                 @empty<tr><td colspan="{{ $canManageReference ? 5 : 4 }}" class="empty-state">No categories configured.</td></tr>@endforelse
             </tbody></table></div>
         </section>
@@ -32,9 +32,9 @@
                     <button class="ui-button button button-primary" type="submit">Add</button>
                 </form>
             @endif
-            <div class="table-wrap"><table class="data-table"><thead><tr><th>Code</th><th>Label</th><th>State</th>@if($canManageReference)<th>Actions</th>@endif</tr></thead><tbody>
+            <div class="table-wrap"><table class="data-table"><thead><tr><th>Code</th><th>Label</th><th>Status</th>@if($canManageReference)<th class="text-right">Actions</th>@endif</tr></thead><tbody>
                 @forelse($units as $unit)
-                    <tr><td class="mono">{{ $unit->code }}</td><td>{{ $unit->label }}</td><td>{{ $unit->is_active ? 'Active' : 'Inactive' }}</td>@if($canManageReference)<td><button class="ui-button button button-quiet button-sm" type="button" wire:click="toggleUnit({{ $unit->id }})">{{ $unit->is_active ? 'Deactivate' : 'Activate' }}</button></td>@endif</tr>
+                    <tr><td class="mono">{{ $unit->code }}</td><td>{{ $unit->label }}</td><td><x-ui-status :status="$unit->is_active ? 'active' : 'inactive'" /></td>@if($canManageReference)<td class="text-right"><button class="ui-button button button-quiet button-sm" type="button" wire:click="toggleUnit({{ $unit->id }})">{{ $unit->is_active ? 'Deactivate' : 'Activate' }}</button></td>@endif</tr>
                 @empty<tr><td colspan="{{ $canManageReference ? 4 : 3 }}" class="empty-state">No billing units configured.</td></tr>@endforelse
             </tbody></table></div>
         </section>

@@ -20,8 +20,8 @@ final class RaBillService
     ) {}
 
     /**
-     * Draft a running-account bill from an APPROVED purchase order, freezing each billable line
-     * from the PO's commercial snapshot. Billing never writes PO/quotation data.
+     * Draft a running-account bill from an APPROVED purchase order, billing each line at the unit, quantity
+     * and rate entered from the customer PO. Billing never writes PO/quotation data.
      */
     public function createDraftFromPurchaseOrder(User $user, PurchaseOrder $purchaseOrder, ?string $invoiceNumber = null, ?string $invoiceDate = null, bool $isFinal = false): RaBill
     {

@@ -4,18 +4,20 @@
         <div><p class="text-xs uppercase tracking-wide text-slate-500">Quotations</p><h1 class="mt-1 text-xl font-semibold text-slate-900">All Quotations</h1><p class="mt-1 text-sm text-slate-600">View quotations across every status within your access scope.</p></div>
         @if (auth()->user()->hasPermission('quotations.create'))<a href="{{ route('quotations.create') }}" class="ui-button inline-flex h-9 items-center rounded bg-brand px-3 text-sm font-semibold text-white hover:bg-brand-dark">Prepare quotation</a>@endif
     </header>
-    <div class="rounded-md border border-slate-200 bg-white">
+    <section class="elite-panel-shadow overflow-hidden rounded-xl border border-slate-200 bg-white" aria-label="Quotation list">
         @php
             $canDeleteDrafts = auth()->user()->hasPermission('quotations.drafts.delete');
         @endphp
         <form method="GET" class="flex flex-wrap gap-2 border-b border-slate-200 p-4">
             <input type="hidden" name="per_page" value="{{ request('per_page', 10) }}">
-            <label class="sr-only" for="quotation-search">Search quotations</label><input id="quotation-search" name="q" value="{{ request('q') }}" placeholder="Search number, client, or subject" class="h-9 w-80 rounded border-slate-300 text-sm">
+            <label class="sr-only" for="quotation-search">Search quotations</label><input id="quotation-search" name="q" value="{{ request('q') }}" placeholder="Search number, client, or subject" class="h-9 w-full rounded border-slate-300 text-sm sm:w-80">
             <label class="sr-only" for="quotation-status">Quotation status</label><select id="quotation-status" name="status" class="h-9 rounded border-slate-300 text-sm">
                 <option value="">All statuses</option>
                 @foreach (['draft' => 'Draft', 'submitted' => 'Submitted', 'approved' => 'Approved', 'returned' => 'Returned', 'waiting_for_approval' => 'Waiting for Approval', 'po_received' => 'PO Received'] as $value => $label)<option value="{{ $value }}" @selected(request('status') === $value)>{{ $label }}</option>@endforeach
             </select>
             <button class="ui-button h-9 rounded border border-slate-300 px-3 text-sm hover:bg-slate-50">Search</button>
+            @if (filled(request('q')) || filled(request('status')))<a href="{{ route('quotations.saved', ['per_page' => request('per_page', 10)]) }}" class="ui-button inline-flex h-9 items-center rounded px-2 text-sm text-slate-600 hover:underline">Clear</a>@endif
+            <span class="toolbar-count">{{ number_format($records->total()) }} {{ \Illuminate\Support\Str::plural('quotation', $records->total()) }}</span>
         </form>
         @if($canDeleteDrafts)
             <form id="quotation-draft-delete-form" method="POST" action="{{ route('quotations.drafts.delete-selected') }}" onsubmit="return confirm('Delete the selected draft quotations?')">@csrf</form>
@@ -26,7 +28,7 @@
             </div>
         @endif
         <div class="overflow-x-auto fit-workspace-scroll">
-            <table class="fit-workspace-table w-full text-left text-sm"><thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-600"><tr>@if($canDeleteDrafts)<th class="w-10 px-3 py-3"><span class="sr-only">Select draft</span></th>@endif<th class="px-4 py-3">Quotation</th><th class="px-4 py-3">Client</th><th class="px-4 py-3">Subject / project</th><th class="px-4 py-3">Date</th><th class="px-4 py-3 text-right">Grand total</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Prepared by</th><th class="px-4 py-3">Actions</th></tr></thead><tbody class="divide-y divide-slate-200">
+            <table class="ui-table fit-workspace-table w-full text-left text-sm" data-default-column-widths="{{ $canDeleteDrafts ? '5,15,17,17,11,13,12,10' : '16,18,18,12,14,12,10' }}"><thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-600"><tr>@if($canDeleteDrafts)<th scope="col" data-min-width="44" class="px-3 py-3"><span class="sr-only">Select draft</span></th>@endif<th scope="col" data-min-width="150">Quotation</th><th scope="col" data-min-width="130">Client</th><th scope="col" data-min-width="130">Subject / project</th><th scope="col" data-min-width="110">Date</th><th scope="col" data-min-width="120" class="text-right">Grand total</th><th scope="col" data-min-width="140">Status</th><th scope="col" data-min-width="100" class="text-right">Actions</th></tr></thead><tbody class="divide-y divide-slate-200">
                 @forelse ($records as $family)
                     @php
                         $draft = $family->openDraft;
@@ -52,16 +54,15 @@
                         $canCorrectReturned = $revision && $status === 'returned' && app(\App\Services\QuotationAccessService::class)->mayEditRevision(auth()->user(), $revision);
                         $href = $draft ? route('quotations.draft', $draft) : ($canCorrectReturned ? route('quotations.correct', $revision) : ($revision ? route('quotations.show', $revision) : '#'));
                     @endphp
-                    <tr class="cursor-pointer hover:bg-slate-50 focus-within:bg-slate-50" role="link" tabindex="0" onclick="if(!event.target.closest('a,button,details,summary,input,label,form'))window.location.href='{{ $href }}'" onkeydown="if((event.key==='Enter'||event.key===' ') && event.target===this){event.preventDefault();window.location.href='{{ $href }}'}">
-                        @if($canDeleteDrafts)<td class="px-3 py-3" onclick="event.stopPropagation()">@if($mayDeleteDraft)<input form="quotation-draft-delete-form" type="checkbox" name="draft_ids[]" value="{{ $draft->id }}" data-draft-select aria-label="Select draft {{ $number }}" class="rounded border-slate-300">@endif</td>@endif
-                        <td class="px-4 py-3 font-medium text-slate-900">{{ $number }}</td>
+                    <tr class="relative">
+                        @if($canDeleteDrafts)<td class="px-3 py-3">@if($mayDeleteDraft)<input form="quotation-draft-delete-form" type="checkbox" name="draft_ids[]" value="{{ $draft->id }}" data-draft-select aria-label="Select draft {{ $number }}" class="relative z-10 rounded border-slate-300">@endif</td>@endif
+                        <td class="px-4 py-3">{{-- The link covers the whole row; the checkbox and actions sit above it. --}}<a class="font-semibold text-brand after:absolute after:inset-0 hover:underline" href="{{ $href }}">{{ $number }}</a><span class="muted mt-0.5 block truncate" title="Prepared by">{{ $draft?->creator?->name ?? $revision?->preparer?->name ?? $family->creator?->name ?? '—' }}</span></td>
                         <td class="px-4 py-3">{{ $clientName }}</td>
                         <td class="px-4 py-3">{{ $subject }}</td>
-                        <td class="px-4 py-3">{{ $date?->format('d M Y') }}</td>
+                        <td class="whitespace-nowrap px-4 py-3 tabular-nums">{{ $date?->format('d M Y') }}</td>
                         <td class="px-4 py-3 text-right tabular-nums">{{ $revision && ! $draft ? number_format((float) $revision->grand_total, 2) : '—' }}</td>
-                        <td class="px-4 py-3"><span class="inline-flex rounded-full px-2 py-1 text-xs {{ in_array($status, ['approved','po_received'], true) ? 'bg-emerald-50 text-emerald-800' : (in_array($status, ['returned'], true) ? 'bg-amber-50 text-amber-800' : 'bg-slate-100 text-slate-700') }}">{{ $statusLabel }}</span></td>
-                        <td class="px-4 py-3">{{ $draft?->creator?->name ?? $revision?->preparer?->name ?? $family->creator?->name ?? '—' }}</td>
-                        <td class="px-4 py-3" onclick="event.stopPropagation()">
+                        <td class="px-4 py-3"><x-ui-status :status="$showWaiting ? 'waiting_for_approval' : $status" :label="$statusLabel" /></td>
+                        <td class="px-4 py-3"><div class="row-actions relative z-10 w-fit ml-auto">
                             @if ($draft)
                                 <a class="material-symbols-outlined rounded p-2 text-brand hover:bg-slate-100" aria-label="{{ $status === 'returned' ? 'Correct returned quotation' : 'Edit draft' }}" title="{{ $status === 'returned' ? 'Correct returned quotation' : 'Edit draft' }}" href="{{ $href }}">edit_document</a>
                                 @if($mayDeleteDraft)
@@ -72,15 +73,15 @@
                                 <a class="material-symbols-outlined rounded p-2 text-brand hover:bg-slate-100" aria-label="Correct returned quotation" title="Correct returned quotation" href="{{ $href }}">edit_document</a>
                             @endif
                             @if (! $draft && $revision && in_array($status, ['approved','po_received'], true) && auth()->user()->hasPermission('quotations.download'))
-                                <details class="relative"><summary class="material-symbols-outlined cursor-pointer list-none rounded p-2 hover:bg-slate-100" aria-label="Download quotation" title="Download quotation">download</summary><div class="absolute right-0 top-full z-20 mt-1 w-40 rounded border bg-white py-1 shadow-lg"><a class="block px-3 py-2 hover:bg-slate-50" href="{{ route('quotations.download', [$revision, 'pdf']) }}">PDF</a><a class="block px-3 py-2 hover:bg-slate-50" href="{{ route('quotations.download', [$revision, 'doc']) }}">Document</a><a class="block px-3 py-2 hover:bg-slate-50" href="{{ route('quotations.download', [$revision, 'xlsx']) }}">Excel</a></div></details>
+                                <div x-data="{ open: false, top: 0, left: 0, show() { const box = this.$refs.trigger.getBoundingClientRect(); this.top = Math.min(box.bottom + 4, window.innerHeight - 130); this.left = box.right - 160; this.open = true; } }" @keydown.escape.window="open = false" @scroll.window="open = false"><button type="button" x-ref="trigger" @click="open ? open = false : show()" :aria-expanded="open.toString()" class="ui-button material-symbols-outlined rounded p-2 hover:bg-slate-100" aria-label="Download {{ $number }}" title="Download quotation">download</button><template x-teleport="body"><div x-show="open" x-cloak @click.outside="if (! $refs.trigger.contains($event.target)) open = false" :style="`top:${top}px;left:${left}px`" class="fixed z-50 w-40 rounded-md border border-slate-200 bg-white py-1 text-sm shadow-lg"><a class="block px-3 py-2 hover:bg-slate-50" href="{{ route('quotations.download', [$revision, 'pdf']) }}">PDF</a><a class="block px-3 py-2 hover:bg-slate-50" href="{{ route('quotations.download', [$revision, 'doc']) }}">Document</a><a class="block px-3 py-2 hover:bg-slate-50" href="{{ route('quotations.download', [$revision, 'xlsx']) }}">Excel</a></div></template></div>
                             @endif
-                        </td>
+                        </div></td>
                     </tr>
-                @empty<tr><td colspan="{{ $canDeleteDrafts ? 9 : 8 }}" class="px-4 py-10 text-center text-slate-500">No quotations found.</td></tr>@endforelse
+                @empty<tr><td colspan="{{ $canDeleteDrafts ? 8 : 7 }}" class="empty-state">No quotations found.</td></tr>@endforelse
             </tbody></table>
         </div>
-        <div class="border-t border-slate-200 p-4">{{ $records->links() }}</div>
-    </div>
+        <div class="table-pager">{{ $records->links() }}</div>
+    </section>
 </div>
 @if($canDeleteDrafts)<script>
 document.addEventListener('change', function (event) {

@@ -265,3 +265,9 @@ Complete responsive, keyboard and accessibility browser acceptance; validate tar
 **Purchase order list cleanup:** Reduced eight columns to six, moved the quotation revision under the PO number, added status badges, replaced long file names with a short document link (full name on hover), and made rows open the record. Frontend assets rebuilt.
 
 **RA bill list cleanup:** Applied the purchase-order list layout to RA Bills & Invoices: five columns, project under the client, status badges, clickable rows, result count and search clearing.
+
+**RA bill amendment button removed:** At the owner's request the RA bill workspace no longer shows "Record PO amendment". Recorded amendments still count and the billing action, permission and dialog code remain, but no screen currently opens it, so quantities above the PO limit and new NT items cannot be released for billing until an entry point is chosen.
+
+**RA bills follow PO line entries:** RA billing items now use the unit, quantity and rate entered on the PO, with GST removed from GST-inclusive rates (D-054). Adds migration `2026_12_31_000001`, applied to the local database only.
+
+**Sidebar cleanup:** Separated the collapse button from the logo, aligned the page with the sidebar edge (a 24px gap), fixed the search above the scrolling list, added submenu guide lines, remembered group state per user in the browser, and marked the current item on every module page (UX-018, UX-019). Frontend assets rebuilt.

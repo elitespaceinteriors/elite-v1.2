@@ -27,7 +27,7 @@
         </div>
 
         <div class="overflow-x-auto fit-workspace-scroll">
-            <table class="fit-workspace-table w-full text-left text-sm" data-default-column-widths="22,28,17,14,19">
+            <table class="ui-table fit-workspace-table w-full text-left text-sm" data-default-column-widths="22,28,17,14,19">
                 <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
                     <tr>
                         <th scope="col" data-min-width="140" class="px-4 py-3">RA bill</th>
@@ -47,17 +47,16 @@
                             </td>
                             <td class="px-4 py-3 text-slate-800">{{ $raBill->client?->company_name ?? '—' }}@if ($raBill->project_name)<span class="mt-0.5 block text-xs text-slate-500">{{ $raBill->project_name }}</span>@endif</td>
                             <td class="px-4 py-3 text-slate-600">{{ $raBill->purchaseOrder?->po_number ?? '—' }}</td>
-                            <td class="px-4 py-3"><span class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium {{ $raBill->status === 'submitted' ? 'bg-amber-50 text-amber-800' : 'bg-slate-100 text-slate-700' }}"><span class="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true"></span>{{ \Illuminate\Support\Str::headline($raBill->status) }}</span></td>
+                            <td class="px-4 py-3"><x-ui-status :status="$raBill->status" /></td>
                             <td class="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums text-slate-900">{{ $raBill->total !== null ? number_format((float) $raBill->total, 2) : '—' }}</td>
                         </tr>
                     @empty
-                        <tr><td colspan="5" class="px-4 py-10 text-center text-slate-500">{{ $search !== '' ? 'No RA bills match your search.' : 'No RA bills yet.' }}</td></tr>
+                        <tr><td colspan="5" class="empty-state">{{ $search !== '' ? 'No RA bills match your search.' : 'No RA bills yet.' }}</td></tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
+        <div class="table-pager">{{ $raBills->links() }}</div>
     </section>
-
-    {{ $raBills->links() }}
 </div>
 </x-layouts.app>

@@ -354,3 +354,11 @@
 - **Reason:** A double-click created two bills and used two numbers.
 - **Owner to confirm:** Whether a PO may have several open draft RA bills. This change does not restrict that.
 - **State:** Implemented and tested locally. No migration.
+
+## D-054 — RA bills use the PO line entries
+
+- **Decision:** RA billing items take their unit, quantity limit and rate from the line items entered on the purchase order, not from the accepted quotation. If any PO line entry is missing (POs approved before line entry existed), the whole PO uses the quotation's figures. NT items are unaffected.
+- **GST:** When the PO is marked "Included GST", its GST is taken out of each rate (four decimals, half-up), because the RA bill adds GST itself. Owner to confirm.
+- **Existing bills:** Migration `2026_12_31_000001` aligns POs whose RA bills are all still drafts and records the old figures in the audit log. A PO with a submitted bill is not changed.
+- **Reason:** Owner request, after a draft RA bill showed the quotation's rate instead of the PO's.
+- **State:** Implemented and tested locally.

@@ -2,12 +2,6 @@
 @php
     $search = trim((string) request('q'));
     $canViewAttachment = auth()->user()->hasPermission('view_po_details') || auth()->user()->hasPermission('purchase_orders.download');
-    $statusTones = [
-        'approved' => 'bg-emerald-50 text-emerald-800',
-        'submitted' => 'bg-amber-50 text-amber-800',
-        'returned' => 'bg-orange-50 text-orange-800',
-        'rejected' => 'bg-rose-50 text-rose-800',
-    ];
 @endphp
 <div class="space-y-5">
     <header>
@@ -31,7 +25,7 @@
         </div>
 
         <div class="overflow-x-auto fit-workspace-scroll">
-            <table class="fit-workspace-table w-full text-left text-sm" data-default-column-widths="22,22,13,14,16,13">
+            <table class="ui-table fit-workspace-table w-full text-left text-sm" data-default-column-widths="22,22,13,14,16,13">
                 <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
                     <tr>
                         <th scope="col" data-min-width="140" class="px-4 py-3">Purchase order</th>
@@ -53,7 +47,7 @@
                             </td>
                             <td class="px-4 py-3 text-slate-800">{{ $po->client->company_name }}</td>
                             <td class="whitespace-nowrap px-4 py-3 tabular-nums text-slate-600">{{ $po->received_date->format('d M Y') }}</td>
-                            <td class="px-4 py-3"><span class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium {{ $statusTones[$status] ?? 'bg-slate-100 text-slate-700' }}"><span class="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true"></span>{{ \Illuminate\Support\Str::headline($status) }}</span></td>
+                            <td class="px-4 py-3"><x-ui-status :status="$status" /></td>
                             <td class="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums text-slate-900">{{ $po->po_total_value !== null ? number_format((float) $po->po_total_value, 2) : '—' }}</td>
                             <td class="px-4 py-3">
                                 @if (! $po->customer_attachment_path)
@@ -67,13 +61,12 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="6" class="px-4 py-10 text-center text-slate-500">{{ $search !== '' ? 'No purchase orders match your search.' : 'No purchase orders recorded yet.' }}</td></tr>
+                        <tr><td colspan="6" class="empty-state">{{ $search !== '' ? 'No purchase orders match your search.' : 'No purchase orders recorded yet.' }}</td></tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
+        <div class="table-pager">{{ $purchaseOrders->links() }}</div>
     </section>
-
-    {{ $purchaseOrders->links() }}
 </div>
 </x-layouts.app>

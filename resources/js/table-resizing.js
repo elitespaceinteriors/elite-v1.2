@@ -24,26 +24,37 @@ function readWidths(key, count, minimumWidths) {
     }
 }
 
-function readDefaultWidths(table, count, minimumWidths) {
+function readDefaultShares(table, count) {
     const values = (table.dataset.defaultColumnWidths || '').split(',').map((value) => Number(value.trim()));
     if (values.length !== count || values.some((value) => !Number.isFinite(value) || value <= 0)) return null;
-    const total = values.reduce((sum, value) => sum + value, 0);
-    if (Math.abs(total - 100) > 0.01) return null;
-    const availableWidth = table.parentElement?.clientWidth || 0;
-    if (!availableWidth) return null;
 
-    const widths = values.map((percentage, index) => Math.max(minimumWidths[index], Math.round(availableWidth * percentage / 100)));
-    const roundingAdjustment = availableWidth - widths.reduce((sum, width) => sum + width, 0);
-    const lastIndex = widths.length - 1;
+    return values;
+}
 
-    if (widths[lastIndex] + roundingAdjustment >= minimumWidths[lastIndex]) {
-        widths[lastIndex] += roundingAdjustment;
+// Share the available width by percentage. Columns that would fall below their minimum keep it; the rest give way.
+function fitWidths(shares, minimumWidths, availableWidth) {
+    const widths = [...minimumWidths];
+    let open = shares.map((_, index) => index);
+    let remaining = availableWidth;
+    while (open.length) {
+        const totalShare = open.reduce((sum, index) => sum + shares[index], 0);
+        const tooNarrow = open.filter((index) => remaining * shares[index] / totalShare < minimumWidths[index]);
+        if (!tooNarrow.length) {
+            open.forEach((index) => { widths[index] = Math.floor(remaining * shares[index] / totalShare); });
+            widths[open[open.length - 1]] += availableWidth - widths.reduce((sum, width) => sum + width, 0);
+            break;
+        }
+        tooNarrow.forEach((index) => { remaining -= minimumWidths[index]; });
+        open = open.filter((index) => !tooNarrow.includes(index));
     }
-
     return widths;
 }
 
+const containerObservers = new WeakMap();
+
 function teardownTable(table) {
+    containerObservers.get(table)?.disconnect();
+    containerObservers.delete(table);
     table.querySelectorAll('thead tr:first-child > th').forEach((header) => {
         header.querySelectorAll(':scope > .table-column-resize-handle').forEach((handle) => handle.remove());
         header.classList.remove('is-resizable-column');
@@ -71,8 +82,10 @@ function initializeTable(table, index, userId) {
 
     const key = storageKey(table, index, userId);
     const minimumWidths = headers.map((header) => Number(header.dataset.minWidth) || MIN_COLUMN_WIDTH);
-    const savedWidths = readWidths(key, headers.length, minimumWidths);
-    const defaultWidths = savedWidths ? null : readDefaultWidths(table, headers.length, minimumWidths);
+    let savedWidths = readWidths(key, headers.length, minimumWidths);
+    const defaultShares = readDefaultShares(table, headers.length);
+    const containerWidth = () => table.parentElement?.clientWidth || 0;
+    const defaultWidths = defaultShares && containerWidth() ? fitWidths(defaultShares, minimumWidths, containerWidth()) : null;
     const initialWidths = headers.map((header, columnIndex) => Math.max(minimumWidths[columnIndex], Math.round(header.getBoundingClientRect().width)));
     const widths = savedWidths || defaultWidths || initialWidths;
     let colgroup = table.querySelector(':scope > colgroup[data-resize-columns]');
@@ -99,6 +112,10 @@ function initializeTable(table, index, userId) {
     const controls = document.createElement('div');
     controls.className = 'table-column-controls';
     controls.hidden = !savedWidths;
+    const refit = () => {
+        if (!savedWidths && defaultShares && containerWidth()) widths.splice(0, widths.length, ...fitWidths(defaultShares, minimumWidths, containerWidth()));
+        applyWidths();
+    };
     const reset = document.createElement('button');
     reset.type = 'button';
     reset.className = 'table-column-reset';
@@ -106,6 +123,9 @@ function initializeTable(table, index, userId) {
     reset.setAttribute('aria-label', 'Reset this table column widths to their defaults');
     reset.addEventListener('click', () => {
         localStorage.removeItem(key);
+        savedWidths = null;
+        controls.hidden = true;
+        if (defaultShares) return refit();
         headers.forEach((header) => {
             header.style.width = '';
             header.style.minWidth = '';
@@ -115,7 +135,6 @@ function initializeTable(table, index, userId) {
         table.style.tableLayout = '';
         requestAnimationFrame(() => {
             widths.splice(0, widths.length, ...headers.map((header, columnIndex) => Math.max(minimumWidths[columnIndex], Math.round(header.getBoundingClientRect().width))));
-            controls.hidden = true;
         });
     });
     controls.append(reset);
@@ -123,6 +142,7 @@ function initializeTable(table, index, userId) {
 
     headers.forEach((header, columnIndex) => {
         header.classList.add('is-resizable-column');
+        if (columnIndex === headers.length - 1) return; // Nothing to the right to trade width with.
         const headingText = header.textContent.replace(/\s+/g, ' ').trim() || `Column ${columnIndex + 1}`;
         const handle = document.createElement('span');
         handle.className = 'table-column-resize-handle';
@@ -135,6 +155,7 @@ function initializeTable(table, index, userId) {
         handle.setAttribute('tabindex', '0');
 
         const save = () => {
+            savedWidths = widths;
             try {
                 localStorage.setItem(key, JSON.stringify(widths));
                 controls.hidden = false;
@@ -183,6 +204,16 @@ function initializeTable(table, index, userId) {
     });
 
     if (savedWidths || defaultWidths || minimumWidths.some((width) => width > MIN_COLUMN_WIDTH)) applyWidths();
+    if (table.parentElement) {
+        let lastWidth = containerWidth();
+        const containerObserver = new ResizeObserver(() => {
+            if (containerWidth() === lastWidth) return;
+            lastWidth = containerWidth();
+            if (table.style.tableLayout === 'fixed') refit();
+        });
+        containerObserver.observe(table.parentElement);
+        containerObservers.set(table, containerObserver);
+    }
     table.dataset.columnsReady = 'true';
     table.dataset.resizeColumnCount = String(headers.length);
 }
