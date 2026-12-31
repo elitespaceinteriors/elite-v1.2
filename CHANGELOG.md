@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Added Elite RA Bills for phones: a native Android app and an installable iPhone web app at `/invoices/app`, to draft bills, enter measurements (also without a signal), view and share the prepared bill, and submit.
+- Administrator sign-in now returns to the page that asked for sign-in.
+- Includes two database migrations.
+
 ## v1.4.0 — 2026-12-31
 
 - Added RA Bills & Invoices: draft RA bills from approved purchase orders, enter site measurements, and download the bill as PDF or Excel.

@@ -1,6 +1,6 @@
 # RA Bills mobile apps: plan
 
-**Status:** Proposed 2026-12-31. Nothing below is built yet. Decisions marked **Owner** are waiting for an answer.
+**Status:** Approved by the owner on 2026-12-31 and built. What was tested, and what was not, is in `docs/mobile/README.md`. Differences from this plan: SQLite is used directly instead of Room; Android uses the phone's own font because Manrope and DM Sans were not in the approved downloads; Android platform 37.2 was also installed because current Android libraries need it to compile; there is no separate item endpoint, because the whole bill is returned.
 
 Two deliverables for the RA Bills & Invoices module:
 
@@ -51,7 +51,7 @@ Base path `/api/mobile/v1`, JSON only. Every route requires a valid token, an ap
 | `GET me` | Signed-in user |
 | `GET bills` | `invoices.view` |
 | `GET purchase-orders`, `POST bills` | `invoices.create` |
-| `GET bills/{id}`, `GET bills/{id}/items/{item}` | `invoices.view` |
+| `GET bills/{id}` | `invoices.view` |
 | `PUT` and `DELETE bills/{id}/measurements/{uuid}` | `invoices.edit` (own draft) or `invoices.edit_all` |
 | `GET bills/{id}/sheets/{name}` | `invoices.view` |
 | `GET bills/{id}/download/{pdf or xlsx}` | `invoices.view` and `invoices.download` |
@@ -96,9 +96,9 @@ The iPhone app uses the normal website session (two hours by default), so iPhone
 | Android | `mobile/android/` | Gradle debug APK, unit tests, Compose UI tests, then the full journey on an emulator or phone against a local server with synthetic data |
 | iPhone | `/invoices/app` | Browser checks at 375x667, 390x844 and 430x932, offline and installed-style layout. A real iPhone will not have been tested unless someone does it |
 
-Android libraries: Compose, Navigation, Room, WorkManager, AndroidX Browser, OkHttp and kotlinx.serialization. The iPhone app adds no npm package.
+Android libraries: Compose, Navigation, WorkManager, AndroidX Browser, OkHttp and kotlinx.serialization. The iPhone app adds no npm package.
 
-**Release packaging:** `mobile` must be added to the skipped folders in `scripts/build-production.ps1`, or the Android source would ship to the web server. Another session is editing that script for v1.4.0, so this change follows that release.
+**Release packaging:** `mobile` is in the skipped folders of `scripts/build-production.ps1`, so the Android source does not ship to the web server.
 
 Order: API and tests, Android, iPhone, then documentation and full checks.
 
@@ -118,6 +118,8 @@ From `dl.google.com`, sizes from Google's package index on 2026-12-31. Installin
 Total: about 2.6 GB, or about 0.3 GB when testing on a real phone. Gradle (`services.gradle.org`) and the libraries above (Google Maven, Maven Central) come on top; their size has not been measured. Everything would go in `E:\Android`, outside the repository.
 
 ## Owner decisions
+
+All recommendations below were accepted on 2026-12-31, with a real Android phone for testing.
 
 | # | Decision | Recommendation |
 |---|---|---|

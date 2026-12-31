@@ -49,3 +49,8 @@ erDiagram
 ## Operational considerations
 
 SQLite is used for automated tests; MariaDB 11.8.9 schema creation and synthetic seeding were also verified. Still validate concurrent locking behavior, query plans, decimal behavior under application traffic, hosting limits and backup/restore before operational use. The export files were not opened or used.
+
+## Mobile additions
+
+- `mobile_access_tokens`: hashed one-time codes and access tokens for the Android app, with expiry and last use.
+- `ra_measurements.uuid` (unique) and `ra_measurements.revision`: identify a line created on a phone and detect that someone else changed it.

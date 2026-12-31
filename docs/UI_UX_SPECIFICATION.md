@@ -123,3 +123,14 @@ Prototypes must be clearly labeled as preview/demo data; use synthetic names, ID
 ## RA billing workspace
 
 `/invoices/{id}` is one page in this order: PO card with bill selector, four totals, BOQ item list beside the measurement entry panel, prepared-bill sheets with downloads, history. Measurement edits save as the user types; there is no save button. Dimensions are entered in metres and keep millimetre precision, so these inputs use `step="any"` and are exempt from two-decimal formatting. Tables inside this Livewire component carry `data-no-column-resize`: the resize control changes the DOM and would make Livewire rebuild the row being edited. Sheet previews stay black on white because they represent the printed page.
+
+## RA Bills mobile apps
+
+The Android app and the iPhone web app share these rules:
+
+- Three bottom tabs: Bills, New bill, Account. Main actions sit at the bottom of the screen, and touch targets are at least 48dp.
+- Measurements are entered on a large number pad that shows only the fields the unit needs. **Save and add another** keeps the location. The minus key is for deductions. Unlike the web page, a line is saved with a button, because it is sent as a whole.
+- Every line shows Saved, Waiting to send or Needs attention in words. Totals say "Updates after sending"; the phone never calculates them. Submit is blocked while entries are waiting.
+- Deleting a line offers Undo. A line changed by someone else shows both versions with **Keep mine** and **Keep theirs**.
+- Quantities above the PO limit are explained but have no action.
+- iPhone uses Manrope and DM Sans like the website; Android uses the phone's own font.

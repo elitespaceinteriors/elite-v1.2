@@ -367,5 +367,7 @@
 
 - **Decision:** Build a native Android app (Kotlin and Jetpack Compose) and an installable iPhone web app for the RA Bills & Invoices module only. Both use the server's existing billing services for every calculation, limit and permission.
 - **Reason:** Direct owner request: a proper Android app, not a PWA; a PWA is allowed for iOS. This is not general approval of Phase 2.
-- **Owner to confirm:** Tool installation, test device, offline scope, sign-in, app name and ID, oldest Android version, and distribution. Recommendations are in `docs/mobile/PLAN.md`.
-- **State:** Planned. Nothing is built.
+- **Owner confirmed (2026-12-31):** Install the Android tools; test on a real phone by USB; offline work for measurements only; Android sign-in through the website, kept for 30 days without use and 90 days at most; name "Elite RA Bills", ID `com.elitespaceinteriors.rabills`; Android 8.0 or newer; share the APK file first.
+- **Consequences:** No Composer or npm package was added. Measurement lines have a unique ID and a revision, so a repeated send cannot duplicate a line and a line changed by someone else is never silently overwritten. Administrator and local demo sign-in now return to the page that asked for sign-in.
+- **Still needed:** The live HTTPS address for a release APK, and who keeps the signing key.
+- **State:** Built, not deployed. Test status is in `docs/mobile/README.md`.
