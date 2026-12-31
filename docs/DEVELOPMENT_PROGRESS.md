@@ -271,3 +271,7 @@ Complete responsive, keyboard and accessibility browser acceptance; validate tar
 **RA bills follow PO line entries:** RA billing items now use the unit, quantity and rate entered on the PO, with GST removed from GST-inclusive rates (D-054). Adds migration `2026_12_31_000001`, applied to the local database only.
 
 **Sidebar cleanup:** Separated the collapse button from the logo, aligned the page with the sidebar edge (a 24px gap), fixed the search above the scrolling list, added submenu guide lines, remembered group state per user in the browser, and marked the current item on every module page (UX-018, UX-019). Frontend assets rebuilt.
+
+**Table cleanup:** Gave every list table one shared style, status badges, right-aligned amounts and actions, content-based column widths and page controls inside the panel. Rebuilt the Clients table; merged two Quotations columns; default column widths now refit when the page or sidebar changes width. Checked list pages in the browser at 1440px, 1024px and 390px (view only). Frontend assets rebuilt.
+
+**v1.4.0 release package:** Built `build/elite-v1.4.0.zip`. The build script now runs in Windows PowerShell, lists all application classes automatically, checks that every source file is included, and leaves out `tmp/`. All 188 PHP tests and 2 JavaScript tests passed. A v1.3.25 copy on a throwaway SQLite database upgraded on its first web request; an upgrade on MySQL was not tested. Not deployed.

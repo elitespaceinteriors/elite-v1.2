@@ -31,7 +31,7 @@
                         <tr>
                             <td class="px-4 py-3 font-medium">{{ $po->po_number }}</td>
                             <td class="px-4 py-3">{{ $po->client?->company_name }}</td>
-                            <td class="px-4 py-3">{{ $po->revision?->family?->quotation_number }}-R{{ $po->revision?->revision_number }}</td>
+                            <td class="whitespace-nowrap px-4 py-3">{{ $po->revision?->family?->quotation_number }}-R{{ $po->revision?->revision_number }}</td>
                             <td class="px-4 py-3">{{ $po->commercial_snapshot['project_name'] ?? '—' }}</td>
                             <td class="px-4 py-3 text-right">
                                 <form method="POST" action="{{ route('invoices.store') }}" x-data="{ sending: false }" x-on:submit="sending ? $event.preventDefault() : sending = true" x-on:pageshow.window="sending = false">

@@ -634,6 +634,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--elite-burgundy
 :is(.data-table, .ui-table, .transfer-table) td.empty-state { padding: 40px 16px; color: var(--elite-ink-muted); text-align: center; }
 .elite-panel-shadow .ui-table tr.relative { position: relative; }
 .data-table .row-actions, .ui-table .row-actions, .transfer-table .row-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: nowrap; gap: 6px; white-space: nowrap; }
+.fit-workspace-table thead th { background: var(--elite-surface-low); color: var(--elite-ink-muted); }
 .cell-clamp { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 :is(.data-table, .ui-table, .transfer-table) td .button { white-space: nowrap; }
 .cell-details summary { color: var(--elite-burgundy); cursor: pointer; white-space: nowrap; }
@@ -644,6 +645,15 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--elite-burgundy
 .status-pill-warning { background: var(--elite-warning-bg); color: var(--elite-warning-ink); }
 .status-pill-attention { background: #fdeee2; color: #8f3a0c; }
 .status-pill-danger { background: var(--elite-error-bg); color: var(--elite-error-ink); }
+.page-actions .button { white-space: nowrap; } @media (max-width: 1279px) { .grid-2-wide { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 768px) {
+  .has-pinned-actions :is(thead, tbody) tr > :last-child:not([colspan]) { position: sticky; right: 0; z-index: 2; background: #fff; }
+  .has-pinned-actions thead tr > :last-child:not([colspan]) { background: var(--elite-surface-low); }
+  .has-pinned-actions tbody tr:hover > :last-child:not([colspan]) { background: #fbf8f7; }
+}
+@media (min-width: 768px) and (max-width: 1200px) {
+  :is(.data-table, .ui-table, .transfer-table) :is(thead th, tbody td, tbody th) { padding-inline: 10px; }
+}
 .toolbar-count { margin-left: auto; align-self: center; color: var(--elite-ink-muted); font-size: 13px; white-space: nowrap; }
 .panel > .toolbar { padding: 12px 16px; border-radius: 0; }
 .table-pager { padding: 8px 16px; border-top: 1px solid var(--elite-border); }

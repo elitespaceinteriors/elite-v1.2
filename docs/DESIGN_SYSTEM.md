@@ -44,6 +44,9 @@ Buttons, form controls, panels, tables, badges, wizard cards, drawers, dialogs, 
 - Preserve explicit text labels for all semantic states; color is never the only signal.
 - Maintain a visible burgundy `:focus-visible` ring and keyboard operability.
 - Tables scroll within their own panel and keep readable minimum widths. Editable money and quantity columns must show their full value; set `data-min-width` on the header.
+- List tables use `data-table`, `ui-table` or `transfer-table`; all three share one look: 13px text, 11px uppercase headings, 12px/16px cell padding and row dividers. Tables used for typing keep their own spacing.
+- Show record states with `<x-ui-status>`, never plain text. Right-align money, quantities and row actions. Wrap actions in `row-actions`; add `has-pinned-actions` when the table can scroll sideways.
+- Set default column shares with `data-default-column-widths` (one number per column). They refit when the panel changes width, until the user drags a column. Put page controls in `table-pager`, inside the panel.
 - Toasts remain dismissible, screen-reader announced and visible for 30 seconds.
 - Keep form errors inline and also surface feedback through the global toast system.
 - Do not change route authorization, field exposure, existing business rules, or data source while styling views.

@@ -37,8 +37,8 @@
             <span class="toolbar-count">{{ number_format($clients->total()) }} {{ \Illuminate\Support\Str::plural('client', $clients->total()) }}</span>
         </div>
         <div class="table-wrap fit-workspace-scroll">
-            <table class="data-table fit-workspace-table" data-default-column-widths="22,15,28,15,9,11">
-                <thead><tr><th scope="col" data-min-width="140">Client</th><th scope="col" data-min-width="150">GSTIN</th><th scope="col" data-min-width="170">Address</th><th scope="col" data-min-width="120">Contact</th><th scope="col" data-min-width="100">Status</th><th scope="col" data-min-width="180" class="text-right">Actions</th></tr></thead>
+            <table class="data-table fit-workspace-table has-pinned-actions" data-default-column-widths="22,15,28,15,9,11">
+                <thead><tr><th scope="col" data-min-width="110">Client</th><th scope="col" data-min-width="136">GSTIN</th><th scope="col" data-min-width="116">Address</th><th scope="col" data-min-width="94">Contact</th><th scope="col" data-min-width="94">Status</th><th scope="col" data-min-width="168" class="text-right">Actions</th></tr></thead>
                 <tbody>
                     @forelse($clients as $client)
                         @php($contact = $client->contacts->firstWhere('is_primary', true) ?? $client->contacts->first())
