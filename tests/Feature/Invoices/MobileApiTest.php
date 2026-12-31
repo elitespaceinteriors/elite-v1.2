@@ -262,10 +262,27 @@ class MobileApiTest extends TestCase
         $this->actingAs($this->userWith(['quotations.view_all']))->getJson('/invoices/app/api/bills')->assertForbidden();
         $this->actingAs($user)->getJson("/invoices/app/api/bills/{$bill->id}")->assertOk()->assertJsonPath('ra_number', $bill->ra_number);
         foreach (collect(app('router')->getRoutes())->filter(fn ($route) => str_starts_with($route->uri(), 'invoices/app/api')) as $route) {
-            $this->assertSame([], array_diff(['web', 'auth', 'mobile.access'], $route->gatherMiddleware()), $route->uri());
+            $required = str_ends_with($route->uri(), 'sign-out') ? ['web', 'auth'] : ['web', 'auth', 'mobile.access'];
+            $this->assertSame([], array_diff($required, $route->gatherMiddleware()), $route->uri());
         }
         $user->update(['status' => 'disabled']);
         $this->actingAs($user->refresh())->getJson('/invoices/app/api/bills')->assertUnauthorized();
+    }
+
+    public function test_the_iphone_app_installs_and_signs_in_and_out(): void
+    {
+        $this->get('/invoices/app')->assertOk()->assertSee('apple-touch-icon', false)->assertSee('viewport-fit=cover', false);
+        $this->get('/invoices/app/manifest.webmanifest')->assertOk()->assertJsonPath('display', 'standalone')->assertJsonPath('start_url', '/invoices/app');
+        $worker = $this->get('/invoices/app/sw.js')->assertOk();
+        $this->assertStringStartsWith('text/javascript', $worker->headers->get('Content-Type'));
+        $this->assertSame('/invoices/app', $worker->headers->get('Service-Worker-Allowed')); // Without it browsers refuse the scope.
+        $this->get('/invoices/app/sign-in')->assertRedirect(route('login'))->assertSessionHas('url.intended', route('invoices.app.shell'));
+        $this->get('/invoices/app/sign-in?administrator=1')->assertRedirect(route('installation.local-login'));
+
+        $user = $this->userWith(self::ALL);
+        $this->actingAs($user)->get('/invoices/app')->assertDontSee($user->name); // The page is stored on the phone.
+        $this->postJson('/invoices/app/api/sign-out')->assertOk();
+        $this->assertGuest();
     }
 
     // --- helpers --------------------------------------------------------------------
