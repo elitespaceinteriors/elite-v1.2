@@ -353,7 +353,9 @@ body, .app-body { background: var(--elite-surface); color: var(--elite-ink); fon
     .fit-workspace-table :where(input, select, textarea) { min-width: 0; max-width: 100%; }
     .mboq-catalog-table .mboq-select-column { width: 5%; }
     .mboq-catalog-table .mboq-specification-column { width: 40%; }
-    .quotation-catalog-table .quotation-catalog-specification { width: 40%; }
+    .quotation-catalog-table .quotation-catalog-specification { width: 36%; }
+    .quotation-catalog-table .quotation-catalog-state { width: 108px; }
+    .quotation-catalog-table .quotation-catalog-add { width: 116px; }
     .revision-catalog-add-column { position: sticky; right: 0; }
 }
 @media (max-width: 1023px) {

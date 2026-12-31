@@ -35,7 +35,9 @@ Persistent left navigation with compact mode and collapsible groups:
 
 - Dashboard
 - MBOQ: Items, Categories, Units, Rate review, Rate history
-- Quotations: Prepare quotation, Working drafts, Saved quotations, Purchase orders, Resources
+- Quotations: Prepare quotation, Working drafts, Saved quotations, Resources
+- Purchase orders
+- RA bills & invoices
 - Clients
 - Source management
 - Administration: Users, Roles, Permissions, Commercial settings, System settings, Audit logs, System health
