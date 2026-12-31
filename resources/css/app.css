@@ -371,9 +371,6 @@ body, .app-body { background: var(--elite-surface); color: var(--elite-ink); fon
 .quotation-lines-table .quotation-line-amount { width: 124px; }
 .quotation-lines-table .quotation-line-custom { width: 160px; }
 .quotation-lines-table .quotation-line-actions { width: 88px; }
-.mboq-catalog-table .mboq-quotation-action-column { position: sticky; right: 0; z-index: 2; min-width: 76px; background: var(--elite-surface-lowest, #fff); box-shadow: -5px 0 8px -7px rgb(25 34 48 / .48); }
-.mboq-catalog-table thead .mboq-quotation-action-column { z-index: 4; background: var(--elite-surface-low, #f7f4f2); }
-.mboq-catalog-table tbody tr:hover .mboq-quotation-action-column { background: #fbf8f7; }
 .table-pagination { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; width:100%; min-height:58px; padding:8px 12px; border:1px solid var(--elite-border,#ded9d6); border-radius:14px; background:var(--elite-surface-lowest,#fff); color:var(--elite-ink,#202124); font-size:12px; }
 .table-pagination-summary,.table-pagination-page-form,.table-pagination-size-form,.table-pagination-navigation { display:flex; align-items:center; gap:8px; }
 .table-pagination-page-form,.table-pagination-size-form { white-space:nowrap; }

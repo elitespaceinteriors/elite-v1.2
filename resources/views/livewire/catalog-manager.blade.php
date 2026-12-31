@@ -34,9 +34,9 @@
         @if($editing)@include('livewire.partials.mboq-item-form')@endif
         <section class="panel" style="margin-top:12px"><div class="toolbar"><input class="search-input" type="search" wire:model.live.debounce.300ms="search" placeholder="Search item code, title or description" aria-label="Search MBOQ items"><select class="filter-select" wire:model.live="keywordMode" aria-label="Keyword matching"><option value="all">All keywords</option><option value="any">Any keyword</option></select><select class="filter-select" wire:model.live="categoryFilter" aria-label="Filter category"><option value="">All categories</option>@foreach($categories as $category)<option value="{{ $category->id }}">{{ $category->name }}</option>@endforeach</select><select class="filter-select" wire:model.live="unitFilter" aria-label="Filter unit"><option value="">All units</option>@foreach($units as $unit)<option value="{{ $unit->id }}">{{ $unit->code }}</option>@endforeach</select>@if($canViewRates)<select class="filter-select" wire:model.live="approvalFilter" aria-label="Filter approval status"><option value="">All rate states</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select>@endif<span class="toolbar-count">{{ number_format($items->total()) }} {{ \Illuminate\Support\Str::plural('item', $items->total()) }}</span></div>
             @if(auth()->user()->hasPermission('mboq.items.archive') || $canAddToQuotation)<div class="toolbar"><button type="button" class="ui-button button button-quiet button-sm" wire:click="selectVisiblePage">Select current page</button><span class="help-text">{{ count($selectedItemIds) }} selected</span><button type="button" class="ui-button button button-quiet button-sm" wire:click="clearSelection">Clear</button>@can('mboq.items.archive')<button type="button" class="ui-button button button-danger button-sm" wire:click="bulkArchive" wire:confirm="Archive {{ count($selectedItemIds) }} selected item(s)? Saved quotation snapshots remain intact." @disabled(count($selectedItemIds) === 0)>Archive selected</button>@endcan @if($canAddToQuotation)<button type="button" class="ui-button button button-primary button-sm" wire:click="openBulkAddToQuotation" @disabled(count($selectedItemIds) === 0)>Add to quotation</button>@endif</div>@endif
-            @php($tableColumnCount = 4 + ($canViewRates ? 3 : 0) + (auth()->user()->hasPermission('mboq.items.archive') ? 1 : 0) + ($canAddToQuotation ? 1 : 0))
+            @php($tableColumnCount = 4 + ($canViewRates ? 3 : 0) + ((auth()->user()->hasPermission('mboq.items.archive') || $canAddToQuotation) ? 1 : 0))
             <div class="table-wrap fit-workspace-scroll">
-                <table class="data-table fit-workspace-table mboq-catalog-table " data-default-column-widths="{{ collect([(auth()->user()->hasPermission('mboq.items.archive') || $canAddToQuotation) ? 4 : null, 9, 34, 12, 7, ...($canViewRates ? [9, 10, 8] : []), $canAddToQuotation ? 7 : null])->filter()->join(',') }}">
+                <table class="data-table fit-workspace-table mboq-catalog-table " data-default-column-widths="{{ collect([(auth()->user()->hasPermission('mboq.items.archive') || $canAddToQuotation) ? 4 : null, 9, 34, 12, 7, ...($canViewRates ? [9, 10, 8] : [])])->filter()->join(',') }}">
                     <thead>
                         <tr>
                             @if(auth()->user()->hasPermission('mboq.items.archive') || $canAddToQuotation)<th class="mboq-select-column" data-min-width="48"><span class="sr-only">Select</span></th>@endif
@@ -49,7 +49,6 @@
                                 <th data-min-width="116">Status</th>
                                 <th data-min-width="96">Source</th>
                             @endif
-                            @if($canAddToQuotation)<th class="mboq-quotation-action-column text-right" data-min-width="88">Actions</th>@endif
                         </tr>
                     </thead>
                     <tbody>
@@ -68,7 +67,6 @@
                                     <td><x-ui-status :status="$item->approval_status" /> @if($item->rate_locked)<x-ui-status status="locked" />@endif</td>
                                     <td>{{ $item->source?->name ?? '—' }}</td>
                                 @endif
-                                @if($canAddToQuotation)<td class="mboq-quotation-action-column text-right"><button type="button" class="ui-button button button-quiet button-sm" wire:click="openAddToQuotation({{ $item->id }})" aria-label="Add {{ $item->item_code }} to quotation" title="Add to quotation">Add</button></td>@endif
                             </tr>
                             @if($expandedSpecificationId === $item->id)<tr wire:key="full-specification-{{ $item->id }}"><td colspan="{{ $tableColumnCount }}" class="bg-slate-50 px-4 py-3"><strong>Full Specification: {{ $item->title }}</strong><p class="mt-1 whitespace-pre-line text-sm text-slate-700">{{ $item->description }}</p></td></tr>@endif
                         @empty

@@ -139,6 +139,11 @@ class CatalogAndClientTest extends TestCase
         $draft = app(\App\Services\QuotationDraftService::class)->create($user);
 
         Livewire::test(CatalogManager::class)
+            ->assertDontSeeHtml('wire:click="openAddToQuotation(')
+            ->assertSeeHtml('wire:click="openBulkAddToQuotation"');
+
+        Livewire::test(CatalogManager::class, ['itemId' => $item->id])
+            ->assertSeeHtml('wire:click="openAddToQuotation('.$item->id.')"')
             ->call('openAddToQuotation', $item->id)
             ->assertSet('quotationLineQuantity', '1.00')
             ->assertSet('quotationLineRate', '6500.13')
