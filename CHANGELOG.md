@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.4.0 — 2026-12-31
+
+- Added RA Bills & Invoices: draft RA bills from approved purchase orders, enter site measurements, and download the bill as PDF or Excel.
+- GST on RA bills follows the client's GSTIN (CGST and SGST, or IGST). Submitted bills keep their GST details.
+- RA bills use the unit, quantity and rate entered on the purchase order, with GST removed from GST-inclusive rates.
+- Purchase order approvers can edit line items while approving; the line total must match the customer PO value. Edit PO now matches Record PO.
+- Purchase order lists show the total including GST.
+- Quotation totals update while line items are edited, and line items can be edited in place on submitted quotations only.
+- Gave all list tables one shared style with status badges, better column widths and tidier page controls.
+- Rebuilt the sidebar: fixed logo and search, remembered menu groups and clearer highlighting.
+- Release packages no longer include temporary sample files.
+- Includes six database migrations, applied automatically on the first request after upgrading.
+
 ## v1.3.30 — 2026-12-29
 
 - Fixed the Material Symbols picker so its icon grid scrolls within the dialog while the title and search field stay visible.

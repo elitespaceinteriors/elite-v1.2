@@ -28,7 +28,7 @@
             </div>
         @endif
         <div class="overflow-x-auto fit-workspace-scroll">
-            <table class="ui-table fit-workspace-table w-full text-left text-sm" data-default-column-widths="{{ $canDeleteDrafts ? '5,15,17,17,11,13,12,10' : '16,18,18,12,14,12,10' }}"><thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-600"><tr>@if($canDeleteDrafts)<th scope="col" data-min-width="44" class="px-3 py-3"><span class="sr-only">Select draft</span></th>@endif<th scope="col" data-min-width="150">Quotation</th><th scope="col" data-min-width="130">Client</th><th scope="col" data-min-width="130">Subject / project</th><th scope="col" data-min-width="110">Date</th><th scope="col" data-min-width="120" class="text-right">Grand total</th><th scope="col" data-min-width="140">Status</th><th scope="col" data-min-width="100" class="text-right">Actions</th></tr></thead><tbody class="divide-y divide-slate-200">
+            <table class="ui-table fit-workspace-table has-pinned-actions w-full text-left text-sm" data-default-column-widths="{{ $canDeleteDrafts ? '4,17,29,12,14,14,10' : '18,31,12,15,14,10' }}"><thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-600"><tr>@if($canDeleteDrafts)<th scope="col" data-min-width="40" class="px-3 py-3"><span class="sr-only">Select draft</span></th>@endif<th scope="col" data-min-width="136">Quotation</th><th scope="col" data-min-width="106">Client / subject</th><th scope="col" data-min-width="102">Date</th><th scope="col" data-min-width="106" class="text-right">Grand total</th><th scope="col" data-min-width="126">Status</th><th scope="col" data-min-width="100" class="text-right">Actions</th></tr></thead><tbody class="divide-y divide-slate-200">
                 @forelse ($records as $family)
                     @php
                         $draft = $family->openDraft;
@@ -57,11 +57,10 @@
                     <tr class="relative">
                         @if($canDeleteDrafts)<td class="px-3 py-3">@if($mayDeleteDraft)<input form="quotation-draft-delete-form" type="checkbox" name="draft_ids[]" value="{{ $draft->id }}" data-draft-select aria-label="Select draft {{ $number }}" class="relative z-10 rounded border-slate-300">@endif</td>@endif
                         <td class="px-4 py-3">{{-- The link covers the whole row; the checkbox and actions sit above it. --}}<a class="font-semibold text-brand after:absolute after:inset-0 hover:underline" href="{{ $href }}">{{ $number }}</a><span class="muted mt-0.5 block truncate" title="Prepared by">{{ $draft?->creator?->name ?? $revision?->preparer?->name ?? $family->creator?->name ?? '—' }}</span></td>
-                        <td class="px-4 py-3">{{ $clientName }}</td>
-                        <td class="px-4 py-3">{{ $subject }}</td>
+                        <td class="px-4 py-3">{{ $clientName }}@if(filled($subject))<span class="muted mt-0.5 block">{{ $subject }}</span>@endif</td>
                         <td class="whitespace-nowrap px-4 py-3 tabular-nums">{{ $date?->format('d M Y') }}</td>
                         <td class="px-4 py-3 text-right tabular-nums">{{ $revision && ! $draft ? number_format((float) $revision->grand_total, 2) : '—' }}</td>
-                        <td class="px-4 py-3"><x-ui-status :status="$showWaiting ? 'waiting_for_approval' : $status" :label="$statusLabel" /></td>
+                        <td class="px-4 py-3"><x-ui-status :status="$showWaiting ? 'waiting_for_approval' : $status" :label="$statusLabel" class="!whitespace-normal" /></td>
                         <td class="px-4 py-3"><div class="row-actions relative z-10 w-fit ml-auto">
                             @if ($draft)
                                 <a class="material-symbols-outlined rounded p-2 text-brand hover:bg-slate-100" aria-label="{{ $status === 'returned' ? 'Correct returned quotation' : 'Edit draft' }}" title="{{ $status === 'returned' ? 'Correct returned quotation' : 'Edit draft' }}" href="{{ $href }}">edit_document</a>
@@ -77,7 +76,7 @@
                             @endif
                         </div></td>
                     </tr>
-                @empty<tr><td colspan="{{ $canDeleteDrafts ? 8 : 7 }}" class="empty-state">No quotations found.</td></tr>@endforelse
+                @empty<tr><td colspan="{{ $canDeleteDrafts ? 7 : 6 }}" class="empty-state">No quotations found.</td></tr>@endforelse
             </tbody></table>
         </div>
         <div class="table-pager">{{ $records->links() }}</div>

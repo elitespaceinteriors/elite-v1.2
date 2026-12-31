@@ -44,7 +44,7 @@ Persistent left navigation with compact mode and collapsible groups:
 
 Render a destination only if the signed-in user's effective permission allows it. A direct URL must still be protected. Preserve expanded/collapsed preference per user.
 
-The logo, collapse control and menu search stay fixed while the menu list scrolls. The panel is 248px wide (64px collapsed) and the page starts exactly at its edge. Submenu items hang from a guide line. Every page marks its menu item, including detail pages, and the group containing it opens and scrolls into view. Administration starts closed elsewhere. Collapsed icons show their name on hover, and choosing a collapsed group expands the panel. On phones the panel opens over a dimmed page; Escape, the close button or the dimmed area closes it, and its links cannot be reached while it is closed.
+The logo, collapse control and menu search stay fixed while the menu list scrolls. The panel is 256px wide (64px collapsed) and the page starts exactly at its edge. Submenu items hang from a guide line. Every page marks its menu item, including detail pages, and the group containing it opens and scrolls into view. Administration starts closed elsewhere. Collapsed icons show their name on hover, and choosing a collapsed group expands the panel. On phones the panel opens over a dimmed page; Escape, the close button or the dimmed area closes it, and its links cannot be reached while it is closed.
 
 ### Top bar
 
@@ -78,6 +78,8 @@ Use a stable page header: title and short contextual description at left, primar
 - Use accessible sort and filter controls, visible selected-row state, keyboard focus, and an explicit reset-to-default action.
 - Persist table column and density preferences per user only after authentication.
 - Every workspace data table supports resizing each column with a pointer or keyboard. On desktop, fit the default column layout to the available page width and show contained horizontal scrolling only after the user resizes a column beyond that width. On smaller screens, allow contained horizontal scrolling when the table cannot fit. Expose a reset-to-default-width action after a user changes a width. Store width preferences in browser storage scoped to the signed-in user and table; never store them for a guest.
+- Column separators appear only while the heading row is hovered or a handle has focus. Reset returns to the default layout. The last column has no handle.
+- All Quotations shows the preparer under the number and the subject under the client. Each number is a link that covers its row.
 - Preserve filter state and scroll when opening and closing a row detail panel.
 
 ## Quotation editor interaction

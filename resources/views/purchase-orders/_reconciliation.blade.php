@@ -88,7 +88,7 @@
                     @endphp
                     <tr class="po-reconciliation-row transition-colors hover:bg-slate-50" data-quoted-rate="{{ $quotedRate }}" data-default-unit="{{ $line['unit'] ?? '' }}">
                         <td class="max-w-[300px] px-4 py-3.5 align-top"><div class="font-semibold text-slate-800">{{ $line['title'] ?? $line['item_code'] ?? 'Quotation item' }}</div>@if (!empty($line['item_code']))<span class="mt-1 block font-mono text-xs text-slate-500">{{ $line['item_code'] }}</span>@endif</td>
-                        <td class="px-3 py-3.5 align-middle tabular-nums text-slate-700">
+                        <td class="px-3 py-3.5 align-top tabular-nums text-slate-700">
                             <span class="block">{{ $line['unit'] ?? '—' }} / {{ number_format((float) ($line['quantity'] ?? 0), 2) }}</span>
                             <span class="po-line-rate-change mt-1 block text-xs {{ $rateChange === null ? 'text-slate-500' : ($rateMatched ? 'text-emerald-700' : 'text-amber-700') }}">{{ $rateChange === null ? 'Rate change: —' : 'Rate change: '.(($rateChange > 0 ? '+' : '').number_format($rateChange, 1).'%') }}</span>
                         </td>
