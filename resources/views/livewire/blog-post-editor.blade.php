@@ -14,6 +14,8 @@
                     <label class="field"><span class="field-label">Title *</span><input class="input blog-editor-title" wire:model="title" maxlength="200" required>@error('title')<span class="field-error">{{ $message }}</span>@enderror</label>
                     <div class="field">
                         <span class="field-label" id="blog-content-label">Content *</span>
+                        @if($textSource === 'missing')<p class="help-text">The website doesn't send the text of unpublished posts, so it can't be shown here. Leave this empty to keep the text as it is. Anything you write here replaces it.</p>
+                        @elseif($textSource === 'copy')<p class="help-text">This is the text last saved from here. If someone has edited it in WordPress since, change the text there instead.</p>@endif
                         <div class="blog-editor-box" wire:ignore>
                             <div class="blog-editor-toolbar" role="toolbar" aria-label="Text formatting" @mousedown="if ($event.target.closest('button')) $event.preventDefault()">
                                 <div class="blog-editor-tools" x-show="mode === 'visual'">

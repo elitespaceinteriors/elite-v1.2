@@ -34,7 +34,7 @@ class WebsiteBlogTest extends TestCase
 
     public function test_key_is_stored_encrypted_and_checked_with_the_website(): void
     {
-        Http::fake([self::API.'/ping' => Http::response(['ok' => true])]);
+        Http::fake([self::API.'/ping*' => Http::response(['ok' => true])]);
         Livewire::actingAs($this->admin())->test(OperationsSettings::class)
             ->call('selectSection', 'Website blog')
             ->set('form.blog__api_key', self::KEY)->call('save')->assertHasNoErrors()
@@ -86,7 +86,7 @@ class WebsiteBlogTest extends TestCase
     public function test_update_sends_only_what_changed(): void
     {
         $user = $this->connectedAdmin();
-        Http::fake([self::API.'/posts/7' => Http::response(['post' => $this->samplePost()])]);
+        Http::fake([self::API.'/posts/7*' => Http::response(['post' => $this->samplePost()])]);
 
         Livewire::actingAs($user)->test(BlogPostEditor::class, ['postId' => 7])
             ->assertSet('title', 'Synthetic post')->set('title', 'Better title')
@@ -97,17 +97,59 @@ class WebsiteBlogTest extends TestCase
     public function test_old_draft_does_not_show_its_saved_date_as_the_publish_date(): void
     {
         $user = $this->connectedAdmin();
-        Http::fake([self::API.'/posts/7' => Http::response($this->samplePost(['status' => 'draft', 'date' => '2020-01-01T10:00:00']))]);
+        Http::fake([self::API.'/posts/7*' => Http::response($this->samplePost(['status' => 'draft', 'date' => '2020-01-01T10:00:00']))]);
 
         Livewire::actingAs($user)->test(BlogPostEditor::class, ['postId' => 7])->assertSet('publishDate', '')
             ->call('save', 'publish')->assertHasNoErrors();
         Http::assertSent(fn (Request $request): bool => $request->method() === 'PUT' && $request->data() === ['status' => 'publish']);
     }
 
+    public function test_live_post_text_comes_from_the_public_address_without_the_key(): void
+    {
+        $user = $this->connectedAdmin();
+        $post = $this->samplePost(['featured' => 'https://elitespaceinteriors.com/a.jpg']);
+        unset($post['content'], $post['modified']);
+        Http::fake([self::API.'/posts/7*' => Http::response(['ok' => true, 'post' => $post]),
+            'https://elitespaceinteriors.com/wp-json/wp/v2/posts/7?*' => Http::response(['id' => 7, 'modified_gmt' => '2026-12-30T10:00:00', 'content' => ['rendered' => "<p>Live text</p>\n", 'protected' => false]])]);
+
+        Livewire::actingAs($user)->test(BlogPostEditor::class, ['postId' => 7])
+            ->assertSet('content', '<p>Live text</p>')->assertSet('imageUrl', 'https://elitespaceinteriors.com/a.jpg')
+            ->set('title', 'Better title')->call('save', 'update')->assertHasNoErrors();
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'PUT' && $request->data() === ['title' => 'Better title']);
+        Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), '/wp/v2/') && $request->hasHeader('X-ESI-API-Key'));
+    }
+
+    public function test_drafts_reopen_with_the_text_saved_here_and_unknown_text_is_never_overwritten(): void
+    {
+        $user = $this->connectedAdmin();
+        $draft = $this->samplePost(['status' => 'draft']);
+        unset($draft['content'], $draft['modified']);
+        Http::fake([self::API.'/posts' => Http::response(['ok' => true, 'post' => $draft], 201), self::API.'/posts/7*' => Http::response(['ok' => true, 'post' => $draft])]);
+
+        Livewire::actingAs($user)->test(BlogPostEditor::class, ['postId' => 7])->assertSet('textSource', 'missing')
+            ->assertSee('Leave this empty to keep the text')->set('title', 'Renamed')->call('save', 'draft')->assertHasNoErrors();
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'PUT' && $request->data() === ['title' => 'Renamed']);
+
+        Livewire::actingAs($user)->test(BlogPostEditor::class)->set('title', 'Synthetic post')->set('content', '<p>My draft</p>')->call('save', 'draft')->assertRedirect();
+        Livewire::actingAs($user)->test(BlogPostEditor::class, ['postId' => 7])->assertSet('content', '<p>My draft</p>')->assertSet('textSource', 'copy');
+    }
+
+    public function test_every_read_uses_a_new_address_so_the_website_cache_is_bypassed(): void
+    {
+        $user = $this->connectedAdmin();
+        Http::fake([self::API.'/posts/7*' => Http::response($this->samplePost())]);
+        Livewire::actingAs($user)->test(BlogPostEditor::class, ['postId' => 7])->set('title', 'Better title')->call('save', 'update')->assertHasNoErrors();
+
+        $reads = Http::recorded(fn (Request $request): bool => $request->method() === 'GET')->map(fn (array $pair): string => $pair[0]->url());
+        $this->assertCount(3, $reads);
+        $this->assertCount(3, $reads->unique());
+        $this->assertTrue($reads->every(fn (string $url): bool => preg_match('/fresh=\w{32}$/', $url) === 1));
+    }
+
     public function test_update_stops_when_the_post_changed_on_the_website(): void
     {
         $user = $this->connectedAdmin();
-        Http::fake([self::API.'/posts/7' => Http::sequence()->push($this->samplePost())->push($this->samplePost(['modified' => '2026-12-31T11:00:00']))]);
+        Http::fake([self::API.'/posts/7*' => Http::sequence()->push($this->samplePost())->push($this->samplePost(['modified' => '2026-12-31T11:00:00']))]);
 
         Livewire::actingAs($user)->test(BlogPostEditor::class, ['postId' => 7])->set('title', 'Better title')
             ->call('save', 'update')->assertSee('Someone changed this post')->assertSet('title', 'Better title');
@@ -118,7 +160,7 @@ class WebsiteBlogTest extends TestCase
     {
         $this->connectedAdmin();
         $writer = $this->userWith(['blog.view', 'blog.write']);
-        Http::fake([self::API.'/posts/7' => Http::response($this->samplePost()), self::API.'/posts' => Http::response($this->samplePost(['status' => 'draft']), 201)]);
+        Http::fake([self::API.'/posts/7*' => Http::response($this->samplePost()), self::API.'/posts' => Http::response($this->samplePost(['status' => 'draft']), 201)]);
 
         Livewire::actingAs($writer)->test(BlogPostEditor::class)->set('title', 'Idea')->set('content', '<p>Text</p>')->call('save', 'publish')->assertForbidden();
         Livewire::actingAs($writer)->test(BlogPostEditor::class, ['postId' => 7])->call('save', 'draft')->assertForbidden();
@@ -131,7 +173,7 @@ class WebsiteBlogTest extends TestCase
     public function test_trash_needs_permission_and_never_forces_deletion(): void
     {
         $admin = $this->connectedAdmin();
-        Http::fake([self::API.'/posts/7' => Http::response($this->samplePost()), self::API.'/posts?*' => Http::response(['posts' => [], 'total' => 0])]);
+        Http::fake([self::API.'/posts/7*' => Http::response($this->samplePost()), self::API.'/posts?*' => Http::response(['posts' => [], 'total' => 0])]);
         Livewire::actingAs($this->userWith(['blog.view']))->test(BlogPosts::class)->call('trash', 7)->assertForbidden();
         Http::assertNotSent(fn (Request $request): bool => $request->method() === 'DELETE');
 

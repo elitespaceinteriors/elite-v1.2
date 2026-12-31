@@ -50,10 +50,35 @@ final class WebsiteBlogClient
         return ['posts' => $posts, 'total' => (int) $total];
     }
 
-    /** @return array<string, mixed> */
+    /** @return array<string, mixed> The content is null when the website does not provide it. */
     public function find(int $id): array
     {
-        return $this->post($this->send('get', '/posts/'.$id));
+        $post = $this->post($this->send('get', '/posts/'.$id));
+        if ($post['content'] === null && $post['status'] === 'publish') {
+            $post = array_replace($post, $this->publicText($id));
+        }
+
+        return $post;
+    }
+
+    /**
+     * The blog API leaves out the text, but WordPress publishes the text of live posts. No key is sent.
+     *
+     * @return array<string, string>
+     */
+    private function publicText(int $id): array
+    {
+        try {
+            $response = Http::acceptJson()->withoutRedirecting()->connectTimeout(5)->timeout(15)
+                ->get(preg_replace('#/esi/v1$#', '/wp/v2', $this->baseUrl()).'/posts/'.$id, ['_fields' => 'id,modified_gmt,content', 'fresh' => Str::random(32)]);
+        } catch (ConnectionException) {
+            return [];
+        }
+        $content = $response->successful() ? $response->json('content.rendered') : null;
+
+        return is_string($content) && ! $response->json('content.protected')
+            ? ['content' => trim($content), 'modified' => (string) $response->json('modified_gmt')]
+            : [];
     }
 
     /** @param array<string, mixed> $fields @return array<string, mixed> */
@@ -80,6 +105,12 @@ final class WebsiteBlogClient
         $key = (string) $this->settings->get('blog.api_key');
         if ($key === '') {
             throw new WebsiteBlogException('The website blog is not connected yet.');
+        }
+
+        if ($method === 'get') {
+            // The website's cache stores answers by address, even private ones. A random address avoids
+            // old answers and keeps drafts from being stored at an address others could guess.
+            $data['fresh'] = Str::random(32);
         }
 
         try {
@@ -125,13 +156,13 @@ final class WebsiteBlogClient
     /** @param array<string, mixed> $row @return array<string, mixed> */
     private function normalize(array $row): array
     {
-        $image = $row['featured_image_url'] ?? $row['featured_image'] ?? null;
+        $image = $row['featured_image_url'] ?? $row['featured_image'] ?? $row['featured'] ?? null;
         $image = is_array($image) ? ($image['url'] ?? $image['src'] ?? null) : $image;
 
         return [
             'id' => (int) ($row['id'] ?? $row['ID'] ?? 0),
             'title' => html_entity_decode($this->text($row['title'] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
-            'content' => $this->text($row['content'] ?? ''),
+            'content' => isset($row['content']) ? $this->text($row['content']) : null,
             'excerpt' => html_entity_decode(trim(strip_tags($this->text($row['excerpt'] ?? ''))), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
             'status' => (string) ($row['status'] ?? ''),
             'categories' => $this->names($row['categories'] ?? []),

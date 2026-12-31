@@ -10,7 +10,7 @@
 | MBOQ and clients | `mboq_categories`, `billing_units`, `clients`, `client_contacts`, `item_sources`, `source_review_records`, `mboq_items`, `item_rate_history` | Items reference category/unit/source and retain historical/reviewed rates and rate history. Clients own contacts. |
 | Quotations | `quotation_number_series`, `quotation_sequences`, `quotation_families`, `quotation_revisions`, `quotation_drafts`, `quotation_lines`, `quotation_custom_columns`, `quotation_custom_values`, `quotation_status_histories`, `commercial_templates` | Families hold numbered histories; revisions snapshot client and commercial content; drafts are mutable until committed. |
 | Purchase orders | `purchase_orders`, `purchase_order_amendments` | A PO references client and exact quotation revision; amendments preserve before/after snapshots. |
-| Resources and operations | `resource_documents`, `system_settings`, `audit_events`, `operational_checks`, plus Laravel `jobs`, `job_batches`, `failed_jobs`, `cache`, `sessions` | Private reference files, typed/encrypted settings, audit trail and sanitized connectivity checks; standard queue/cache/session tables. |
+| Resources and operations | `resource_documents`, `website_blog_texts`, `system_settings`, `audit_events`, `operational_checks`, plus Laravel `jobs`, `job_batches`, `failed_jobs`, `cache`, `sessions` | Private reference files, typed/encrypted settings, audit trail and sanitized connectivity checks; standard queue/cache/session tables. |
 
 ## Main relationship map
 

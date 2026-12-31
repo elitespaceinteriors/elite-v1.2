@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Models\WebsiteBlogText;
 use App\Services\AuditLogger;
 use App\Services\ModuleConfigurationService;
 use App\Services\WebsiteBlogClient;
@@ -67,6 +68,7 @@ class BlogPosts extends Component
 
             return;
         }
+        WebsiteBlogText::query()->where('post_id', $id)->delete();
         $audit->record('blog.post_trashed', null, ['title' => $post['title'], 'status' => $post['status']], [], ['post_id' => $id]);
         $this->notice = 'Post moved to Trash on the website.';
         $this->noticeTone = 'success';

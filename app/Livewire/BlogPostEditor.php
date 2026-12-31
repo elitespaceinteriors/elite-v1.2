@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Models\WebsiteBlogText;
 use App\Services\AuditLogger;
 use App\Services\ModuleConfigurationService;
 use App\Services\WebsiteBlogClient;
@@ -20,6 +21,9 @@ class BlogPostEditor extends Component
     public array $original = [];
     #[Locked]
     public string $loadError = '';
+    /** Where the text came from: website, copy (last saved from here) or missing. */
+    #[Locked]
+    public string $textSource = 'website';
 
     public string $title = '';
     public string $content = '';
@@ -68,7 +72,7 @@ class BlogPostEditor extends Component
 
         $this->validate([
             'title' => ['required', 'string', 'max:200'],
-            'content' => ['required', 'string', 'max:500000', $this->contentRule(...)],
+            'content' => [$this->textSource === 'missing' ? 'nullable' : 'required', 'string', 'max:500000', $this->contentRule(...)],
             'excerpt' => ['nullable', 'string', 'max:1000'],
             'categories' => ['nullable', 'string', 'max:500'],
             'tags' => ['nullable', 'string', 'max:500'],
@@ -98,7 +102,7 @@ class BlogPostEditor extends Component
                 $post = $blog->create($fields);
             } else {
                 $current = $blog->find($this->postId);
-                if ($current['modified'] !== $this->original['modified'] || $current['status'] !== $this->original['status']) {
+                if ($this->fingerprint($current) !== $this->original['fingerprint']) {
                     $this->warn('Someone changed this post on the website after you opened it. Copy your text, then reload the page.');
 
                     return;
@@ -124,6 +128,10 @@ class BlogPostEditor extends Component
             ['title' => $post['title'], 'status' => $post['status']],
             ['post_id' => $post['id'], 'changed_fields' => array_keys($fields)],
         );
+
+        if ($this->content !== '') {
+            WebsiteBlogText::query()->updateOrCreate(['post_id' => $post['id']], ['content' => $this->content]);
+        }
 
         $message = match ($post['status']) {
             'publish' => $action === 'publish' ? 'Post published on the website.' : 'Post updated on the website.',
@@ -156,6 +164,12 @@ class BlogPostEditor extends Component
         ])->layout('components.layouts.app', ['title' => $this->postId ? 'Edit blog post' : 'New blog post']);
     }
 
+    /** @param array<string, mixed> $post */
+    private function fingerprint(array $post): string
+    {
+        return hash('sha256', (string) json_encode(array_intersect_key($post, array_flip(['title', 'excerpt', 'status', 'categories', 'tags', 'image', 'date', 'modified']))));
+    }
+
     private function isLive(string $status): bool
     {
         return in_array($status, ['publish', 'private', 'future'], true);
@@ -172,7 +186,13 @@ class BlogPostEditor extends Component
     {
         $this->title = $post['title'];
         // The website may reformat the HTML. Keep the text on screen as the user wrote it.
-        $this->content = $keepContent ? $this->content : $post['content'];
+        if (! $keepContent) {
+            $copy = $post['content'] === null ? WebsiteBlogText::query()->where('post_id', $post['id'])->value('content') : null;
+            $this->content = $post['content'] ?? $copy ?? '';
+            $this->textSource = $post['content'] !== null ? 'website' : ($copy !== null ? 'copy' : 'missing');
+        } elseif ($this->content !== '' && $this->textSource === 'missing') {
+            $this->textSource = 'copy';
+        }
         $this->excerpt = $post['excerpt'];
         $this->categories = implode(', ', $post['categories']);
         $this->tags = implode(', ', $post['tags']);
@@ -189,7 +209,7 @@ class BlogPostEditor extends Component
             }
         }
         $this->original = [
-            'status' => $post['status'], 'modified' => $post['modified'], 'link' => $post['link'], 'title' => $this->title,
+            'status' => $post['status'], 'fingerprint' => $this->fingerprint($post), 'link' => $post['link'], 'title' => $this->title,
             'content' => $this->content, 'excerpt' => $this->excerpt, 'categories' => $this->categories, 'tags' => $this->tags,
             'imageUrl' => $this->imageUrl, 'publishDate' => $this->publishDate,
         ];
