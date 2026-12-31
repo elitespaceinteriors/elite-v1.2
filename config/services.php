@@ -2,6 +2,10 @@
 
 return [
 
+    'website_blog' => [
+        'url' => env('WEBSITE_BLOG_API_URL', 'https://elitespaceinteriors.com/wp-json/esi/v1'),
+    ],
+
     'microsoft' => [
         'client_id' => env('MICROSOFT_CLIENT_ID'),
         'client_secret' => env('MICROSOFT_CLIENT_SECRET'),

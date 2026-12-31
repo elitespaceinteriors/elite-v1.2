@@ -38,6 +38,8 @@ Route middleware and application services enforce permissions server-side. Recor
 
 ## High-risk checks
 
+- Blog: `blog.view` lists posts, `blog.write` creates and edits drafts, `blog.publish` is also required to publish or change a post that is already live, and `blog.delete` moves posts to Trash. All are checked in the Livewire components as well as on the routes. Changing the API key requires `administration.system.manage`.
+
 - The final active Super Administrator is protected from demotion/removal/deactivation.
 - Settings writes authorize in the service and audit before/after values; secret values are encrypted and redacted.
 - SMTP and Redis tests use deployment allowlists and reject private/reserved DNS addresses. Connections are pinned to the checked IP with TLS peer-name verification.

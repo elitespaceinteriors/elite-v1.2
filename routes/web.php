@@ -57,5 +57,6 @@ require __DIR__.'/quotation-admin.php';
 require __DIR__.'/purchase-orders.php';
 require __DIR__.'/invoices.php';
 require __DIR__.'/resources.php';
+require __DIR__.'/blog.php';
 require __DIR__.'/operations-admin.php';
 require __DIR__.'/installer.php';

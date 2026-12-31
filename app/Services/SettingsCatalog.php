@@ -38,6 +38,7 @@ final class SettingsCatalog
             'redis.cache_database' => ['group' => 'Redis and caching', 'label' => 'Redis cache database index', 'type' => 'integer', 'default' => 1, 'minimum' => 0, 'maximum' => 15, 'help' => 'Application-scoped cache index.'],
             'redis.prefix' => ['group' => 'Redis and caching', 'label' => 'Key prefix', 'type' => 'string', 'default' => 'elite_mboq:', 'help' => 'Never use FLUSHALL; only application-owned keys may be cleared.'],
             'redis.timeout' => ['group' => 'Redis and caching', 'label' => 'Connection timeout (seconds)', 'type' => 'integer', 'default' => 2, 'minimum' => 1, 'maximum' => 5, 'help' => 'Hard-capped to keep diagnostics bounded.'],
+            'blog.api_key' => ['group' => 'Website blog', 'label' => 'Website blog API key', 'type' => 'secret', 'default' => null, 'secret' => true, 'help' => 'Copy the key from the blog API page in WordPress. Leave blank to keep the saved key.'],
             'security.audit_retention_days' => ['group' => 'Security and audit', 'label' => 'Audit retention (days)', 'type' => 'integer', 'default' => 730, 'minimum' => 90, 'maximum' => 3650, 'help' => 'Retention cleanup is not scheduled until an explicit maintenance policy is configured.'],
         ];
     }

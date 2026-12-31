@@ -362,3 +362,11 @@
 - **Existing bills:** Migration `2026_12_31_000001` aligns POs whose RA bills are all still drafts and records the old figures in the audit log. A PO with a submitted bill is not changed.
 - **Reason:** Owner request, after a draft RA bill showed the quotation's rate instead of the PO's.
 - **State:** Implemented and tested locally.
+
+## D-055 — Blog posts are managed on the website through its API
+
+- **Decision:** The Blog menu lists, creates, edits, publishes and trashes posts on `elitespaceinteriors.com` through its `esi/v1` API. Posts are not copied into this application's database. The API key is an encrypted setting. The address is fixed in configuration (`WEBSITE_BLOG_API_URL`), so changing settings cannot send the key elsewhere, and redirects are not followed.
+- **Safeguards:** Publishing, trashing and unpublishing ask first. Failed writes are never retried automatically. Updates send only changed fields and stop if the post changed on the website meanwhile. Posts containing scripts are refused. Permanent deletion is not offered.
+- **Permissions:** `blog.view`, `blog.write`, `blog.publish`, `blog.delete`. Super Administrator receives all four; other roles receive none until granted.
+- **Reason:** Owner request.
+- **State:** Implemented and tested against a simulated website. The live API was only checked without a key (it answers 401 as documented). The live response format is undocumented and unconfirmed. Migration `2026_12_31_000002`.

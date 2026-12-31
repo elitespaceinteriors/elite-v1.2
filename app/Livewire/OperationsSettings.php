@@ -8,6 +8,8 @@ use App\Services\RedisConnectionTester;
 use App\Services\SettingsCatalog;
 use App\Services\SettingsService;
 use App\Services\SmtpConnectionTester;
+use App\Services\WebsiteBlogClient;
+use App\Services\WebsiteBlogException;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -28,6 +30,7 @@ class OperationsSettings extends Component
     public function mount(): void
     {
         $this->section = request()->routeIs('admin.my-company') ? 'My Company' : ($this->allowedSections()[0] ?? abort(403));
+        if (request()->query('section') === 'blog' && in_array('Website blog', $this->allowedSections(), true)) $this->section = 'Website blog';
         $this->authorizeSection($this->section);
         $this->loadSection();
     }
@@ -183,6 +186,21 @@ class OperationsSettings extends Component
         $this->noticeTone = $result['ok'] ? 'success' : 'warning';
     }
 
+    public function testBlog(): void
+    {
+        Gate::authorize('administration.system.manage');
+        abort_if(RateLimiter::tooManyAttempts('ops-blog-test:'.auth()->id(), 5), 429, 'Connection checks are rate limited.');
+        RateLimiter::hit('ops-blog-test:'.auth()->id(), 60);
+        try {
+            app(WebsiteBlogClient::class)->ping();
+            $this->notice = 'Connected. The website accepted the saved key.';
+            $this->noticeTone = 'success';
+        } catch (WebsiteBlogException $exception) {
+            $this->notice = $exception->getMessage();
+            $this->noticeTone = 'warning';
+        }
+    }
+
     public function testRedis(): void
     {
         Gate::authorize('administration.redis.manage');
@@ -244,7 +262,7 @@ class OperationsSettings extends Component
     {
         $sections = [];
         if (auth()->user()->can('administration.system.manage')) {
-            $sections = ['General', 'Commercial', 'Authentication', 'Users and permissions', 'Storage and documents', 'Security and audit', 'Backup and maintenance'];
+            $sections = ['General', 'Commercial', 'Authentication', 'Users and permissions', 'Storage and documents', 'Security and audit', 'Backup and maintenance', 'Website blog'];
         }
         if (auth()->user()->isSuperAdministrator()) {
             array_unshift($sections, 'My Company');

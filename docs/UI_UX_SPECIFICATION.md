@@ -40,6 +40,7 @@ Persistent left navigation with compact mode and collapsible groups:
 - RA bills & invoices
 - Clients
 - Source management
+- Blog
 - Administration: Users, Roles, Permissions, Commercial settings, System settings, Audit logs, System health
 
 Render a destination only if the signed-in user's effective permission allows it. A direct URL must still be protected. Preserve expanded/collapsed preference per user.
