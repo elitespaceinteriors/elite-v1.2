@@ -363,7 +363,7 @@
 - **Reason:** Owner request, after a draft RA bill showed the quotation's rate instead of the PO's.
 - **State:** Implemented and tested locally.
 
-## D-055 — Mobile apps for RA Bills & Invoices
+## D-056 — Mobile apps for RA Bills & Invoices
 
 - **Decision:** Build a native Android app (Kotlin and Jetpack Compose) and an installable iPhone web app for the RA Bills & Invoices module only. Both use the server's existing billing services for every calculation, limit and permission.
 - **Reason:** Direct owner request: a proper Android app, not a PWA; a PWA is allowed for iOS. This is not general approval of Phase 2.

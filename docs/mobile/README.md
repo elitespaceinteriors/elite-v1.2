@@ -1,6 +1,6 @@
 # RA Bills mobile apps: build, test and status
 
-The plan and design are in `docs/mobile/PLAN.md`; decisions are in D-055.
+The plan and design are in `docs/mobile/PLAN.md`; decisions are in D-056.
 
 ## Code
 
@@ -33,7 +33,7 @@ The debug app talks only to `http://127.0.0.1:8123` on the phone, which USB forw
 
 `gradlew assembleRelease` builds an unsigned APK that connects to `https://hub.elitespaceinteriors.com` (another server: `-PserverUrl=https://...`). It cannot be installed until it is signed with a key held by a named person.
 
-On 2026-12-31 the hub answered 404 for `/mobile/connect`, `/invoices/app` and `/api/mobile/v1`. It needs this version, including its two migrations, before either app can be used with it.
+On 2026-12-31 the hub answered 404 for `/mobile/connect`, `/invoices/app` and `/api/mobile/v1`. It was on v1.3.21 and needs v1.5.0 or newer, which adds 12 migrations to it, before either app can be used with it.
 
 ## Status on 2026-12-31
 
