@@ -9,7 +9,6 @@ use App\Services\RaBillingCalculator;
 use App\Services\RaBillingService;
 use App\Services\RaBillService;
 use App\Services\RaBillWorkbook;
-use Brick\Math\BigDecimal;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
@@ -150,13 +149,6 @@ class RaBillWorkspace extends Component
         $sheet = $sheets[$this->tab] ?? reset($sheets);
         $items = $context['items'];
         $item = $items->firstWhere('id', $this->itemId) ?? $items->first();
-        $claim = $cumulative = $excess = BigDecimal::zero();
-        foreach ($items as $row) {
-            $figure = $context['figures'][$row->id][$bill->id];
-            $claim = $claim->plus($figure['amount']);
-            $cumulative = $cumulative->plus($figure['cumulative_amount']);
-            $excess = $excess->plus(BigDecimal::of($figure['pending'])->multipliedBy($row->rate));
-        }
         $term = mb_strtolower(trim($this->search));
         $current = $context['measurements']->where('ra_bill_id', $bill->id);
         $editable = $billing->mayEdit($user, $bill);
@@ -167,8 +159,7 @@ class RaBillWorkspace extends Component
             'visibleItems' => $term === '' ? $items : $items->filter(fn ($row): bool => str_contains(mb_strtolower("$row->item_no $row->item_code $row->title $row->uom $row->description"), $term)),
             'lines' => $current->where('ra_billing_item_id', $item?->id)->values(),
             'lineCounts' => $current->countBy('ra_billing_item_id'),
-            'kpis' => ['claim' => (string) $claim, 'cumulative' => (string) $cumulative, 'excess' => (string) $excess,
-                'lines' => $current->filter(fn ($line): bool => trim($line->location) !== '')->count()],
+            'kpis' => $billing->summary($context, $bill),
             'editable' => $editable,
             'canCreate' => $user->hasPermission('invoices.create'),
             'canAmend' => $hasDraft && $user->hasPermission('purchase_orders.amend'),

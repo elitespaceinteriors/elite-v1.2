@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\MeasurementConflictException;
 use App\Models\PurchaseOrder;
 use App\Models\RaBill;
 use App\Models\RaBillItem;
@@ -23,6 +24,15 @@ use Illuminate\Validation\ValidationException;
 final class RaBillingService
 {
     public const EXTRA_UNITS = ['SQM', 'SFT', 'RMT', 'RFT', 'NOS', 'LOT', 'CUM'];
+
+    private const MEASUREMENT_RULES = [
+        'location' => ['nullable', 'string', 'max:240'],
+        'count' => ['nullable', 'numeric', 'between:-999999,999999', 'decimal:0,4'],
+        'length' => ['nullable', 'numeric', 'between:0,99999', 'decimal:0,6'],
+        'width' => ['nullable', 'numeric', 'between:0,99999', 'decimal:0,6'],
+        'height' => ['nullable', 'numeric', 'between:0,99999', 'decimal:0,6'],
+        'basis' => ['in:auto,width,height'],
+    ];
 
     public function __construct(
         private readonly QuotationAccessService $access,
@@ -197,6 +207,21 @@ final class RaBillingService
         ];
     }
 
+    /** @return array{claim: string, cumulative: string, excess: string, lines: int} totals of one bill, before GST */
+    public function summary(array $context, RaBill $bill): array
+    {
+        $claim = $cumulative = $excess = BigDecimal::zero();
+        foreach ($context['items'] as $item) {
+            $figure = $context['figures'][$item->id][$bill->id];
+            $claim = $claim->plus($figure['amount']);
+            $cumulative = $cumulative->plus($figure['cumulative_amount']);
+            $excess = $excess->plus(BigDecimal::of($figure['pending'])->multipliedBy($item->rate));
+        }
+
+        return ['claim' => (string) $claim, 'cumulative' => (string) $cumulative, 'excess' => (string) $excess,
+            'lines' => $context['measurements']->where('ra_bill_id', $bill->id)->filter(fn ($line): bool => trim($line->location) !== '')->count()];
+    }
+
     /** Refresh the stored claims of every draft bill. Submitted bills are never rewritten. */
     public function recalculate(PurchaseOrder $purchaseOrder): void
     {
@@ -260,14 +285,7 @@ final class RaBillingService
     {
         abort_unless(in_array($field, ['location', 'count', 'length', 'width', 'height', 'basis'], true), 422);
         $value = is_string($value) ? trim($value) : $value;
-        Validator::make([$field => $value], [
-            'location' => ['nullable', 'string', 'max:240'],
-            'count' => ['nullable', 'numeric', 'between:-999999,999999', 'decimal:0,4'],
-            'length' => ['nullable', 'numeric', 'between:0,99999', 'decimal:0,6'],
-            'width' => ['nullable', 'numeric', 'between:0,99999', 'decimal:0,6'],
-            'height' => ['nullable', 'numeric', 'between:0,99999', 'decimal:0,6'],
-            'basis' => ['in:auto,width,height'],
-        ])->validate();
+        Validator::make([$field => $value], [$field => self::MEASUREMENT_RULES[$field]])->validate();
 
         $this->change($user, $bill, function (RaBill $bill) use ($lineId, $field, $value): void {
             $line = RaMeasurement::query()->where('ra_bill_id', $bill->id)->findOrFail($lineId);
@@ -286,6 +304,58 @@ final class RaBillingService
             // Typing a width or height hands the choice of area basis back to the filled dimension.
             if ($field !== 'length' && $number->isPositive()) $values['basis'] = 'auto';
             $line->update($values);
+        });
+    }
+
+    /**
+     * Save a whole measurement line from a phone. The phone chooses the line's UUID, so sending it twice is harmless.
+     * $baseRevision is the revision the phone last saw, or null for a new line.
+     *
+     * @param array<string, mixed> $input location, count, length, width, height (metres) and basis
+     */
+    public function saveMeasurement(User $user, RaBill $bill, int $itemId, string $uuid, array $input, ?int $baseRevision): RaMeasurement
+    {
+        $input = array_map(fn ($value) => is_string($value) ? trim($value) : $value, array_intersect_key($input, self::MEASUREMENT_RULES));
+        Validator::make($input, self::MEASUREMENT_RULES)->validate();
+        $values = ['location' => (string) ($input['location'] ?? ''), 'count' => (string) $this->decimal($input['count'] ?? null)->toScale(4), 'basis' => $input['basis'] ?? 'auto'];
+        foreach (['length', 'width', 'height'] as $field) {
+            $values[$field.'_mm'] = (string) $this->decimal($input[$field] ?? null)->multipliedBy('1000')->toScale(4, RoundingMode::HalfUp);
+        }
+
+        return $this->change($user, $bill, function (RaBill $bill) use ($user, $itemId, $uuid, $values, $baseRevision): RaMeasurement {
+            $item = $this->item($bill, $itemId);
+            $line = RaMeasurement::query()->where('uuid', $uuid)->first();
+            if ($line === null) {
+                if ($baseRevision !== null) throw new MeasurementConflictException(null);
+                $position = (int) RaMeasurement::query()->where('ra_bill_id', $bill->id)->where('ra_billing_item_id', $item->id)->max('position') + 1;
+
+                return RaMeasurement::query()->create($values + ['uuid' => $uuid, 'ra_bill_id' => $bill->id, 'ra_billing_item_id' => $item->id, 'position' => $position, 'created_by' => $user->id]);
+            }
+            if ((int) $line->ra_bill_id !== (int) $bill->id || (int) $line->ra_billing_item_id !== (int) $item->id) {
+                throw ValidationException::withMessages(['line' => 'This measurement line belongs to another item.']);
+            }
+            // A repeated send of values that are already stored is a success, whatever revision it was based on.
+            if ($line->only(array_keys($values)) === $values) return $line;
+            if ($baseRevision !== (int) $line->revision) throw new MeasurementConflictException($line);
+            $line->update($values);
+
+            return $line;
+        });
+    }
+
+    /** Delete a line by its UUID. Deleting it again succeeds. */
+    public function deleteMeasurementByUuid(User $user, RaBill $bill, string $uuid, int $baseRevision): void
+    {
+        DB::transaction(function () use ($user, $bill, $uuid, $baseRevision): void {
+            PurchaseOrder::query()->lockForUpdate()->findOrFail($bill->purchase_order_id);
+            $line = RaMeasurement::query()->where('ra_bill_id', $bill->id)->where('uuid', $uuid)->first();
+            if ($line === null) {
+                $this->change($user, $bill, fn (): bool => true);
+
+                return;
+            }
+            if ((int) $line->revision !== $baseRevision) throw new MeasurementConflictException($line);
+            $this->deleteMeasurement($user, $bill, $line->id);
         });
     }
 
