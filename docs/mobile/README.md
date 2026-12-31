@@ -27,10 +27,13 @@ The debug app talks only to `http://127.0.0.1:8123` on the phone, which USB forw
 1. On the phone, turn on Developer options and USB debugging, connect the cable and accept the prompt.
 2. On the computer, start a local copy with synthetic data: `php artisan serve --host=127.0.0.1 --port=8123`.
 3. Run `adb reverse tcp:8123 tcp:8123`, then `adb install -r app-debug.apk`.
+4. In the app, tap Continue with Microsoft. Without Microsoft settings the local site shows its login page; choose Open demo workspace.
 
 ## Release APK
 
-Not made yet. It needs the live HTTPS address (`-PserverUrl=https://...`) and a signing key held by a named person. The server must have this version, including its two migrations, before the app can sign in.
+`gradlew assembleRelease` builds an unsigned APK that connects to `https://hub.elitespaceinteriors.com` (another server: `-PserverUrl=https://...`). It cannot be installed until it is signed with a key held by a named person.
+
+On 2026-12-31 the hub answered 404 for `/mobile/connect`, `/invoices/app` and `/api/mobile/v1`. It needs this version, including its two migrations, before either app can be used with it.
 
 ## Status on 2026-12-31
 

@@ -47,7 +47,8 @@ class MobileApiTest extends TestCase
         $verifier = Str::random(64);
         $query = ['challenge' => $this->challenge($verifier), 'state' => Str::random(32), 'device' => 'Synthetic Phone'];
 
-        $this->get('/mobile/connect?'.http_build_query($query))->assertOk()->assertSee('Administrator sign-in')->assertSessionHas('url.intended');
+        $this->get('/mobile/connect?'.http_build_query($query))->assertRedirect(route('auth.microsoft.redirect'));
+        $this->assertStringContainsString('/mobile/connect?', session('url.intended')); // Microsoft sign-in returns here.
         $this->post('/mobile/connect', $query)->assertRedirect(route('login'));
 
         $this->actingAs($user)->get('/mobile/connect?'.http_build_query($query))->assertOk()->assertSee('Continue as');
@@ -276,8 +277,8 @@ class MobileApiTest extends TestCase
         $worker = $this->get('/invoices/app/sw.js')->assertOk();
         $this->assertStringStartsWith('text/javascript', $worker->headers->get('Content-Type'));
         $this->assertSame('/invoices/app', $worker->headers->get('Service-Worker-Allowed')); // Without it browsers refuse the scope.
-        $this->get('/invoices/app/sign-in')->assertRedirect(route('login'))->assertSessionHas('url.intended', route('invoices.app.shell'));
-        $this->get('/invoices/app/sign-in?administrator=1')->assertRedirect(route('installation.local-login'));
+        $this->get('/invoices/app/sign-in')->assertRedirect(route('auth.microsoft.redirect'))->assertSessionHas('url.intended', route('invoices.app.shell'));
+        $this->get('/invoices/app')->assertDontSee('Administrator');
 
         $user = $this->userWith(self::ALL);
         $this->actingAs($user)->get('/invoices/app')->assertDontSee($user->name); // The page is stored on the phone.

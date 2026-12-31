@@ -4,7 +4,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-// The live address is given when building a release: gradlew assembleRelease -PserverUrl=https://...
+// Release builds use the live website. Another server: gradlew ... -PserverUrl=https://...
 val serverUrl = providers.gradleProperty("serverUrl").orNull?.trimEnd('/')
 
 android {
@@ -29,7 +29,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            buildConfigField("String", "SERVER_URL", "\"${serverUrl ?: ""}\"")
+            buildConfigField("String", "SERVER_URL", "\"${serverUrl ?: "https://hub.elitespaceinteriors.com"}\"")
         }
     }
     buildFeatures {
@@ -44,7 +44,7 @@ android {
 
 gradle.taskGraph.whenReady {
     if (allTasks.any { it.name == "assembleRelease" || it.name == "bundleRelease" }) {
-        require(serverUrl?.startsWith("https://") == true) { "Release builds need -PserverUrl=https://your-website" }
+        require(serverUrl == null || serverUrl.startsWith("https://")) { "Release builds need an https:// address" }
     }
 }
 

@@ -18,11 +18,15 @@ class MobileSignInController extends Controller
 {
     public const RETURN_URL = 'eliterabills://signed-in';
 
-    public function show(Request $request): Response
+    public function show(Request $request): Response|RedirectResponse
     {
         $data = $this->validated($request);
-        // Every sign-in method returns here afterwards.
-        if (! $request->user()) $request->session()->put('url.intended', $request->fullUrl());
+        if (! $request->user()) {
+            // Straight to Microsoft, which returns here afterwards.
+            $request->session()->put('url.intended', $request->fullUrl());
+
+            return redirect()->route('auth.microsoft.redirect');
+        }
 
         return response()->view('mobile.connect', $data + ['user' => $request->user()])->header('Cache-Control', 'no-store');
     }

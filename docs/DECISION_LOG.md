@@ -369,5 +369,6 @@
 - **Reason:** Direct owner request: a proper Android app, not a PWA; a PWA is allowed for iOS. This is not general approval of Phase 2.
 - **Owner confirmed (2026-12-31):** Install the Android tools; test on a real phone by USB; offline work for measurements only; Android sign-in through the website, kept for 30 days without use and 90 days at most; name "Elite RA Bills", ID `com.elitespaceinteriors.rabills`; Android 8.0 or newer; share the APK file first.
 - **Consequences:** No Composer or npm package was added. Measurement lines have a unique ID and a revision, so a repeated send cannot duplicate a line and a line changed by someone else is never silently overwritten. Administrator and local demo sign-in now return to the page that asked for sign-in.
-- **Still needed:** The live HTTPS address for a release APK, and who keeps the signing key.
+- **Owner update (2026-12-31):** Both apps show only "Continue with Microsoft", which goes straight to Microsoft. Administrator sign-in is removed from the apps, not from the website. Release builds connect to `https://hub.elitespaceinteriors.com`.
+- **Still needed:** This version on the live website, and who keeps the signing key.
 - **State:** Built, not deployed. Test status is in `docs/mobile/README.md`.

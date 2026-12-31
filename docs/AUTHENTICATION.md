@@ -41,7 +41,7 @@ A staging tenant sign-in was attempted. Microsoft returned the browser to the ca
 
 ## Mobile sign-in
 
-- **Android** opens `/mobile/connect` in a browser tab. The user signs in on the website as usual, and the app never sees a password. The website returns a code to `eliterabills://signed-in` that works once, for one minute, and only with that phone's PKCE verifier. `POST /api/mobile/v1/token` exchanges it for an access token.
+- **Android** opens `/mobile/connect` in a browser tab. A signed-out user goes straight to Microsoft; a signed-in user confirms the account. The app never sees a password. By owner request (2026-12-31) neither app offers administrator sign-in; the website's administrator page is unchanged. The website returns a code to `eliterabills://signed-in` that works once, for one minute, and only with that phone's PKCE verifier. `POST /api/mobile/v1/token` exchanges it for an access token.
 - The server stores only the SHA-256 hash of a token. A token ends after 30 days without use, after 90 days, or at sign-out. Account status, permissions and the module switch are checked on every request.
 - The phone encrypts its token with an Android Keystore key and excludes app data from backups.
 - **iPhone** uses the normal website session and CSRF protection at `/invoices/app`. The page kept on the phone contains no account or bill data; bills opened earlier and unsent entries are in the browser's storage for that site. Signing out removes the saved bills and keeps unsent entries for that account.

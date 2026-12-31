@@ -68,7 +68,7 @@ Server changes:
 
 ## Sign-in and token storage
 
-1. The Android app opens the website's sign-in in a secure browser tab. Microsoft and administrator sign-in both work there, and the app never sees a password. No change to the Microsoft app registration is expected.
+1. The Android app opens the website's sign-in in a secure browser tab. Only Microsoft sign-in is offered (owner request after approval), and the app never sees a password. No change to the Microsoft app registration is expected.
 2. The website returns a one-time code, valid for one minute and tied to that phone (PKCE).
 3. The app exchanges it for a random access token. The server stores only its hash.
 4. The phone encrypts the token with a key in Android Keystore and excludes it from backups.

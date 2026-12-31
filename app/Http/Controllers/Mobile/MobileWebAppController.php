@@ -25,7 +25,7 @@ class MobileWebAppController extends Controller
         if ($request->user()) return redirect()->route('invoices.app.shell');
         $request->session()->put('url.intended', route('invoices.app.shell'));
 
-        return redirect()->route($request->boolean('administrator') ? 'installation.local-login' : 'login');
+        return redirect()->route('auth.microsoft.redirect');
     }
 
     public function signOut(Request $request): JsonResponse

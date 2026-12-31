@@ -41,7 +41,7 @@ dt { font-size: .8125rem; color: var(--muted); } dd { font-weight: 600; font-var
 .field { display: grid; gap: 4px; flex: 1; } .field span { font-size: .8125rem; color: var(--muted); }
 .field input, .field textarea { width: 100%; min-height: 48px; border: 1px solid #b9b3b8; border-radius: 7px; background: #fff; padding: 10px 12px; font-size: 1rem; }
 .primary, .quiet { display: flex; align-items: center; justify-content: center; text-align: center; min-height: 52px; border-radius: 10px; padding: 8px 14px; font-weight: 600; flex: 1; }
-.primary { background: var(--brand); color: #fff; } .quiet { border: 1px solid #b9b3b8; background: #fff; color: var(--brand); } .quiet.small { flex: 0 0 52px; font-size: 1.25rem; }
+.primary { background: var(--brand); color: #fff; gap: 10px; } .quiet { border: 1px solid #b9b3b8; background: #fff; color: var(--brand); } .quiet.small { flex: 0 0 52px; font-size: 1.25rem; }
 button:disabled, [aria-disabled="true"] { opacity: .4; cursor: default; } .card .open:disabled { opacity: 1; }
 .primary:active, .pad button:active, .quiet:active { filter: brightness(.92); }
 .round { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; color: var(--muted); flex: none; } .round.step { width: 52px; height: 52px; border-radius: 10px; background: var(--tint); color: var(--tint-ink); }

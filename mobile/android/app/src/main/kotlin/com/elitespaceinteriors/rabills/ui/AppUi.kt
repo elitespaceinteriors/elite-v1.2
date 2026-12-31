@@ -82,16 +82,19 @@ import com.elitespaceinteriors.rabills.AppModel
             Spacer(Modifier.height(24.dp))
             Text("Elite RA Bills", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
             Text("Measure on site, check the claim and submit your running bills.", color = Muted, modifier = Modifier.padding(top = 8.dp, bottom = 32.dp))
-            BigButton(if (model.signingIn) "Signing in…" else "Sign in", enabled = !model.signingIn, onClick = open)
-            Text("Your workspace sign-in page opens in the browser, then you return here.", color = Muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 12.dp))
+            BigButton(if (model.signingIn) "Signing in…" else "Continue with Microsoft", enabled = !model.signingIn, icon = Icons.Microsoft, onClick = open)
+            Text("Sign in with your organization account. Workspace access requires administrator approval.", color = Muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 12.dp))
         }
     }
 }
 
 // --- shared pieces -------------------------------------------------------------
 
-@Composable fun BigButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) =
-    Button(onClick, modifier.fillMaxWidth().heightIn(min = 52.dp), enabled, MaterialTheme.shapes.small) { Text(text, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center) }
+@Composable fun BigButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, icon: ImageVector? = null, onClick: () -> Unit) =
+    Button(onClick, modifier.fillMaxWidth().heightIn(min = 52.dp), enabled, MaterialTheme.shapes.small) {
+        if (icon != null) Icon(icon, null, Modifier.padding(end = 10.dp).size(20.dp))
+        Text(text, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+    }
 
 @Composable fun QuietButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) =
     OutlinedButton(onClick, modifier.heightIn(min = 52.dp), enabled, MaterialTheme.shapes.small, ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary), contentPadding = PaddingValues(horizontal = 12.dp)) { Text(text, textAlign = TextAlign.Center) }

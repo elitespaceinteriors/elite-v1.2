@@ -403,7 +403,7 @@ function preparedScreen(id) {
 function signInScreen() {
     root.innerHTML = `<main class="page sign-in"><img src="/images/ra-bills-180.png" width="72" height="72" alt=""><h1>Elite RA Bills</h1><p>Measure on site, check the claim and submit your running bills.</p>
         ${sync.pending().length ? notice('Your unsent entries are still on this phone. Sign in to send them.') : ''}
-        <a class="primary" href="${ROOT}/sign-in">Sign in with Microsoft</a><a class="quiet" href="${ROOT}/sign-in?administrator=1">Administrator sign-in</a>${installHelp()}</main>`;
+        <a class="primary" href="${ROOT}/sign-in"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M0 0h7v7H0zM9 0h7v7H9zM0 9h7v7H0zM9 9h7v7H9z"/></svg>Continue with Microsoft</a><p class="muted center">Sign in with your organization account. Workspace access requires administrator approval.</p>${installHelp()}</main>`;
     return {};
 }
 const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
