@@ -11,6 +11,7 @@
 | Quotations | `quotation_number_series`, `quotation_sequences`, `quotation_families`, `quotation_revisions`, `quotation_drafts`, `quotation_lines`, `quotation_custom_columns`, `quotation_custom_values`, `quotation_status_histories`, `commercial_templates` | Families hold numbered histories; revisions snapshot client and commercial content; drafts are mutable until committed. |
 | Purchase orders | `purchase_orders`, `purchase_order_amendments` | A PO references client and exact quotation revision; amendments preserve before/after snapshots. |
 | Resources and operations | `resource_documents`, `website_blog_texts`, `system_settings`, `audit_events`, `operational_checks`, plus Laravel `jobs`, `job_batches`, `failed_jobs`, `cache`, `sessions` | Private reference files, typed/encrypted settings, audit trail and sanitized connectivity checks; standard queue/cache/session tables. |
+| Elite Marketing | `marketing_lists`, `marketing_contacts`, `marketing_suppressions`, `marketing_campaigns`, `marketing_attachments`, `marketing_recipients`, `marketing_api_logs` | Starting a campaign copies its contacts to recipients, which are also the send queue. Opt-outs apply per channel across all lists. |
 
 ## Main relationship map
 

@@ -380,3 +380,14 @@
 - **Owner update (2026-12-31):** Both apps show only "Continue with Microsoft", which goes straight to Microsoft. Administrator sign-in is removed from the apps, not from the website. Release builds connect to `https://hub.elitespaceinteriors.com`.
 - **Still needed:** This version on the live website, and who keeps the signing key.
 - **State:** Built, not deployed. Test status is in `docs/mobile/README.md`.
+
+## D-057 — Elite Marketing for WhatsApp and email campaigns
+
+- **Decision:** Add a module, off by default, for contact lists, WhatsApp and Outlook campaigns, opt-outs, results, logs and settings. Owner approved all phases of the blueprint on 2027-01-02. This is not general approval of Phase 2.
+- **Sending:** One cron line runs `schedule:run` every minute. The recipient table is the queue, and one campaign runs per channel at a time. "Sent" means the service accepted the message, not that it arrived. If no clear answer comes back, the message is marked "Needs review" and never sent again automatically. Retry sends only definite failures, once, as a new campaign. Refused credentials or five problems in a row pause the campaign.
+- **Consent:** Every list records how people agreed. Opt-outs are checked when a campaign starts and again before each message. Every email gets an unsubscribe link; in WhatsApp the writer inserts it.
+- **Security:** Keys are encrypted settings and are left out of logs. The WhatsApp address is fixed by `WHATSAPP_API_URL`, so changing settings cannot send the keys elsewhere. Email HTML is cleaned against an allowlist using the already installed `masterminds/html5`, because adding a Composer package would break the release script. WhatsApp files have unguessable public links that stop working 7 days after the campaign ends.
+- **Limits:** Email files total 2.5 MB because Microsoft limits the whole request to about 4 MB after encoding.
+- **Scheduler fault found:** Since 2026-12-04 `schedule:run` failed because the backup event was named after `withoutOverlapping`. Scheduled backups could not run. Fixed here.
+- **Owner to decide:** WhatsApp service and its ban risk (unofficial services can get a number blocked), consent for existing contacts, how long logs are kept, and the release version.
+- **State:** Built and tested against simulated services. No real WhatsApp message, email or Microsoft request has been sent. Not deployed. Migration `2027_01_02_000001`.

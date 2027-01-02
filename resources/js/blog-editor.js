@@ -146,7 +146,7 @@ document.addEventListener('alpine:init', () => {
                 const ready = await shrinkImage(file);
                 await new Promise((resolve, reject) => this.$wire.upload('image', ready, resolve, reject));
                 const address = await this.$wire.addImage();
-                if (address) { this.restoreSelection(); this.format('insertHTML', `<img src="${address}" alt="">`); }
+                if (address) { const { width } = await createImageBitmap(ready); this.restoreSelection(); this.format('insertHTML', `<img src="${address}" alt="" width="${Math.min(600, width)}">`); }
             } catch { window.alert('The image could not be added. Use a JPG, PNG or GIF under 2.5 MB.'); } finally { this.uploading = false; }
         },
         openLink() {

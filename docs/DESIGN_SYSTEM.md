@@ -55,6 +55,10 @@ Buttons, form controls, panels, tables, badges, wizard cards, drawers, dialogs, 
 
 The existing CSV-only four-step import/export wizard keeps its validated modules, mapped fields, add-only import defaults, confirmation step, actual-record previews and permission-scoped transfer history. The guide supplies the visual language only; unsupported XLSX/JSON options and illustrative sample data are not introduced.
 
+## Elite Marketing
+
+Pages use the shared components. The only colour exception is the WhatsApp preview, which copies WhatsApp's bubble (`#d9fdd3`) and background (`#efeae2`) inside `.marketing-chat`.
+
 ## Maintenance
 
 Define shared color/typography/shape tokens once in Tailwind v4's `@theme` and the Elite stylesheet. Extend this document when product needs require a new shared token. Do not add arbitrary one-off colors, spacing, radii, or shadows to a page.

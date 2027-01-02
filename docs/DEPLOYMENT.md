@@ -16,3 +16,21 @@ Use an organization-controlled tenant and a confidential web app registration. C
 ## Hosting validation remains pending
 
 Database connectivity, schema and synthetic seed data were verified on MariaDB 11.8.9. Before app deployment, verify the Hostinger plan/runtime, web SAPI PHP extensions, HTTPS/domain routing, writable private storage, queue and scheduler support, backup/restore path and secret management. Do not overwrite an existing site or database. No historical business data was loaded.
+
+## Scheduled work and Elite Marketing
+
+Automatic backups and campaigns both need this cron job, with the host's own PHP path and application folder:
+
+```
+* * * * * /usr/bin/php /path/to/application/artisan schedule:run
+```
+
+Before turning on Elite Marketing in Modules:
+
+1. Set `APP_URL` to the public https address. WhatsApp files and unsubscribe links use it.
+2. Set `WHATSAPP_API_URL` to the full https address from the WhatsApp service, then clear the configuration cache.
+3. In Microsoft Entra, create an app with the application permission `Mail.Send`, grant admin consent, and restrict it to the sending mailbox with Exchange Online RBAC for Applications. Without that restriction it can send as any mailbox.
+4. Save the keys in Elite Marketing > Settings, run its tests, and send one small campaign to staff first.
+5. Grant `marketing.*` permissions to the roles that need them.
+
+None of these steps has been done on a live server yet.

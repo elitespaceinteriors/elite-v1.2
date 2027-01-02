@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.6.0 — 2027-01-02
+
+- Added Elite Marketing, switched off until enabled in Modules: contact lists with CSV and Excel import, WhatsApp and Outlook email campaigns with merge tags and previews, opt-outs, results, logs and settings. It needs a cron job and sending accounts; see `docs/DEPLOYMENT.md`.
+- Fixed the scheduler, which stopped with an error before running anything. Automatic backups could not run since 4 December 2026 and will start once the cron job runs.
+- Adding a catalog item to a quotation now shows quantity and rate with two decimals, and saves without retyping them.
+- Removed the Actions column from the MBOQ items table. Add items with the tick boxes or from the item page.
+- Includes one database migration after v1.5.0, applied automatically on the first request after upgrading.
+
 ## v1.5.0 — 2026-12-31
 
 - Added Elite RA Bills for phones: a native Android app and an installable iPhone web app at `/invoices/app`, to draft bills, enter measurements (also without a signal), view and share the prepared bill, and submit.

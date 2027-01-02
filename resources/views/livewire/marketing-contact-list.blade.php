@@ -11,7 +11,7 @@
             <div class="panel-content" style="display:grid;gap:14px">
                 <label class="field"><span class="field-label">CSV or Excel file</span><input class="input" type="file" wire:model="upload" accept=".csv,.xlsx" style="max-width:420px"><span class="help-text">The first row must hold the column names. Up to 5,000 rows and 10 MB. Every column can be used in messages.</span><span class="help-text" wire:loading wire:target="upload">Reading the file…</span>@error('upload')<span class="field-error">{{ $message }}</span>@enderror</label>
                 @if($preview)
-                    <div class="form-grid">
+                    <div class="marketing-fields">
                         @if($list->serves('whatsapp'))<label class="field"><span class="field-label">Phone number column</span><select class="select" wire:model="phoneColumn"><option value="">None</option>@foreach($preview['headers'] as $header)<option value="{{ $header }}">{{ $header }}</option>@endforeach</select>@error('phoneColumn')<span class="field-error">{{ $message }}</span>@enderror</label>@endif
                         @if($list->serves('email'))<label class="field"><span class="field-label">Email column</span><select class="select" wire:model="emailColumn"><option value="">None</option>@foreach($preview['headers'] as $header)<option value="{{ $header }}">{{ $header }}</option>@endforeach</select>@unless($list->serves('whatsapp'))@error('phoneColumn')<span class="field-error">{{ $message }}</span>@enderror @endunless</label>@endif
                     </div>

@@ -11,7 +11,7 @@
             <section class="panel" aria-label="Message">
                 <div class="panel-heading"><h2>Message</h2></div>
                 <div class="panel-content">
-                    <div class="form-grid">
+                    <div class="marketing-fields">
                         <label class="field"><span class="field-label">Campaign name *</span><input class="input" wire:model="name" maxlength="150" required>@error('name')<span class="field-error">{{ $message }}</span>@enderror</label>
                         <label class="field"><span class="field-label">Contact list *</span><select class="select" wire:model.live="listId"><option value="">Choose a list</option>@foreach($lists as $list)<option value="{{ $list->id }}">{{ $list->name }}</option>@endforeach</select>@error('listId')<span class="field-error">{{ $message }}</span>@enderror<span class="help-text">{{ number_format($audienceCount) }} {{ \Illuminate\Support\Str::plural('person', $audienceCount) }} can receive this. Opt-outs are left out.</span></label>
                     </div>
@@ -58,7 +58,7 @@
                     <div class="panel-heading"><h2>Merge tags</h2></div>
                     <div class="panel-content">
                         @foreach($tags as $index => $tag)
-                            <label class="marketing-mapping" wire:key="tag-{{ md5(mb_strtolower($tag)) }}"><span>{{ '{{'.$tag.'}'.'}' }}</span><select class="select" wire:model.live="columns.{{ $index }}"><option value="">Choose a column</option>@foreach($listColumns as $column)<option value="{{ $column }}">{{ $column }}</option>@endforeach</select></label>
+                            <label class="marketing-mapping" wire:key="tag-{{ $index }}-{{ $listId }}-{{ md5(mb_strtolower($tag)) }}"><span>{{ '{{'.$tag.'}'.'}' }}</span><select class="select" wire:model.live="columns.{{ $index }}"><option value="">Choose a column</option>@foreach($listColumns as $column)<option value="{{ $column }}">{{ $column }}</option>@endforeach</select></label>
                             @if(($columns[$index] ?? '') === '')<span class="field-error">Choose the list column for {{ $tag }}, or delete the tag from your message.</span>@endif
                         @endforeach
                     </div>
@@ -80,7 +80,7 @@
                 <div class="panel-content">
                     <label class="field"><span class="field-label">Start time</span><input class="input" type="datetime-local" wire:model="sendAt" style="max-width:260px"><span class="help-text">Leave blank to start as soon as you confirm. India time.</span>@error('sendAt')<span class="field-error">{{ $message }}</span>@enderror</label>
                     @if($channel === 'whatsapp')
-                        <div class="form-grid">
+                        <div class="marketing-fields">
                             @foreach([['minGap', 'Shortest gap (seconds)', 2, 600], ['maxGap', 'Longest gap (seconds)', 2, 600], ['batchSize', 'Pause after this many people', 0, 1000], ['batchMinutes', 'Pause length (minutes)', 0, 1440]] as [$property, $label, $min, $max])
                                 <label class="field"><span class="field-label">{{ $label }}</span><input class="input" type="number" min="{{ $min }}" max="{{ $max }}" step="1" wire:model="{{ $property }}">@error($property)<span class="field-error">{{ $message }}</span>@enderror</label>
                             @endforeach
@@ -105,7 +105,7 @@
                         @foreach($files->isEmpty() ? [null] : $files as $index => $file)
                             <div class="marketing-bubble">
                                 @if($file && str_starts_with($file->mime, 'image/'))<img src="{{ $file->url(absolute: false) }}" alt="{{ $file->name }}">@elseif($file)<span class="marketing-chip">{{ $file->name }}</span>@endif
-                                @if($index === 0)<div style="white-space:pre-wrap">{{ $preview }}</div>@endif
+                                @if($index === 0)<div style="white-space:pre-wrap">{!! preg_replace(['/(?<!\w)\*([^*\n]+)\*(?!\w)/', '/(?<!\w)_([^_\n]+)_(?!\w)/'], ['<b>$1</b>', '<i>$1</i>'], e($preview)) !!}</div>@endif
                             </div>
                         @endforeach
                     @else<p class="help-text">Your message will appear here.</p>@endif
