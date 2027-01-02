@@ -58,6 +58,17 @@ class MarketingSendingTest extends MarketingTestCase
         $this->assertSame('unknown', $campaign->recipients()->value('status'));
     }
 
+    public function test_the_whatsapp_address_always_includes_the_endpoint(): void
+    {
+        $previous = $_SERVER['WHATSAPP_API_URL'] ?? null;
+        foreach (['' => 'https://api.webglit.com/api/create-message', 'https://api.webglit.com' => 'https://api.webglit.com/api/create-message',
+            'https://api.webglit.com/' => 'https://api.webglit.com/api/create-message', 'https://other.example.test/v2/send' => 'https://other.example.test/v2/send'] as $set => $expected) {
+            $_SERVER['WHATSAPP_API_URL'] = $set;
+            $this->assertSame($expected, (require config_path('services.php'))['whatsapp']['url']);
+        }
+        if ($previous === null) unset($_SERVER['WHATSAPP_API_URL']); else $_SERVER['WHATSAPP_API_URL'] = $previous;
+    }
+
     public function test_batch_pause_counts_failed_attempts(): void
     {
         $this->ready();

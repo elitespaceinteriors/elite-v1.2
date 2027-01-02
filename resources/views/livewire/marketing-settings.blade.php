@@ -20,13 +20,12 @@
             <section class="panel" aria-label="Server setup"><div class="panel-heading"><h2>Server setup</h2></div><div class="panel-content">
                 <div><x-ui-status :status="$schedulerRunning ? 'healthy' : 'failed'" :label="$schedulerRunning ? 'Background sending is running' : 'Background sending is not running'" /></div>
                 @unless($schedulerRunning)<p class="help-text">Add this cron job in your hosting panel, then reload this page after a minute:</p><code class="marketing-code">{{ $cron }}</code><p class="help-text">If the host uses another PHP path, change the first part.</p>@endunless
-                <div><x-ui-status :status="$whatsAppHost ? 'healthy' : 'neutral'" :label="$whatsAppHost ? 'WhatsApp address: '.$whatsAppHost : 'WhatsApp address is not set'" /></div>
-                @unless($whatsAppHost)<p class="help-text">Add <code>WHATSAPP_API_URL</code> to the server's .env file, with the full https address from your WhatsApp service.</p>@endunless
+                <div><x-ui-status status="neutral" :label="'WhatsApp address: '.$whatsAppHost" /></div>
                 @unless($publicHttps)<p class="help-text">The site address (<code>APP_URL</code>) isn't https, so the WhatsApp service can't fetch files and unsubscribe links won't work outside this computer.</p>@endunless
             </div></section>
             <section class="panel" aria-label="Test WhatsApp"><div class="panel-heading"><h2>Test WhatsApp</h2></div><form class="panel-content" wire:submit="sendTestWhatsApp">
                 <label class="field"><span class="field-label">Send a test message to</span><input class="input" type="tel" wire:model="testPhone" maxlength="30" required>@error('testPhone')<span class="field-error">{{ $message }}</span>@enderror</label>
-                <div><button type="submit" class="ui-button button" @disabled(! $whatsAppReady) wire:loading.attr="disabled">Send test message</button></div>@unless($whatsAppReady)<span class="help-text">Save both keys and set the address first.</span>@endunless
+                <div><button type="submit" class="ui-button button" @disabled(! $whatsAppReady) wire:loading.attr="disabled">Send test message</button></div>@unless($whatsAppReady)<span class="help-text">Save both keys first.</span>@endunless
             </form></section>
             <section class="panel" aria-label="Test Outlook"><div class="panel-heading"><h2>Test Outlook</h2></div><form class="panel-content" wire:submit="sendTestEmail">
                 <div><button type="button" class="ui-button button" wire:click="checkMicrosoft" @disabled(! $mailReady) wire:loading.attr="disabled">Check sign-in</button></div>

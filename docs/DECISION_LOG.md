@@ -389,5 +389,6 @@
 - **Security:** Keys are encrypted settings and are left out of logs. The WhatsApp address is fixed by `WHATSAPP_API_URL`, so changing settings cannot send the keys elsewhere. Email HTML is cleaned against an allowlist using the already installed `masterminds/html5`, because adding a Composer package would break the release script. WhatsApp files have unguessable public links that stop working 7 days after the campaign ends.
 - **Limits:** Email files total 2.5 MB because Microsoft limits the whole request to about 4 MB after encoding.
 - **Scheduler fault found:** Since 2026-12-04 `schedule:run` failed because the backup event was named after `withoutOverlapping`. Scheduled backups could not run. Fixed here.
-- **Owner to decide:** WhatsApp service and its ban risk (unofficial services can get a number blocked), consent for existing contacts, how long logs are kept, and the release version.
+- **WhatsApp service (2027-01-02):** The owner chose WebGlit (`api.webglit.com`). Its address is the default, and a bare site address gets `/api/create-message` added, because a live POST to the home page failed.
+- **Owner to decide:** the ban risk (unofficial services can get a number blocked), consent for existing contacts, how long logs are kept, and the release version.
 - **State:** Built and tested against simulated services. No real WhatsApp message, email or Microsoft request has been sent. Not deployed. Migration `2027_01_02_000001`.

@@ -1,3 +1,5 @@
+**v1.6.1 release package (local):** `build/elite-v1.6.1.zip` is v1.6.0 plus the WhatsApp address fix (D-057). No new migration. No real WhatsApp message has been sent from this project. Not deployed.
+
 **v1.6.0 release package (local):** Built `build/elite-v1.6.0.zip`: v1.5.0 (blog and mobile apps) plus Elite Marketing (off until enabled), the scheduler fix, and the two-decimal and Actions-column changes to the MBOQ catalog. It also completes a hub that received the earlier v1.5.0 zip without the blog, because the new version number makes every missing migration run. All 242 PHP tests passed. Not deployed.
 
 **Elite Marketing (local, D-057):** Built all approved phases: module and permissions, contact lists and import, sending engine, WhatsApp and Microsoft clients, campaign builder with previews, dashboard, results, logs, opt-outs and settings. Sending was tested only against simulated services. The browser check used synthetic contacts and covered the pages, editor, tag mapping, import and phone width; the records were removed and the module was left off. Also fixed the scheduler fault that stopped automatic backups. Not deployed.

@@ -8,7 +8,8 @@ return [
 
     // Fixed here, not in the settings screen, so changing settings cannot send the keys to another server.
     'whatsapp' => [
-        'url' => env('WHATSAPP_API_URL'),
+        // A bare site address gets the endpoint path, because the service refuses a POST to its home page.
+        'url' => preg_replace('#^(https://[^/]+)/?$#', '$1/api/create-message', env('WHATSAPP_API_URL') ?: 'https://api.webglit.com'),
     ],
 
     'microsoft' => [

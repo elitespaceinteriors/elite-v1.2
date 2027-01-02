@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.6.1 — 2027-01-02
+
+- Fixed WhatsApp sending failing with "The POST method is not supported for route /". The WebGlit address is now built in, and a site address without its path is completed.
+
 ## v1.6.0 — 2027-01-02
 
 - Added Elite Marketing, switched off until enabled in Modules: contact lists with CSV and Excel import, WhatsApp and Outlook email campaigns with merge tags and previews, opt-outs, results, logs and settings. It needs a cron job and sending accounts; see `docs/DEPLOYMENT.md`.

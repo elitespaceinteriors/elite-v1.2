@@ -28,7 +28,7 @@ Automatic backups and campaigns both need this cron job, with the host's own PHP
 Before turning on Elite Marketing in Modules:
 
 1. Set `APP_URL` to the public https address. WhatsApp files and unsubscribe links use it.
-2. Set `WHATSAPP_API_URL` to the full https address from the WhatsApp service, then clear the configuration cache.
+2. The WhatsApp service is `https://api.webglit.com/api/create-message` by default. To use another, set `WHATSAPP_API_URL` to its full https address, then clear the configuration cache.
 3. In Microsoft Entra, create an app with the application permission `Mail.Send`, grant admin consent, and restrict it to the sending mailbox with Exchange Online RBAC for Applications. Without that restriction it can send as any mailbox.
 4. Save the keys in Elite Marketing > Settings, run its tests, and send one small campaign to staff first.
 5. Grant `marketing.*` permissions to the roles that need them.
