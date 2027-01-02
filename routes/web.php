@@ -59,5 +59,6 @@ require __DIR__.'/mobile.php';
 require __DIR__.'/invoices.php';
 require __DIR__.'/resources.php';
 require __DIR__.'/blog.php';
+require __DIR__.'/marketing.php';
 require __DIR__.'/operations-admin.php';
 require __DIR__.'/installer.php';

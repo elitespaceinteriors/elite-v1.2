@@ -264,6 +264,7 @@ final class SettingsService
         $permission = match (true) {
             str_starts_with($key, 'email.') => 'administration.smtp.manage',
             str_starts_with($key, 'redis.') => 'administration.redis.manage',
+            str_starts_with($key, 'marketing.') => 'marketing.settings.manage',
             default => 'administration.system.manage',
         };
 

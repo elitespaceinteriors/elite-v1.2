@@ -23,6 +23,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withSchedule(function (Schedule $schedule): void {
         $schedule->call(fn () => app(\App\Services\BackupManagerService::class)->runDue())
             ->everyMinute()->withoutOverlapping(1440)->name('elite-backup-schedules');
+        // Starts no extra processes, because the host may not allow them. Ends early when nothing is due.
+        $schedule->call(fn () => app(\App\Services\MarketingDispatcher::class)->run())->everyMinute()->name('elite-marketing');
     })
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias(['approved' => EnsureApprovedAccount::class, 'mobile.token' => AuthenticateMobileToken::class, 'mobile.access' => EnsureMobileAccess::class]);

@@ -1,7 +1,7 @@
-// Visual editor for blog posts. Website HTML is cleaned in an inert document before it is shown,
+// Visual editor for blog posts and campaign emails. Website HTML is cleaned in an inert document before it is shown,
 // so nothing from a post can run inside this application.
-const ALLOWED_TAGS = new Set('P,H1,H2,H3,H4,H5,H6,UL,OL,LI,A,STRONG,B,EM,I,U,S,BLOCKQUOTE,BR,HR,IMG,FIGURE,FIGCAPTION,DIV,SPAN,CODE,PRE,TABLE,THEAD,TBODY,TFOOT,TR,TH,TD,SUP,SUB,CITE'.split(','));
-const KEPT_ATTRIBUTES = new Set('href,src,alt,title,class,id,target,rel,width,height,colspan,rowspan,srcset,sizes,loading,decoding,style'.split(','));
+const ALLOWED_TAGS = new Set('P,H1,H2,H3,H4,H5,H6,UL,OL,LI,A,STRONG,B,EM,I,U,S,BLOCKQUOTE,BR,HR,IMG,FIGURE,FIGCAPTION,DIV,SPAN,CODE,PRE,TABLE,THEAD,TBODY,TFOOT,TR,TH,TD,SUP,SUB,CITE,FONT'.split(','));
+const KEPT_ATTRIBUTES = new Set('href,src,alt,title,class,id,target,rel,width,height,colspan,rowspan,srcset,sizes,loading,decoding,style,color'.split(','));
 const PASTED_ATTRIBUTES = new Set(['href', 'src', 'alt', 'colspan', 'rowspan']);
 
 function isSafeAddress(value) {
@@ -36,6 +36,20 @@ function escapeText(text) {
     return holder.innerHTML;
 }
 
+// Photos straight from a phone are too large for email. Small images and GIFs are left as they are.
+async function shrinkImage(file) {
+    if (file.size < 300_000 || file.type === 'image/gif') return file;
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 1200 / bitmap.width);
+    const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(bitmap.width * scale), height: Math.round(bitmap.height * scale) });
+    const context = canvas.getContext('2d');
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.82));
+    return blob ? new File([blob], 'image.jpg', { type: 'image/jpeg' }) : file;
+}
+
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('blogEditor', () => ({
         mode: 'visual',
@@ -46,9 +60,10 @@ document.addEventListener('alpine:init', () => {
         linkOpen: false,
         linkUrl: '',
         linkError: '',
+        uploading: false,
 
         init() {
-            this.showHtml(this.$wire.content || '');
+            if (this.$refs.visual) this.showHtml(this.$wire.content || '');
             this.warnBeforeLeaving = (event) => { if (this.dirty) event.preventDefault(); };
             this.trackSelection = () => this.readFormats();
             window.addEventListener('beforeunload', this.warnBeforeLeaving);
@@ -91,18 +106,48 @@ document.addEventListener('alpine:init', () => {
         readFormats() {
             const selection = document.getSelection();
             if (!selection?.anchorNode || !this.$refs.visual?.contains(selection.anchorNode)) return;
+            this.rememberSelection();
             this.active = {
-                bold: document.queryCommandState('bold'), italic: document.queryCommandState('italic'),
+                bold: document.queryCommandState('bold'), italic: document.queryCommandState('italic'), underline: document.queryCommandState('underline'),
                 ul: document.queryCommandState('insertUnorderedList'), ol: document.queryCommandState('insertOrderedList'),
                 block: document.queryCommandValue('formatBlock').toLowerCase(),
             };
         },
         paste(event) {
+            const image = [...event.clipboardData.files].find((file) => file.type.startsWith('image/'));
+            if (image && this.$refs.imageFile) { this.uploadImage(image); return; }
             const html = event.clipboardData.getData('text/html');
             const text = event.clipboardData.getData('text/plain');
             const value = html ? clean(html, PASTED_ATTRIBUTES).html : text.split(/\n{2,}/).map((part) => escapeText(part).replace(/\n/g, '<br>')).join('</p><p>');
             document.execCommand('insertHTML', false, !html && /\n{2,}/.test(text) ? `<p>${value}</p>` : value);
             this.storeVisual();
+        },
+        // The colour picker takes the focus, so the last selection in the text is used.
+        rememberSelection() {
+            const selection = document.getSelection();
+            if (selection.rangeCount && this.$refs.visual?.contains(selection.anchorNode)) this.range = selection.getRangeAt(0).cloneRange();
+        },
+        colour(value) {
+            this.restoreSelection();
+            this.format('foreColor', value);
+        },
+        insertTag(name) {
+            const field = document.activeElement?.matches('[data-tag-target]') ? document.activeElement : this.$root.querySelector('textarea[data-tag-target]');
+            if (!field) { this.restoreSelection(); this.format('insertText', `{{${name}}}`); this.$wire.$refresh(); return; }
+            field.setRangeText(`{{${name}}}`, field.selectionStart, field.selectionEnd, 'end');
+            field.focus();
+            field.dispatchEvent(new Event('input', { bubbles: true }));
+        },
+        async uploadImage(file) {
+            if (!file) return;
+            this.rememberSelection();
+            this.uploading = true;
+            try {
+                const ready = await shrinkImage(file);
+                await new Promise((resolve, reject) => this.$wire.upload('image', ready, resolve, reject));
+                const address = await this.$wire.addImage();
+                if (address) { this.restoreSelection(); this.format('insertHTML', `<img src="${address}" alt="">`); }
+            } catch { window.alert('The image could not be added. Use a JPG, PNG or GIF under 2.5 MB.'); } finally { this.uploading = false; }
         },
         openLink() {
             const selection = document.getSelection();

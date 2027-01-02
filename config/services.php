@@ -6,6 +6,11 @@ return [
         'url' => env('WEBSITE_BLOG_API_URL', 'https://elitespaceinteriors.com/wp-json/esi/v1'),
     ],
 
+    // Fixed here, not in the settings screen, so changing settings cannot send the keys to another server.
+    'whatsapp' => [
+        'url' => env('WHATSAPP_API_URL'),
+    ],
+
     'microsoft' => [
         'client_id' => env('MICROSOFT_CLIENT_ID'),
         'client_secret' => env('MICROSOFT_CLIENT_SECRET'),

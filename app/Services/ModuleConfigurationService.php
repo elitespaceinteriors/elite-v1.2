@@ -34,6 +34,7 @@ final class ModuleConfigurationService
         'resources' => ['label' => 'Resources', 'description' => 'Internal reference documents.', 'path' => '/resources', 'fields' => []],
         'sources' => ['label' => 'Source Management', 'description' => 'Rate evidence and source review.', 'path' => '/sources', 'fields' => []],
         'blog' => ['label' => 'Blog', 'description' => 'Posts on the company website.', 'path' => '/blog', 'fields' => []],
+        'marketing' => ['label' => 'Elite Marketing', 'description' => 'WhatsApp and email campaigns to contact lists. Turning it off pauses all sending.', 'path' => '/marketing', 'fields' => []],
         'catalog_reference' => ['label' => 'Catalog Categories & Units', 'description' => 'Catalog category and billing unit reference forms.', 'path' => '/admin/catalog-reference', 'fields' => [
             'category_name' => ['label' => 'Category name', 'type' => 'text', 'required' => true], 'unit_code' => ['label' => 'Unit code', 'type' => 'text', 'required' => true], 'unit_label' => ['label' => 'Unit label', 'type' => 'text', 'required' => true],
         ]],

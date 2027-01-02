@@ -9,7 +9,7 @@ use Illuminate\Support\Str;
 
 final class AuditLogger
 {
-    private const SECRET_KEY_PATTERN = '/password|secret|token|credential|private.?key|authorization|cookie/i';
+    private const SECRET_KEY_PATTERN = '/password|secret|token|credential|private.?key|authorization|cookie|app.?key|auth.?key/i';
 
     /**
      * Append a sanitized audit record. Never pass raw credentials or request payloads here.

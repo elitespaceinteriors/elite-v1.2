@@ -690,3 +690,31 @@ thead .table-column-resize-handle:is(:hover, :focus-visible, .is-dragging)::afte
 .blog-image-preview { width: 100%; max-height: 180px; border: 1px solid var(--elite-border); border-radius: 8px; object-fit: cover; }
 .blog-editor-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 1100px) { .blog-editor-layout { grid-template-columns: minmax(0, 1fr); } }
+
+/* Elite Marketing. The chat colours copy WhatsApp and are used only inside the preview. */
+.marketing-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+.marketing-cards .panel-content { display: grid; gap: 8px; }
+.marketing-progress { width: 100%; height: 8px; accent-color: var(--elite-burgundy); }
+.marketing-builder { grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); }
+.marketing-preview { position: sticky; top: 72px; }
+.marketing-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.marketing-chip { display: inline-flex; max-width: 100%; align-items: center; min-height: 32px; padding: 4px 12px; border: 1px solid var(--elite-border); border-radius: 999px; background: #fff; color: var(--elite-ink); font-size: 12px; overflow-wrap: anywhere; }
+button.marketing-chip:hover { border-color: var(--elite-burgundy); color: var(--elite-burgundy); }
+.marketing-mapping { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 10px; overflow-wrap: anywhere; }
+.marketing-file { display: flex; align-items: center; gap: 10px; }
+.marketing-colour { position: relative; display: inline-flex; width: 36px; height: 36px; align-items: center; justify-content: center; border-radius: 6px; cursor: pointer; }
+.marketing-colour:hover { background: var(--elite-surface-high); }
+.marketing-colour:focus-within { outline: 2px solid var(--elite-burgundy); }
+.marketing-colour input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.marketing-chat { display: grid; justify-items: end; align-content: start; gap: 8px; min-height: 300px; padding: 18px; background: #efeae2; }
+.marketing-bubble { max-width: 88%; padding: 8px 10px; border-radius: 8px 0 8px 8px; background: #d9fdd3; color: #111b21; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.marketing-bubble img { display: block; max-width: 100%; margin-bottom: 6px; border-radius: 6px; }
+.marketing-mail-head, .marketing-log-details { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin: 0; font-size: 13px; }
+.marketing-mail-head { padding: 12px 16px; border-bottom: 1px solid var(--elite-border); }
+.marketing-log-details { margin-top: 8px; font-size: 12px; }
+:is(.marketing-mail-head, .marketing-log-details) dt { color: var(--elite-ink-muted); }
+:is(.marketing-mail-head, .marketing-log-details) dd { margin: 0; overflow-wrap: anywhere; }
+.marketing-mail-frame { display: block; width: 100%; height: 440px; border: 0; background: #fff; }
+.marketing-code { display: block; padding: 10px; border-radius: 6px; background: var(--elite-surface-low); font-size: 12px; overflow-wrap: anywhere; }
+@media (max-width: 1100px) { .marketing-builder { grid-template-columns: minmax(0, 1fr); } .marketing-preview { position: static; } }
+@media (max-width: 700px) { .marketing-cards { grid-template-columns: minmax(0, 1fr); } }
